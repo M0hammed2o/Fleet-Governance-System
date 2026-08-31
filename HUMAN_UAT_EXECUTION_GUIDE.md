@@ -1,8 +1,8 @@
 # Human UAT execution guide
 
-Phase 17A expands the internal matrix to 42 cases: the canonical 27 plus `pilot/phase17a-rehearsal-cases.json`. Record browser-simulated, emulator, physical-device, human and customer execution independently. A simulator PASS is never a facial-recognition or human-UAT PASS. Use `INTERNAL_PILOT_SIGNOFF.md` only after all case evidence and the defect register are complete.
+Phase 17A expanded the internal matrix to 42 cases: the then-canonical 27 plus `pilot/phase17a-rehearsal-cases.json`. Pilot V1 (this phase) further expanded the canonical catalogue to 39 cases — 12 new cases covering the corrected tracker architecture (provider selection/credential honesty, vehicle mapping, driver mapping, reconciliation backfill, geofence arrival matching, outage/recovery), governance rule configuration, company onboarding profile, real tenant CSV import, the web notification feed, the Pilot Governance Summary report, and the platform pilot-readiness view — for 54 total combined with the unchanged 15 Phase 17A rehearsal cases. Record browser-simulated, emulator, physical-device, human and customer execution independently. A simulator PASS is never a facial-recognition or human-UAT PASS. Use `INTERNAL_PILOT_SIGNOFF.md` only after all case evidence and the defect register are complete.
 
-Status: 27 canonical cases are ready for human execution with synthetic data. Automated rehearsal is not human acceptance and no case has been marked passed or signed off.
+Status: 39 canonical cases are ready for human execution with synthetic data. Automated rehearsal is not human acceptance and no case has been marked passed or signed off.
 
 ## Execution pack
 
@@ -15,7 +15,7 @@ npm run pilot:uat:execution:validate -- .data/uat-execution-pack.json
 npm run pilot:uat:execution:export -- .data/uat-execution-pack.json .data/uat-execution-review.csv
 ```
 
-Initialization refuses to overwrite a file and creates 27 empty histories. Validation binds the pack to the catalogue SHA-256, requires chronological unique events, evidence for PASS/FAIL, a defect for FAIL, `UAT_TESTER` for result/retest entries and `UAT_APPROVER` for final sign-off. Nothing may follow final sign-off in a pack revision. Accepted packs are review-controlled snapshots; correction requires a new copied revision and retained prior snapshot, never silent editing. The CSV export neutralizes spreadsheet formulas.
+Initialization refuses to overwrite a file and creates 39 empty histories. Validation binds the pack to the catalogue SHA-256, requires chronological unique events, evidence for PASS/FAIL, a defect for FAIL, `UAT_TESTER` for result/retest entries and `UAT_APPROVER` for final sign-off. Nothing may follow final sign-off in a pack revision. Accepted packs are review-controlled snapshots; correction requires a new copied revision and retained prior snapshot, never silent editing. The CSV export neutralizes spreadsheet formulas.
 
 The local pack was chosen instead of a new application workflow because Phase 15A needs safe human execution support without introducing unnecessary personal-data storage, identity lifecycle, deployment or a new authorization surface. It uses source/review control and append-only event validation; it is not suitable as a multi-user hosted UAT service.
 
@@ -58,7 +58,7 @@ Record defects in `PILOT_DEFECT_REGISTER.md`: reproduction, expected/actual, sev
 
 ## Case classification
 
-All 27 cases are `MANUAL_VERIFICATION_REQUIRED` or `PARTIALLY_AUTOMATED`; the classification file additionally marks existing automated evidence, business-owner, provider and legal/privacy dependencies case by case. `AUTOMATED_COVERAGE` means a regression path exists, not that the human case passed. Provider-dependent cases may be rehearsed with synthetic data but cannot accept a real integration. Legal/privacy-dependent cases require the named authorized owner.
+All 39 cases are `MANUAL_VERIFICATION_REQUIRED` or `PARTIALLY_AUTOMATED`; the classification file additionally marks existing automated evidence, business-owner, provider and legal/privacy dependencies case by case. `AUTOMATED_COVERAGE` means a regression path exists, not that the human case passed. Provider-dependent cases may be rehearsed with synthetic data but cannot accept a real integration. Legal/privacy-dependent cases require the named authorized owner.
 
 ## Acceptance states
 

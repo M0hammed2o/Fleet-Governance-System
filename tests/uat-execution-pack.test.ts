@@ -7,9 +7,9 @@ const catalogue = JSON.parse(fs.readFileSync("pilot/uat-catalogue.json", "utf8")
 const classifications = JSON.parse(fs.readFileSync("pilot/uat-rehearsal-classifications.json", "utf8")) as UatRehearsalClassification[];
 
 describe("human UAT execution pack", () => {
-  it("initializes all 27 cases separately without fabricating a human result", () => {
+  it("initializes every catalogue case separately without fabricating a human result", () => {
     const pack = createUatExecutionPack(catalogue, classifications, new Date("2030-01-01T00:00:00Z"));
-    expect(pack.executions).toHaveLength(27);
+    expect(pack.executions).toHaveLength((catalogue as unknown[]).length);
     expect(pack.executions.every((entry) => entry.events.length === 0)).toBe(true);
     expect(pack.notice).toMatch(/not human acceptance/i);
     expect(validateUatExecutionPack(pack, catalogue).valid).toBe(true);

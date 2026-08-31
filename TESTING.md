@@ -4,6 +4,8 @@
 
 `pilot:rehearsal` validates 27 existing plus 15 new cases without fabricating execution. `pilot:readiness` deliberately exits non-zero until physical-device, human-UAT, defect, sign-off and handover evidence exists. `facial:readiness` separately prevents real biometric activation. Automated, browser-simulated, emulator, physical-device, human and customer results remain distinct.
 
+**Pilot V1 update:** the canonical catalogue `pilot:rehearsal` validates against grew from 27 to 39 cases (12 new cases for the corrected tracker architecture, governance rule configuration, company onboarding profile, real tenant import, web notifications, the Pilot Governance Summary report, and the platform pilot-readiness view); the unchanged 15 Phase 17A cases bring the combined total to 54. See `HUMAN_UAT_EXECUTION_GUIDE.md` and `INTERNAL_PILOT_TEST_MATRIX.md` for the current figures.
+
 ## Test strategy
 Vitest for unit + integration tests (services, repositories, permission logic, state machine transitions
 run against a real test-Postgres instance, not mocks — DB behaviour, especially tenant scoping, is exactly

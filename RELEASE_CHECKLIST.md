@@ -66,7 +66,7 @@ If any security, isolation, migration, backup, provider-authenticity or data-int
 - [ ] `npm run pilot:rc` passes twice from the same clean commit; expected blocked production readiness is recorded.
 - [ ] `npm run pilot:docker:smoke` confirms the disposable image runs non-root and returns minimal liveness.
 - [ ] Synthetic counts/invariants, idempotent reset and preservation of unrelated tenants pass.
-- [ ] All ten import templates and all 27 UAT catalogue entries validate.
+- [ ] All ten import templates and all 39 UAT catalogue entries validate.
 - [ ] Pilot Playwright and the established dispatch/gate/reconciliation, investigation, analytics, external-audit, billing and readiness workflows pass.
 - [ ] No Critical/High pilot defect is open; accepted Medium/Low risks have an owner/expiry.
 - [ ] Role guides, onboarding checklist, support rehearsals, evidence rules, online-only limitation and rollback criteria are reviewed.
@@ -75,7 +75,7 @@ If any security, isolation, migration, backup, provider-authenticity or data-int
 ## Phase 15A non-deploying staging candidate
 
 - [ ] Approved immutable commit, clean tree and 29-migration forward/rollback plan recorded.
-- [ ] `tracker:conformance`, simulator/mapping/provenance/security tests and all 27 rehearsal classifications pass.
+- [ ] `tracker:conformance`, simulator/mapping/provenance/security tests and all 39 rehearsal classifications pass.
 - [ ] UAT catalogue and separately initialized execution pack validate; human results/sign-off remain unclaimed.
 - [ ] `staging:check` and `production:check` remain accurately blocked until every external approval is evidenced.
 - [ ] Synthetic-only data, email/payment/tracker isolation, secrets inventory and no-real-data checks reviewed.
