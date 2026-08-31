@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import { evaluateDocumentExpiry } from "@/lib/documents/expiry-rules";
 import { getExpiryRuleAction } from "@/lib/repositories/document-expiry-rule-repository";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 import type { Prisma } from "@/generated/prisma/client";
 
 function startOfToday(): Date {
@@ -63,6 +64,7 @@ export async function getSecurityDashboardData(tenantId: string) {
     }),
   ]);
 
+  const expiryWarningDays = await getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.DOCUMENT_EXPIRY_WARNING_DAYS);
   const expiryRuleCache = new Map<string, Awaited<ReturnType<typeof getExpiryRuleAction>>>();
   const expiringDocuments = [];
   for (const doc of expiringDocumentsRaw) {
@@ -72,8 +74,8 @@ export async function getSecurityDashboardData(tenantId: string) {
     const action = expiryRuleCache.get(doc.documentType) ?? null;
     const evaluation = evaluateDocumentExpiry(doc.expiryDate, action);
     const daysUntilExpiry = doc.expiryDate ? Math.ceil((doc.expiryDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : null;
-    // Surface anything already expired, or expiring within 30 days.
-    if (evaluation.isExpired || (daysUntilExpiry !== null && daysUntilExpiry <= 30)) {
+    // Surface anything already expired, or expiring within the tenant's configured warning window.
+    if (evaluation.isExpired || (daysUntilExpiry !== null && daysUntilExpiry <= expiryWarningDays)) {
       expiringDocuments.push({
         id: doc.id,
         documentType: doc.documentType,

@@ -1,9 +1,11 @@
 import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { calculateDriverGovernanceRating } from "@/lib/ratings/driver-rating";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 
 export async function calculateRatingsForTenant(tenantId: string, now = new Date()) {
-  const [drivers, exceptions, failedInspections, deniedGateEvents, discrepancies, indicators] = await Promise.all([
+  const [expiryWarningDays, drivers, exceptions, failedInspections, deniedGateEvents, discrepancies, indicators] = await Promise.all([
+    getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.DOCUMENT_EXPIRY_WARNING_DAYS),
     prisma.driver.findMany({
       where: { tenantId, archivedAt: null },
       include: {
@@ -41,7 +43,7 @@ export async function calculateRatingsForTenant(tenantId: string, now = new Date
       deniedGateEvents: deniedGateEvents.filter((entry) => entry.driverId === driver.id).length,
       openDiscrepancies: discrepancies.filter((entry) => entry.reconciliation.departureGateEvent.driverId === driver.id || entry.reconciliation.returnGateEvent.driverId === driver.id).length,
       seriousGovernanceIndicators: indicators.filter((entry) => entry.subjectId === driver.id).length,
-    }, now);
+    }, now, expiryWarningDays);
     return {
       driver: { id: driver.id, name: driver.name, employeeNumber: driver.employeeNumber, portraitMediaAssetId: driver.portraitMediaAssetId, status: driver.status },
       currentVehicle: currentVehicle ? { id: currentVehicle.id, registrationNumber: currentVehicle.registrationNumber, fleetNumber: currentVehicle.fleetNumber, category: currentVehicle.category, operationalStatus: currentVehicle.operationalStatus } : null,

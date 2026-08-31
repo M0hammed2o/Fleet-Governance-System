@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import type { AuthenticatedSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/authorize";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 import type { Prisma } from "@/generated/prisma/client";
 
 export async function getMobileOwnerOverview(session: AuthenticatedSession) {
@@ -12,6 +13,8 @@ export async function getMobileOwnerOverview(session: AuthenticatedSession) {
     "investigationCase",
     "VIEW",
   );
+  const lateReturnToleranceMinutes = await getGovernanceSettingValue(session.tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES);
+  const overdueCutoff = new Date(now.getTime() - lateReturnToleranceMinutes * 60_000);
   const [
     vehiclesOut,
     overdue,
@@ -33,7 +36,7 @@ export async function getMobileOwnerOverview(session: AuthenticatedSession) {
     }),
     prisma.movementAuthorisation.count({
       where: tenantWhere(session.tenantId, {
-        expectedReturnAt: { lt: now },
+        expectedReturnAt: { lt: overdueCutoff },
         status: { notIn: ["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"] },
       } satisfies Prisma.MovementAuthorisationWhereInput),
     }),

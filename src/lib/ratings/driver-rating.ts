@@ -29,7 +29,7 @@ function daysUntil(date: Date, now: Date): number {
   return Math.ceil((date.getTime() - now.getTime()) / 86_400_000);
 }
 
-export function calculateDriverGovernanceRating(input: DriverRatingInput, now = new Date()) {
+export function calculateDriverGovernanceRating(input: DriverRatingInput, now = new Date(), expiryWarningDays = 30) {
   const factors: DriverRatingFactor[] = [];
   const attention = (code: string, label: string, impact: number, action: string) => factors.push({ code, label, impact: -Math.abs(impact), kind: "attention", action });
   const positive = (code: string, label: string) => factors.push({ code, label, impact: 0, kind: "positive", action: null });
@@ -43,7 +43,7 @@ export function calculateDriverGovernanceRating(input: DriverRatingInput, now = 
   } else {
     const remaining = daysUntil(input.licenceExpiry, now);
     if (remaining < 0) attention("LICENCE_EXPIRED", "Driving licence has expired", 35, "Renew and verify the driving licence before duty.");
-    else if (remaining <= 45) attention("LICENCE_EXPIRING", `Driving licence expires in ${remaining} day${remaining === 1 ? "" : "s"}`, 15, "Start the licence renewal process.");
+    else if (remaining <= expiryWarningDays) attention("LICENCE_EXPIRING", `Driving licence expires in ${remaining} day${remaining === 1 ? "" : "s"}`, 15, "Start the licence renewal process.");
     else positive("LICENCE_VALID", "Driving licence is currently valid");
   }
 
@@ -51,7 +51,7 @@ export function calculateDriverGovernanceRating(input: DriverRatingInput, now = 
     if (input.pdpStatus === "EXPIRED" || (input.pdpExpiry && input.pdpExpiry < now)) attention("PDP_EXPIRED", "Professional Driving Permit has expired", 25, "Renew and verify the professional permit.");
     else if (input.pdpStatus === "PENDING" || input.pdpStatus === "SUSPENDED") attention("PDP_REVIEW", `Professional permit status is ${input.pdpStatus.toLowerCase()}`, 20, "Resolve the professional permit status before applicable duty.");
     else if (!input.pdpExpiry) attention("PDP_EXPIRY_MISSING", "Professional permit expiry is missing", 10, "Record the professional permit expiry date.");
-    else if (daysUntil(input.pdpExpiry, now) <= 45) attention("PDP_EXPIRING", "Professional permit is approaching expiry", 10, "Start the professional permit renewal process.");
+    else if (daysUntil(input.pdpExpiry, now) <= expiryWarningDays) attention("PDP_EXPIRING", "Professional permit is approaching expiry", 10, "Start the professional permit renewal process.");
     else positive("PDP_VALID", "Professional permit is currently valid");
   }
 

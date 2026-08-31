@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { hasPermission, requirePermission } from "@/lib/auth/authorize";
 import { localDateKey, localHourMinute, reportingRangeFromDateOnly } from "@/lib/analytics/timezone";
 import { ensureDefaultAnalyticsRules } from "@/lib/repositories/analytics-rule-repository";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 import type { AuthenticatedSession } from "@/lib/auth/session";
 import type { AnalyticsFilterInput } from "@/lib/validation/analytics";
 import type { AnalyticsDataQuality, Prisma } from "@/generated/prisma/client";
@@ -68,6 +69,7 @@ export async function getGovernanceAnalyticsDashboard(session: AuthenticatedSess
   if (!tenant) throw new AnalyticsSupportingRecordError();
   const period = reportingRangeFromDateOnly(filters.startDate, filters.endDate, tenant.timezone, now);
   await ensureDefaultAnalyticsRules(session.tenantId);
+  const lateReturnToleranceMs = (await getGovernanceSettingValue(session.tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES)) * 60_000;
 
   const movementWhere: Prisma.MovementAuthorisationWhereInput = {
     tenantId: session.tenantId,
@@ -150,8 +152,8 @@ export async function getGovernanceAnalyticsDashboard(session: AuthenticatedSess
     const completed = movement.gateEvents.filter((event) => event.completedAt).map((event) => event.completedAt!).sort((a, b) => a.getTime() - b.getTime());
     return completed.length >= 2 ? [(completed.at(-1)!.getTime() - completed[0].getTime()) / 3_600_000] : [];
   });
-  const lateDepartures = movements.filter((movement) => movement.expectedDepartureAt && movement.gateEvents[0]?.startedAt && movement.gateEvents[0].startedAt > movement.expectedDepartureAt).length;
-  const lateReturns = movements.filter((movement) => movement.expectedReturnAt && movement.gateEvents.some((event) => event.completedAt && event.completedAt > movement.expectedReturnAt!)).length;
+  const lateDepartures = movements.filter((movement) => movement.expectedDepartureAt && movement.gateEvents[0]?.startedAt && movement.gateEvents[0].startedAt.getTime() > movement.expectedDepartureAt.getTime() + lateReturnToleranceMs).length;
+  const lateReturns = movements.filter((movement) => movement.expectedReturnAt && movement.gateEvents.some((event) => event.completedAt && event.completedAt.getTime() > movement.expectedReturnAt!.getTime() + lateReturnToleranceMs)).length;
   const outsideHours = gateEvents.filter((event) => {
     const time = localHourMinute(event.createdAt, tenant.timezone);
     return time < "06:00" || time >= "20:00";
@@ -203,7 +205,7 @@ export async function getGovernanceAnalyticsDashboard(session: AuthenticatedSess
     executive: {
       totalAuthorisedMovements: movements.length,
       completedMovements: movements.filter((item) => item.status === "COMPLETED").length,
-      openOrOverdueMovements: movements.filter((item) => !["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"].includes(item.status) || (item.expectedReturnAt != null && item.expectedReturnAt < now && item.status !== "COMPLETED")).length,
+      openOrOverdueMovements: movements.filter((item) => !["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"].includes(item.status) || (item.expectedReturnAt != null && item.expectedReturnAt.getTime() + lateReturnToleranceMs < now.getTime() && item.status !== "COMPLETED")).length,
       gateEntries: gateEvents.filter((item) => item.direction === "ENTRY").length,
       gateExits: gateEvents.filter((item) => item.direction === "EXIT").length,
       inspectionPasses: inspections.filter((item) => item.outcome === "PASS").length,

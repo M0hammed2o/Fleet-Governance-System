@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { localDateKey, localHourMinute, reportingRangeFromDateOnly, subtractDays, subtractTenantCalendarDays } from "@/lib/analytics/timezone";
 import { ensureDefaultAnalyticsRules, snapshotAnalyticsRule } from "@/lib/repositories/analytics-rule-repository";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 import type {
   AnalyticsDataQuality,
   AnalyticsRule,
@@ -116,6 +117,7 @@ function candidateForGroups(input: {
 async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluationEnd: Date, timezone: string) {
   const maximumDays = Math.max(...rules.map((rule) => rule.evaluationPeriodDays + (rule.baselinePeriodDays ?? 0)), 1);
   const historyStart = subtractTenantCalendarDays(evaluationEnd, maximumDays, timezone);
+  const lateReturnToleranceMs = (await getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES)) * 60_000;
   const [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles] = await Promise.all([
     prisma.exception.findMany({
       where: { tenantId, raisedAt: { gte: historyStart, lt: evaluationEnd } },
@@ -237,7 +239,7 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
     if (rule.code === "REPEATED_LATE_RETURNS") {
       const entries = clippedMovements.flatMap((row): GroupEntry[] => {
         const returnedAt = row.gateEvents.at(-1)?.completedAt;
-        if (!returnedAt || !row.expectedReturnAt || !within(returnedAt, periodStart, evaluationEnd) || returnedAt <= row.expectedReturnAt) return [];
+        if (!returnedAt || !row.expectedReturnAt || !within(returnedAt, periodStart, evaluationEnd) || returnedAt.getTime() <= row.expectedReturnAt.getTime() + lateReturnToleranceMs) return [];
         return [{ id: row.vehicle.id, label: row.vehicle.registrationNumber, occurredAt: returnedAt, record: { type: "MOVEMENT", id: row.id, occurredAt: returnedAt.toISOString(), summary: "Final completed gate event occurred after the authorised expected return time" } }];
       });
       candidates.push(...candidateForGroups({ rule, groups: groupEntries(entries), subjectType: "VEHICLE", title: "Repeated late returns require review", periodStart, periodEnd: evaluationEnd, condition: "the completed return occurred after the authorised expected return time", quality: truncated ? "INCOMPLETE" : "COMPLETE" }));
