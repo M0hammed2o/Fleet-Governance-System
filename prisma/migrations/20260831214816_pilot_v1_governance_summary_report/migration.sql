@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "MediaAssetOwnerType" ADD VALUE 'PILOT_GOVERNANCE_SUMMARY';

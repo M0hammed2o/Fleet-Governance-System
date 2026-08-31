@@ -1895,6 +1895,11 @@ enum MediaAssetOwnerType {
   // specialised analytics download route still applies analyticsExport:
   // EXPORT and a tenant match before minting a signed URL.
   GOVERNANCE_ANALYTICS_REPORT
+  // Pilot V1 Workstream 7 — the customer-facing Pilot Governance Summary.
+  // Deliberately distinct from GOVERNANCE_ANALYTICS_REPORT above (different
+  // audience/content/format) so each can be listed/retained independently;
+  // same ownerId-is-the-tenant-ID / analyticsExport:EXPORT download pattern.
+  PILOT_GOVERNANCE_SUMMARY
 }
 
 enum MediaDataClassification {

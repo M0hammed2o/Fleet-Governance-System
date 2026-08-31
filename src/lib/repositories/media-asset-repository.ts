@@ -204,9 +204,11 @@ async function assertOwnerExistsInTenant(tenantId: string, ownerType: MediaAsset
       found = await prisma.investigationCase.findFirst({ where: tenantWhere(tenantId, { id: ownerId }) });
       break;
     case "GOVERNANCE_ANALYTICS_REPORT":
-      // Analytics reports are tenant-level snapshots rather than evidence
-      // owned by one operational record. ownerId is therefore the tenant ID
-      // and must match the already-authenticated tenant argument exactly.
+    case "PILOT_GOVERNANCE_SUMMARY":
+      // Analytics/governance reports are tenant-level snapshots rather than
+      // evidence owned by one operational record. ownerId is therefore the
+      // tenant ID and must match the already-authenticated tenant argument
+      // exactly.
       found = ownerId === tenantId;
       break;
   }
