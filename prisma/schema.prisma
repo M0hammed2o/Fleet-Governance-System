@@ -132,6 +132,10 @@ model Tenant {
   onboardingProgress       TenantOnboarding?
   driverVehicleAssignments DriverVehicleAssignment[]
 
+  // --- Pilot V1: governance-rule configuration and tracker-provider config
+  governanceSettings   TenantGovernanceSetting[]
+  trackerConfiguration TenantTrackerConfiguration?
+
   @@map("tenants")
 }
 
@@ -339,6 +343,10 @@ model User {
   trackerMappingsEnded          TrackerVehicleMapping[]   @relation("TrackerMappingEndedBy")
   driverVehicleAssignmentsMade  DriverVehicleAssignment[] @relation("DriverVehicleAssignmentAssignedBy")
   driverVehicleAssignmentsEnded DriverVehicleAssignment[] @relation("DriverVehicleAssignmentEndedBy")
+
+  // --- Pilot V1: governance-rule and tracker-provider configuration -------
+  governanceSettingsConfigured    TenantGovernanceSetting[]    @relation("GovernanceSettingConfiguredBy")
+  trackerConfigurationsConfigured TenantTrackerConfiguration[] @relation("TrackerConfigurationConfiguredBy")
 
   @@unique([tenantId, email])
   @@unique([tenantId, id])
@@ -1134,6 +1142,75 @@ model TenantOnboarding {
   updatedAt         DateTime  @updatedAt
 
   @@map("tenant_onboarding")
+}
+
+// Pilot V1 — tenant-configurable operating-governance thresholds (late-return
+// tolerance, odometer/fuel variance, tracker-vs-gate variance, document
+// expiry warning window, ...). Deliberately separate from AnalyticsRule
+// (Phase 12), which drives the periodic risk-indicator batch pipeline
+// (evaluation windows, occurrence counts, cooldowns): these are simple
+// synchronous thresholds read at write-time (e.g. while building a
+// Reconciliation), not indicator-generation rules. Effective-dated the same
+// way as TrackerVehicleMapping/AnalyticsRule — changing a setting supersedes
+// the previous row rather than mutating it in place, so records already
+// built under the old value are never silently reinterpreted.
+model TenantGovernanceSetting {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  key           String
+  numericValue  Float?
+  textValue     String?
+  isDefault     Boolean   @default(true)
+  reason        String?
+  effectiveFrom DateTime  @default(now())
+  supersededAt  DateTime?
+
+  configuredByUserId String?
+  configuredByUser   User?   @relation("GovernanceSettingConfiguredBy", fields: [configuredByUserId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, key, supersededAt])
+  @@map("tenant_governance_settings")
+}
+
+enum TrackerConnectionState {
+  NOT_CONFIGURED
+  AWAITING_CREDENTIALS
+  MAPPING_REQUIRED
+  CONNECTED
+  DEGRADED
+  UNAVAILABLE
+}
+
+// Pilot V1 — one row per tenant recording which tracker provider the tenant
+// has selected and its connection state. Never stores a provider secret:
+// real credentials live in server-only environment configuration (same
+// pattern as TELEMATICS_PROVIDER / DATABASE_URL), never in this table or any
+// client-reachable response — this only tracks whether an operator has
+// confirmed credentials are configured, plus operational health signals a UI
+// can render honestly (last successful sync, last error, connection state).
+model TenantTrackerConfiguration {
+  id       String @id @default(cuid())
+  tenantId String @unique
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  provider              String
+  connectionState       TrackerConnectionState @default(NOT_CONFIGURED)
+  credentialsConfigured Boolean                @default(false)
+  lastSuccessfulSyncAt  DateTime?
+  lastErrorAt           DateTime?
+  lastErrorMessage      String?
+
+  configuredByUserId String?
+  configuredByUser   User?   @relation("TrackerConfigurationConfiguredBy", fields: [configuredByUserId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("tenant_tracker_configurations")
 }
 
 enum ComplianceDocumentOwnerType {
@@ -1964,6 +2041,13 @@ enum DiscrepancyCategory {
   VEHICLE_CONDITION
   TYRE_CONDITION
   CARGO_AND_LOAD
+  // Pilot V1 tracker-vs-gate reconciliation — see
+  // src/lib/reconciliation/tracker-discrepancy-engine.ts. Computed only when
+  // telematics data is actually available for the movement window; never
+  // fabricated when the tracker is unavailable.
+  TRACKER_ODOMETER_VARIANCE
+  TRACKER_RETURN_TIME_VARIANCE
+  TRACKER_DRIVER_MISMATCH
 }
 
 enum DiscrepancyStatus {
@@ -2010,6 +2094,14 @@ model Reconciliation {
   // completeGateEvent) rather than via an explicit manual retry.
   builtByUserId String?
   builtBy       User?   @relation("ReconciliationBuiltBy", fields: [builtByUserId], references: [id])
+
+  // Pilot V1 tracker-vs-gate reconciliation. trackerDataAvailable is false
+  // (not a fabricated match) whenever no telematics data existed for the
+  // movement window at the time reconcileTrackerData() last ran;
+  // trackerReconciledAt lets a later call safely backfill once tracker data
+  // arrives, without disturbing the gate-vs-gate discrepancies already built.
+  trackerDataAvailable Boolean   @default(false)
+  trackerReconciledAt  DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2188,12 +2280,17 @@ model TelematicsEvent {
 
   source TelematicsEventSource
 
-  latitude       Float?
-  longitude      Float?
-  speedKmh       Float?
-  headingDegrees Float?
-  ignitionOn     Boolean?
-  odometerKm     Float?
+  latitude        Float?
+  longitude       Float?
+  speedKmh        Float?
+  headingDegrees  Float?
+  ignitionOn      Boolean?
+  odometerKm      Float?
+  // Raw provider-reported driver identity reference (e.g. a driver-ID-tag
+  // read on the vehicle), never assumed accurate — compared against the
+  // Fleet Governance driver assignment only as an advisory reconciliation
+  // discrepancy, never as an authoritative identity source.
+  driverReference String?
 
   // When the provider says this reading was actually taken — distinct from
   // createdAt (when we ingested it). GPS-006 "stale data is flagged, not
