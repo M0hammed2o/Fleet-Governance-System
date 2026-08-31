@@ -29,7 +29,7 @@ export default async function DashboardPage() {
     ["Fleet loaded", `${dashboard.metrics.totalVehicles} / ${dashboard.metrics.declaredVehicles}`, `${dashboard.metrics.outstandingVehicles} outstanding`],
     ["Drivers", dashboard.metrics.totalDrivers, `${dashboard.metrics.assignedDrivers} assigned · ${dashboard.metrics.unassignedDrivers} unassigned`],
     ["Vehicle availability", dashboard.metrics.activeVehicles, `${dashboard.metrics.unavailableVehicles} unavailable`],
-    ["Expiry warnings", dashboard.metrics.expiringDocuments, "Due or expired within 45 days"],
+    ["Expiry warnings", dashboard.metrics.expiringDocuments, `Due or expired within ${dashboard.metrics.documentExpiryWarningDays} days`],
     ["Open exceptions", dashboard.metrics.openExceptions, "Operational review queue"],
   ];
 

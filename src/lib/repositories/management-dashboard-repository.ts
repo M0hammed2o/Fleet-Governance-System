@@ -37,6 +37,7 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
       assignedDrivers,
       unassignedDrivers: Math.max(0, totalDrivers - assignedDrivers),
       expiringDocuments,
+      documentExpiryWarningDays: expiryWarningDays,
       openExceptions,
     },
     recentGateEvents,
