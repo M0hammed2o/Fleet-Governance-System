@@ -20,13 +20,24 @@ above).
 Fuel purchasing/fraud analytics, full workshop management, work orders/technician scheduling, full
 tyre-lifecycle/procurement, full procurement/supplier management, financial/profitability accounting,
 predictive maintenance, custom facial-recognition models, custom AI damage-detection models, custom GPS
-or ANPR hardware, digital twins, ESG reporting, native mobile apps, automated disciplinary conclusions,
-full industry-specific modules, full investigation-case management. Extension points are prepared (adapter
-interfaces, config-driven inspection templates) but these are not implemented. Advanced telematics
-(multi-provider production connections, high-frequency maps, journey playback, predictive analysis, deeper
-driver-behaviour analytics) is explicitly deferred past the October pilot. Subscription billing was
-deferred at the time this list was first written but has since been built in full (Phase 10, above) — no
-longer deferred.
+or ANPR hardware, digital twins, ESG reporting, native mobile apps (a Capacitor/React-Vite foundation
+exists — see `MOBILE_APPLICATION_ARCHITECTURE.md` — but store publication, iOS, and physical-device
+verification are not complete), automated disciplinary conclusions, full industry-specific modules.
+Extension points are prepared (adapter interfaces, config-driven inspection templates) but these are not
+implemented. Advanced telematics (multi-provider production connections, high-frequency maps, journey
+playback, predictive analysis, deeper driver-behaviour analytics) is explicitly deferred past the October
+pilot. Subscription billing was deferred at the time this list was first written but has since been built
+in full (Phase 10, above) — no longer deferred. Full investigation-case management was also deferred at
+the time this list was first written but has since been built in full (Phase 11, P11A-T — see
+`INVESTIGATIONS_AND_EXTERNAL_AUDIT.md`) — no longer deferred.
+
+## Pilot V1 explicit scope freeze — never build as part of this product
+The following are permanently out of scope for this product's Pilot V1/V2 horizon, not merely deferred:
+AI-based CCTV/PPE (personal-protective-equipment) monitoring, drone integration, route optimisation,
+predictive-maintenance AI, autonomous vehicle control, insurance-provider integrations, police/RTMC
+integration, broad ERP/accounting modules, automated fuel-supplier procurement, and generative-AI
+assistants. None of these exist anywhere in this codebase. See `PILOT_V1_READINESS.md` for the current
+Pilot V1 scope boundary and readiness status.
 
 ## Explicit exclusions
 - No production facial-recognition or telematics vendor integration — mock/interface only, blocked on a
