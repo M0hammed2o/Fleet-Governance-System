@@ -28,10 +28,20 @@ model Tenant {
   allowSelfApproveMovement  Boolean                  @default(false)
   companyRegistrationNumber String?
   industry                  String?
+  // Named individual for this company's day-to-day operational contact —
+  // distinct from TenantBillingProfile.accountsContactName, which is
+  // specifically the accounts/invoicing contact.
+  primaryContactName        String?
   contactEmail              String?
   contactPhone              String?
   address                   String?
+  // Optional operating region/province within the address's country —
+  // Pilot V1 Workstream 3, kept free-text and optional per the product
+  // brief rather than a constrained enum (regions vary by country).
+  operatingRegion           String?
   departments               String[]                 @default([])
+  logoMediaAssetId          String?                  @unique
+  logoMediaAsset            MediaAsset?              @relation("TenantLogo", fields: [logoMediaAssetId], references: [id], onDelete: SetNull)
   demoWorkspace             Boolean                  @default(false)
   demoTermsAcceptedAt       DateTime?
   demoDisclosureVersion     String?
@@ -648,6 +658,12 @@ model Driver {
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   employeeNumber       String?
+  // A national ID or passport reference — optional and deliberately a single
+  // free-text field (not a structured ID-type/country pair) to keep this
+  // Pilot V1 addition minimal. Access follows the same tenant-scoped,
+  // permission-gated driver read/write paths (driver:VIEW/driver:EDIT) as
+  // the existing licenceNumber field.
+  identityReference    String?
   name                 String
   contactPhone         String?
   contactEmail         String?
@@ -1038,11 +1054,14 @@ model Vehicle {
   ownership VehicleOwnership @default(OWNED)
   fuelType  FuelType?
 
-  tankCapacityLitres     Float?
-  carryingCapacityTonnes Float?
-  odometerReading        Int?
-  fuelLevelPercent       Float?
-  department             String?
+  tankCapacityLitres       Float?
+  // Rated/estimated consumption for planning and discrepancy context —
+  // distinct from fuelLevelPercent (a live reading). Pilot V1 Workstream 3.
+  fuelConsumptionLper100km Float?
+  carryingCapacityTonnes   Float?
+  odometerReading          Int?
+  fuelLevelPercent         Float?
+  department               String?
 
   serviceIntervalKm   Int?
   nextServiceOdometer Int?
@@ -2016,6 +2035,7 @@ model MediaAsset {
   manualFallbackEvidenceFor       ManualFacialVerificationFallback? @relation("ManualFallbackEvidence")
   driverPortraitFor               Driver?                           @relation("DriverPortrait")
   vehicleImageFor                 Vehicle?                          @relation("VehicleImage")
+  tenantLogoFor                   Tenant?                           @relation("TenantLogo")
   staffProfileFor                 User?                             @relation("StaffProfile")
   complianceDocumentAttachmentFor ComplianceDocument?               @relation("ComplianceDocumentAttachment")
   deletionRequestLinks            DeletionRequestAsset[]

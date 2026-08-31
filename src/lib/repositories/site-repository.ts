@@ -15,11 +15,11 @@ export async function getSiteInTenant(tenantId: string, siteId: string) {
   return prisma.site.findFirst({ where: tenantWhere(tenantId, { id: siteId }) });
 }
 
-export async function createSite(tenantId: string, data: { name: string; address?: string | null }) {
-  return prisma.site.create({ data: { tenantId, name: data.name, address: data.address ?? null } });
+export async function createSite(tenantId: string, data: { name: string; address?: string | null; timezoneOverride?: string | null }) {
+  return prisma.site.create({ data: { tenantId, name: data.name, address: data.address ?? null, timezoneOverride: data.timezoneOverride ?? null } });
 }
 
-export async function updateSite(tenantId: string, siteId: string, data: { name?: string; address?: string | null }) {
+export async function updateSite(tenantId: string, siteId: string, data: { name?: string; address?: string | null; timezoneOverride?: string | null }) {
   // updateMany, not update-by-id, so a cross-tenant id can never match a row to write to.
   const result = await prisma.site.updateMany({ where: tenantWhere(tenantId, { id: siteId }), data });
   return result.count > 0;

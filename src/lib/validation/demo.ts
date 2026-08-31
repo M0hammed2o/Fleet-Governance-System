@@ -46,10 +46,26 @@ export const onboardingUpdateSchema = z.object({
     name: z.string().trim().min(2).max(200),
     companyRegistrationNumber: z.string().trim().max(100).nullable().optional(),
     industry: z.string().trim().max(120).nullable().optional(),
+    primaryContactName: z.string().trim().max(200).nullable().optional(),
     contactEmail: z.string().trim().email().max(254).nullable().optional(),
     contactPhone: z.string().trim().max(50).nullable().optional(),
     address: z.string().trim().max(500).nullable().optional(),
+    operatingRegion: z.string().trim().max(200).nullable().optional(),
+    timezone: z.string().trim().max(100).optional(),
+    logoMediaAssetId: z.string().trim().min(1).max(200).nullable().optional(),
     departments: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+    // Billing/legal identity — Pilot V1 Workstream 3. TenantBillingProfile
+    // is the authoritative home for these (see tenant-billing-repository.ts
+    // / DECISIONS.md P10C); onboarding upserts it directly rather than
+    // duplicating these fields onto Tenant.
+    legalName: z.string().trim().max(200).nullable().optional(),
+    tradingName: z.string().trim().max(200).nullable().optional(),
+    vatNumber: z.string().trim().max(100).nullable().optional(),
+    billingAddressLine1: z.string().trim().max(200).nullable().optional(),
+    billingAddressLine2: z.string().trim().max(200).nullable().optional(),
+    billingCity: z.string().trim().max(100).nullable().optional(),
+    billingPostalCode: z.string().trim().max(20).nullable().optional(),
+    billingCountry: z.string().trim().max(100).nullable().optional(),
   }).optional(),
   fleet: z.object({
     declaredFleetSize: z.coerce.number().int().min(0).max(100_000),

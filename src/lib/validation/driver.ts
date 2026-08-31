@@ -9,6 +9,7 @@ const isoDateToDate = z
 
 export const createDriverSchema = z.object({
   employeeNumber: z.string().trim().max(100).optional(),
+  identityReference: z.string().trim().max(100).optional(),
   name: z.string().trim().min(1, "Name is required").max(200),
   contactPhone: z.string().trim().max(50).optional(),
   contactEmail: z.string().trim().email().optional().or(z.literal("")),
@@ -39,6 +40,7 @@ export type CreateDriverInput = z.infer<typeof createDriverSchema>;
 // see DECISIONS.md D-012.
 const updateDriverBaseSchema = z.object({
   employeeNumber: z.string().trim().max(100).optional(),
+  identityReference: z.string().trim().max(100).optional(),
   name: z.string().trim().min(1).max(200).optional(),
   contactPhone: z.string().trim().max(50).optional(),
   contactEmail: z.string().trim().email().optional().or(z.literal("")),

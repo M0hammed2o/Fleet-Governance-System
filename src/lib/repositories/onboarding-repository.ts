@@ -5,8 +5,9 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { OnboardingUpdateInput } from "@/lib/validation/demo";
 
 export async function getOnboardingSummary(tenantId: string) {
-  const [tenant, progress, loadedVehicles, drivers, sites, gates, staff, assignments] = await Promise.all([
-    prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, slug: true, companyRegistrationNumber: true, industry: true, contactEmail: true, contactPhone: true, address: true, departments: true, demoWorkspace: true, demoDisclosureVersion: true } }),
+  const [tenant, billingProfile, progress, loadedVehicles, drivers, sites, gates, staff, assignments] = await Promise.all([
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, slug: true, companyRegistrationNumber: true, industry: true, primaryContactName: true, contactEmail: true, contactPhone: true, address: true, operatingRegion: true, timezone: true, logoMediaAssetId: true, departments: true, demoWorkspace: true, demoDisclosureVersion: true } }),
+    prisma.tenantBillingProfile.findUnique({ where: { tenantId }, select: { registeredBusinessName: true, tradingName: true, vatNumber: true, billingAddressLine1: true, billingAddressLine2: true, billingCity: true, billingPostalCode: true, billingCountry: true } }),
     prisma.tenantOnboarding.findUnique({ where: { tenantId } }),
     prisma.vehicle.count({ where: { tenantId, archivedAt: null } }),
     prisma.driver.count({ where: { tenantId, archivedAt: null } }),
@@ -28,7 +29,7 @@ export async function getOnboardingSummary(tenantId: string) {
     assignments: assignments > 0,
   };
   return {
-    tenant,
+    tenant: { ...tenant, billingProfile: billingProfile ?? null },
     onboarding,
     counts: {
       declaredFleetSize,
@@ -53,12 +54,56 @@ export async function updateOnboarding(tenantId: string, actorUserId: string, in
           name: input.company.name,
           companyRegistrationNumber: input.company.companyRegistrationNumber,
           industry: input.company.industry,
+          primaryContactName: input.company.primaryContactName,
           contactEmail: input.company.contactEmail,
           contactPhone: input.company.contactPhone,
           address: input.company.address,
+          operatingRegion: input.company.operatingRegion,
+          ...(input.company.timezone ? { timezone: input.company.timezone } : {}),
+          logoMediaAssetId: input.company.logoMediaAssetId,
           departments: input.company.departments,
         },
       });
+
+      const hasBillingFields = [
+        input.company.legalName, input.company.tradingName, input.company.vatNumber,
+        input.company.billingAddressLine1, input.company.billingAddressLine2,
+        input.company.billingCity, input.company.billingPostalCode, input.company.billingCountry,
+      ].some((value) => value !== undefined);
+      if (hasBillingFields) {
+        const existingProfile = await tx.tenantBillingProfile.findUnique({ where: { tenantId } });
+        await tx.tenantBillingProfile.upsert({
+          where: { tenantId },
+          create: {
+            tenantId,
+            registeredBusinessName: input.company.legalName ?? null,
+            tradingName: input.company.tradingName ?? null,
+            // Registration number is collected once, at onboarding — backfill
+            // the billing profile from it rather than asking the tenant to
+            // enter the same value twice (deliberate boundary: from this
+            // point on, TenantBillingProfile.registrationNumber is the
+            // authoritative value for billing/invoicing purposes).
+            registrationNumber: input.company.companyRegistrationNumber ?? null,
+            vatNumber: input.company.vatNumber ?? null,
+            billingAddressLine1: input.company.billingAddressLine1 ?? null,
+            billingAddressLine2: input.company.billingAddressLine2 ?? null,
+            billingCity: input.company.billingCity ?? null,
+            billingPostalCode: input.company.billingPostalCode ?? null,
+            ...(input.company.billingCountry ? { billingCountry: input.company.billingCountry } : {}),
+          },
+          update: {
+            ...(input.company.legalName !== undefined ? { registeredBusinessName: input.company.legalName } : {}),
+            ...(input.company.tradingName !== undefined ? { tradingName: input.company.tradingName } : {}),
+            ...(!existingProfile?.registrationNumber && input.company.companyRegistrationNumber ? { registrationNumber: input.company.companyRegistrationNumber } : {}),
+            ...(input.company.vatNumber !== undefined ? { vatNumber: input.company.vatNumber } : {}),
+            ...(input.company.billingAddressLine1 !== undefined ? { billingAddressLine1: input.company.billingAddressLine1 } : {}),
+            ...(input.company.billingAddressLine2 !== undefined ? { billingAddressLine2: input.company.billingAddressLine2 } : {}),
+            ...(input.company.billingCity !== undefined ? { billingCity: input.company.billingCity } : {}),
+            ...(input.company.billingPostalCode !== undefined ? { billingPostalCode: input.company.billingPostalCode } : {}),
+            ...(input.company.billingCountry ? { billingCountry: input.company.billingCountry } : {}),
+          },
+        });
+      }
     }
     const data: Prisma.TenantOnboardingUpdateInput = {};
     if (input.currentStep !== undefined) data.currentStep = input.currentStep;

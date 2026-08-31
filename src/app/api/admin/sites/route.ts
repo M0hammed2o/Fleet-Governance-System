@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const parsed = createSiteSchema.safeParse(body);
     if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Invalid input");
 
-    const site = await createSite(session.tenantId, { name: parsed.data.name, address: parsed.data.address ?? null });
+    const site = await createSite(session.tenantId, { name: parsed.data.name, address: parsed.data.address ?? null, timezoneOverride: parsed.data.timezoneOverride ?? null });
 
     await recordAudit({
       tenantId: session.tenantId,

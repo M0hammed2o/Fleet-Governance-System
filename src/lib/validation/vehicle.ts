@@ -25,6 +25,7 @@ const vehicleFieldsSchema = z.object({
   ownership: vehicleOwnershipSchema.optional(),
   fuelType: fuelTypeSchema.optional(),
   tankCapacityLitres: z.coerce.number().positive().optional(),
+  fuelConsumptionLper100km: z.coerce.number().positive().max(1_000).optional(),
   carryingCapacityTonnes: z.coerce.number().positive().max(500).optional(),
   odometerReading: z.coerce.number().int().min(0).optional(),
   fuelLevelPercent: z.coerce.number().min(0).max(100).optional(),
