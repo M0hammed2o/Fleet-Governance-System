@@ -2,11 +2,38 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { calculateRatingsForTenant } from "@/lib/repositories/driver-rating-repository";
 import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
+import { getTrackerConfiguration } from "@/lib/repositories/tracker-provider-config-repository";
 
+const TRACKER_MISMATCH_CATEGORIES = ["TRACKER_ODOMETER_VARIANCE", "TRACKER_RETURN_TIME_VARIANCE", "TRACKER_DRIVER_MISMATCH"] as const;
+const GATE_DISCREPANCY_CATEGORIES = ["ODOMETER", "FUEL"] as const;
+
+function startOfToday(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/**
+ * Composes the main tenant dashboard from existing, already-tested
+ * repositories/queries rather than recomputing anything — tracker
+ * provider/connection/mapping state reuses getTrackerConfiguration()
+ * (tracker-provider-config-repository.ts) exactly as the tracker-config
+ * admin page does, and driver ratings reuse calculateRatingsForTenant()
+ * exactly as before. Pilot V1 Workstream 5.
+ */
 export async function getManagementDashboard(tenantId: string, now = new Date()) {
-  const expiryWarningDays = await getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.DOCUMENT_EXPIRY_WARNING_DAYS);
+  const [expiryWarningDays, lateReturnToleranceMinutes] = await Promise.all([
+    getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.DOCUMENT_EXPIRY_WARNING_DAYS),
+    getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES),
+  ]);
   const warningDate = new Date(now.getTime() + expiryWarningDays * 86_400_000);
-  const [tenant, totalVehicles, activeVehicles, unavailableVehicles, totalDrivers, assignedDrivers, expiringDocuments, openExceptions, recentGateEvents, ratings] = await Promise.all([
+  const overdueCutoff = new Date(now.getTime() - lateReturnToleranceMinutes * 60_000);
+  const todayStart = startOfToday(now);
+  const [
+    tenant, totalVehicles, activeVehicles, unavailableVehicles, totalDrivers, assignedDrivers,
+    expiringDocuments, openExceptions, recentGateEvents, ratings, trackerConfiguration,
+    vehiclesOut, dispatchesAwaitingApproval, overdueMovements, departuresToday, returnsToday,
+    trackerMismatchCount, odometerFuelDiscrepancyCount, unresolvedInvestigations,
+    highRiskVehicleIndicators, highRiskDriverIndicators, recentSevereExceptions,
+  ] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, demoWorkspace: true, onboardingProgress: { select: { declaredFleetSize: true, completedAt: true } } } }),
     prisma.vehicle.count({ where: { tenantId, archivedAt: null } }),
     prisma.vehicle.count({ where: { tenantId, archivedAt: null, operationalStatus: "OPERATIONAL" } }),
@@ -22,6 +49,18 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
       select: { id: true, direction: true, status: true, decision: true, createdAt: true, driver: { select: { name: true } }, vehicle: { select: { registrationNumber: true } }, gate: { select: { name: true } } },
     }),
     calculateRatingsForTenant(tenantId, now),
+    getTrackerConfiguration(tenantId),
+    prisma.movementAuthorisation.findMany({ where: { tenantId, status: "IN_PROGRESS" }, distinct: ["vehicleId"], select: { vehicleId: true } }),
+    prisma.movementAuthorisation.count({ where: { tenantId, status: "SUBMITTED" } }),
+    prisma.movementAuthorisation.count({ where: { tenantId, status: "IN_PROGRESS", expectedReturnAt: { lt: overdueCutoff } } }),
+    prisma.gateEvent.count({ where: { tenantId, direction: "EXIT", completedAt: { gte: todayStart } } }),
+    prisma.gateEvent.count({ where: { tenantId, direction: "ENTRY", completedAt: { gte: todayStart } } }),
+    prisma.reconciliationDiscrepancy.count({ where: { tenantId, status: "OPEN", category: { in: [...TRACKER_MISMATCH_CATEGORIES] } } }),
+    prisma.reconciliationDiscrepancy.count({ where: { tenantId, status: "OPEN", category: { in: [...GATE_DISCREPANCY_CATEGORIES] } } }),
+    prisma.investigationCase.count({ where: { tenantId, status: { not: "CLOSED" } } }),
+    prisma.analyticsIndicator.findMany({ where: { tenantId, subjectType: "VEHICLE", severity: { in: ["HIGH", "CRITICAL"] }, status: { in: ["OPEN", "ESCALATED"] } }, distinct: ["subjectId"], select: { subjectId: true, subjectLabel: true } }),
+    prisma.analyticsIndicator.findMany({ where: { tenantId, subjectType: "DRIVER", severity: { in: ["HIGH", "CRITICAL"] }, status: { in: ["OPEN", "ESCALATED"] } }, distinct: ["subjectId"], select: { subjectId: true, subjectLabel: true } }),
+    prisma.exception.findMany({ where: { tenantId, resolvedAt: null, severity: { in: ["HIGH", "CRITICAL"] } }, orderBy: { raisedAt: "desc" }, take: 5, select: { id: true, severity: true, description: true, raisedAt: true, vehicle: { select: { registrationNumber: true } }, gateEvent: { select: { vehicle: { select: { registrationNumber: true } } } } } }),
   ]);
   if (!tenant) return null;
   const declared = tenant.onboardingProgress?.declaredFleetSize ?? totalVehicles;
@@ -33,13 +72,28 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
       outstandingVehicles: Math.max(0, declared - totalVehicles),
       activeVehicles,
       unavailableVehicles,
+      vehiclesOut: vehiclesOut.length,
       totalDrivers,
       assignedDrivers,
       unassignedDrivers: Math.max(0, totalDrivers - assignedDrivers),
       expiringDocuments,
       documentExpiryWarningDays: expiryWarningDays,
       openExceptions,
+      dispatchesAwaitingApproval,
+      overdueMovements,
+      departuresToday,
+      returnsToday,
+      trackerMismatchCount,
+      odometerFuelDiscrepancyCount,
+      unresolvedInvestigations,
     },
+    trackerConfiguration,
+    highRiskVehicles: highRiskVehicleIndicators.map((i) => ({ id: i.subjectId, label: i.subjectLabel })),
+    highRiskDrivers: highRiskDriverIndicators.map((i) => ({ id: i.subjectId, label: i.subjectLabel })),
+    recentSevereEvents: recentSevereExceptions.map((e) => ({
+      id: e.id, severity: e.severity, description: e.description, raisedAt: e.raisedAt,
+      vehicleRegistration: e.vehicle?.registrationNumber ?? e.gateEvent?.vehicle?.registrationNumber ?? null,
+    })),
     recentGateEvents,
     ratings,
   };

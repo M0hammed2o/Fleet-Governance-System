@@ -28,9 +28,15 @@ export default async function DashboardPage() {
   const metrics = [
     ["Fleet loaded", `${dashboard.metrics.totalVehicles} / ${dashboard.metrics.declaredVehicles}`, `${dashboard.metrics.outstandingVehicles} outstanding`],
     ["Drivers", dashboard.metrics.totalDrivers, `${dashboard.metrics.assignedDrivers} assigned · ${dashboard.metrics.unassignedDrivers} unassigned`],
-    ["Vehicle availability", dashboard.metrics.activeVehicles, `${dashboard.metrics.unavailableVehicles} unavailable`],
+    ["Vehicle availability", dashboard.metrics.activeVehicles, `${dashboard.metrics.unavailableVehicles} unavailable · ${dashboard.metrics.vehiclesOut} currently out`],
     ["Expiry warnings", dashboard.metrics.expiringDocuments, `Due or expired within ${dashboard.metrics.documentExpiryWarningDays} days`],
     ["Open exceptions", dashboard.metrics.openExceptions, "Operational review queue"],
+    ["Awaiting approval", dashboard.metrics.dispatchesAwaitingApproval, "Submitted dispatches pending a decision"],
+    ["Overdue returns", dashboard.metrics.overdueMovements, "Past expected return time, beyond the configured grace period"],
+    ["Today's activity", `${dashboard.metrics.departuresToday} out / ${dashboard.metrics.returnsToday} in`, "Completed gate departures and returns today"],
+    ["Tracker vs gate mismatches", dashboard.metrics.trackerMismatchCount, "Open tracker-observed discrepancies"],
+    ["Odometer/fuel discrepancies", dashboard.metrics.odometerFuelDiscrepancyCount, "Open gate-reported discrepancies"],
+    ["Unresolved investigations", dashboard.metrics.unresolvedInvestigations, "Open or in-progress investigation cases"],
   ];
 
   return (
@@ -59,6 +65,31 @@ export default async function DashboardPage() {
         <section className="grid gap-6 lg:grid-cols-2">
           <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"><h2 className="text-lg font-semibold text-slate-950">Assignment overview</h2><p className="mt-2 text-sm text-slate-600">{dashboard.metrics.assignedDrivers} active assignment{dashboard.metrics.assignedDrivers === 1 ? "" : "s"}; {dashboard.metrics.unassignedDrivers} driver{dashboard.metrics.unassignedDrivers === 1 ? "" : "s"} currently unassigned.</p><Link href="/admin/assignments" prefetch={false} className="mt-4 inline-flex rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white">Manage assignments</Link></article>
           <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"><h2 className="text-lg font-semibold text-slate-950">Recent gate activity</h2><ul className="mt-3 space-y-3">{dashboard.recentGateEvents.map((event) => <li key={event.id} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 text-sm"><div><Link href={`/gate/events/${event.id}`} prefetch={false} className="font-medium text-slate-900 hover:underline">{event.driver.name} · {event.vehicle.registrationNumber}</Link><p className="text-xs text-slate-500">{event.gate.name} · {event.direction} · {event.status}</p></div><time className="shrink-0 text-xs text-slate-500">{event.createdAt.toLocaleDateString()}</time></li>)}{dashboard.recentGateEvents.length === 0 && <li className="text-sm text-slate-500">No gate activity recorded yet.</li>}</ul></article>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-3">
+          <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-950">Tracker status</h2>
+            <p className="mt-2 text-sm text-slate-600">{dashboard.trackerConfiguration.providerLabel} · {dashboard.trackerConfiguration.connectionState.replaceAll("_", " ")}</p>
+            <p className="mt-1 text-xs text-slate-500">{dashboard.trackerConfiguration.mappedVehicleCount} mapped · {dashboard.trackerConfiguration.unmappedVehicleCount} unmapped of {dashboard.trackerConfiguration.trackedVehicleCount} vehicles</p>
+            <Link href="/admin/tracker-configuration" prefetch={false} className="mt-4 inline-flex text-sm font-medium text-cyan-800 hover:underline">Configure tracker →</Link>
+          </article>
+          <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-950">High-risk vehicles &amp; drivers</h2>
+            <p className="mt-1 text-xs text-slate-500">Explainable indicators, not findings of misconduct.</p>
+            <ul className="mt-3 space-y-1 text-sm">
+              {dashboard.highRiskVehicles.slice(0, 3).map((v) => <li key={v.id} className="truncate">🚚 {v.label}</li>)}
+              {dashboard.highRiskDrivers.slice(0, 3).map((d) => <li key={d.id} className="truncate">👤 {d.label}</li>)}
+              {dashboard.highRiskVehicles.length === 0 && dashboard.highRiskDrivers.length === 0 && <li className="text-slate-500">None currently flagged.</li>}
+            </ul>
+          </article>
+          <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-950">Recent severe events</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {dashboard.recentSevereEvents.map((event) => <li key={event.id} className="border-b border-slate-100 pb-2"><span className={`mr-1 rounded-full px-2 py-0.5 text-xs font-semibold ${event.severity === "CRITICAL" ? "bg-red-100 text-red-900" : "bg-amber-100 text-amber-900"}`}>{event.severity}</span>{event.vehicleRegistration ?? "Unknown vehicle"} — {event.description}</li>)}
+              {dashboard.recentSevereEvents.length === 0 && <li className="text-slate-500">No unresolved high/critical exceptions.</li>}
+            </ul>
+          </article>
         </section>
       </div>
     </main>
