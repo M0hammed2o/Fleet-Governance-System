@@ -297,9 +297,50 @@ async function reconcileTelematicsViolations(
   return violations;
 }
 
+// A vehicle is considered "moving" for the unauthorised-movement check on
+// ignition-on or a speed reading above ordinary GPS jitter — deliberately
+// conservative (no accusation from a single ambiguous reading).
+const MOVEMENT_SPEED_THRESHOLD_KMH = 5;
+
+/**
+ * Pilot V1 tracker-vs-gate reconciliation (core differentiator, "vehicle
+ * moved without gate departure"): the tracker reports the vehicle moving,
+ * but no MovementAuthorisation for it is currently IN_PROGRESS (i.e. no
+ * completed, gate-authorised departure exists). Returns at most one
+ * violation — reconciled through the same dedup/escalation machinery as
+ * every other policy violation (reconcileTelematicsViolations), so a
+ * continuing unauthorised movement escalates exactly like any other
+ * repeated violation, and it auto-clears once an authorised departure is
+ * recorded or the vehicle stops.
+ */
+async function detectUnauthorisedMovement(
+  tenantId: string,
+  vehicleId: string,
+  event: { ignitionOn: boolean | null; speedKmh: number | null },
+): Promise<PolicyViolation[]> {
+  const isMoving = event.ignitionOn === true || (event.speedKmh != null && event.speedKmh > MOVEMENT_SPEED_THRESHOLD_KMH);
+  if (!isMoving) return [];
+
+  const activeMovement = await prisma.movementAuthorisation.findFirst({
+    where: { tenantId, vehicleId, status: "IN_PROGRESS" },
+    select: { id: true },
+  });
+  if (activeMovement) return [];
+
+  return [
+    {
+      type: "UNAUTHORISED_MOVEMENT",
+      severity: "HIGH",
+      description: "Tracker reports this vehicle moving with no approved, gate-authorised departure currently in progress.",
+    },
+  ];
+}
+
 /**
  * GPS-004/POLICY-002: compares one TelematicsEvent against the vehicle's
- * currently ACTIVE VehicleUsePolicy (if any) and reconciles the result
+ * currently ACTIVE VehicleUsePolicy (if any), plus the unauthorised-movement
+ * check above (unconditional — it applies to every tracked vehicle, not
+ * just ones with an assigned policy), and reconciles the combined result
  * against any already-open telematics exceptions (see
  * `reconcileTelematicsViolations()` above — Phase 8A deduplication) rather
  * than raising a fresh Exception on every sync. Never concludes
@@ -308,7 +349,7 @@ async function reconcileTelematicsViolations(
 export async function evaluateVehiclePolicyCompliance(
   tenantId: string,
   vehicleId: string,
-  event: { latitude: number | null; longitude: number | null; recordedAt: Date },
+  event: { latitude: number | null; longitude: number | null; recordedAt: Date; ignitionOn?: boolean | null; speedKmh?: number | null },
   actorUserId: string,
 ): Promise<PolicyViolation[]> {
   const assignment = await prisma.vehicleUsePolicyVehicle.findFirst({
@@ -354,6 +395,12 @@ export async function evaluateVehiclePolicyCompliance(
       });
     }
   }
+
+  const unauthorisedMovement = await detectUnauthorisedMovement(tenantId, vehicleId, {
+    ignitionOn: event.ignitionOn ?? null,
+    speedKmh: event.speedKmh ?? null,
+  });
+  violations = [...violations, ...unauthorisedMovement];
 
   // Always reconciled, even with an empty violations list — that's exactly
   // what auto-clears any previously-open episode when the vehicle no longer

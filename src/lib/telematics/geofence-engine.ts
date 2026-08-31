@@ -77,7 +77,14 @@ export type PolicyViolationType =
   | "TRIP_DISTANCE_LIMIT_EXCEEDED"
   | "DAILY_DISTANCE_LIMIT_EXCEEDED"
   | "WEEKLY_DISTANCE_LIMIT_EXCEEDED"
-  | "MONTHLY_DISTANCE_LIMIT_EXCEEDED";
+  | "MONTHLY_DISTANCE_LIMIT_EXCEEDED"
+  // Pilot V1 tracker-vs-gate reconciliation (core differentiator) — the
+  // tracker reports vehicle movement with no in-progress, gate-authorised
+  // MovementAuthorisation for it. Detected in
+  // repositories/telematics-repository.ts (detectUnauthorisedMovement),
+  // reconciled through the same dedup/escalation machinery as every other
+  // policy violation here.
+  | "UNAUTHORISED_MOVEMENT";
 
 export interface PolicyViolation {
   type: PolicyViolationType;

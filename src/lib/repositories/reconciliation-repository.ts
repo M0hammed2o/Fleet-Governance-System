@@ -3,7 +3,15 @@ import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
 import { computeReconciliationDiscrepancies } from "@/lib/reconciliation/discrepancy-engine";
+import { computeTrackerReconciliation, type TrackerEventLike } from "@/lib/reconciliation/tracker-discrepancy-engine";
+import { getReconciliationGovernanceSettings } from "@/lib/repositories/governance-settings-repository";
 import type { Prisma } from "@/generated/prisma/client";
+
+// Telematics events near the return leg matter most, but a reading recorded
+// slightly before the gate-recorded return (the vehicle arrives, then the
+// officer finishes the paperwork) is still legitimate evidence — this window
+// is generous on both sides rather than assuming perfect clock alignment.
+const TRACKER_WINDOW_BUFFER_MS = 2 * 60 * 60 * 1000;
 
 export class MovementNotFoundError extends Error {
   constructor() {
@@ -190,9 +198,10 @@ export async function buildReconciliation(input: BuildReconciliationInput) {
 
   const movement = await prisma.movementAuthorisation.findUniqueOrThrow({ where: { id: departure.movementAuthorisationId } });
 
-  const [departureItems, returnItems] = await Promise.all([
+  const [departureItems, returnItems, governanceSettings] = await Promise.all([
     prisma.gateEventInspectionItem.findMany({ where: { gateEventId: departure.id }, include: { inspectionItem: true } }),
     prisma.gateEventInspectionItem.findMany({ where: { gateEventId: returnEvent.id }, include: { inspectionItem: true } }),
+    getReconciliationGovernanceSettings(input.tenantId),
   ]);
 
   const computed = computeReconciliationDiscrepancies({
@@ -215,6 +224,10 @@ export async function buildReconciliation(input: BuildReconciliationInput) {
       readingValue: r.readingValue,
     })),
     expectedDistanceKm: movement.expectedDistanceKm,
+    thresholds: {
+      fuelDropThresholdPercent: governanceSettings.fuelDropThresholdPercent,
+      odometerVarianceTolerancePercent: governanceSettings.odometerVarianceTolerancePercent,
+    },
   });
 
   const status = computed.discrepancies.length === 0 ? "NO_DISCREPANCIES" : "OPEN";
@@ -313,7 +326,138 @@ export async function buildReconciliation(input: BuildReconciliationInput) {
     await prisma.reconciliationDiscrepancy.update({ where: { id: discrepancy.id }, data: { linkedExceptionId: exception.id } });
   }
 
+  // Best-effort: tracker data may not exist yet (or ever, if the tenant's
+  // provider is unconfigured), and that must never block the core gate-vs-gate
+  // reconciliation from completing. reconcileTrackerData() is separately
+  // callable for a later backfill once tracker data does arrive.
+  try {
+    await reconcileTrackerData({ tenantId: input.tenantId, reconciliationId: reconciliation.id, actorUserId: input.actorUserId ?? null });
+  } catch {
+    // Swallowed deliberately — see comment above. A failure here must not
+    // roll back or fail the reconciliation itself.
+  }
+
   return prisma.reconciliation.findUniqueOrThrow({ where: { id: reconciliation.id }, include: RECONCILIATION_INCLUDE });
+}
+
+export interface ReconcileTrackerDataInput {
+  tenantId: string;
+  reconciliationId: string;
+  actorUserId?: string | null;
+}
+
+/**
+ * Compares telematics data against the gate-recorded departure/return facts
+ * for one reconciliation (Pilot V1 tracker-vs-gate reconciliation — the core
+ * differentiator). Idempotent and safe to call repeatedly: if tracker
+ * discrepancies were already computed for this reconciliation (whether or
+ * not any were found), it is a no-op — a later backfill only ever fires the
+ * first time tracker data becomes available, never re-litigating an already
+ * reconciled record. Never fabricates a match when tracker data is absent —
+ * `trackerDataAvailable` stays false and no TRACKER_* discrepancy is created.
+ */
+export async function reconcileTrackerData(input: ReconcileTrackerDataInput): Promise<void> {
+  const reconciliation = await prisma.reconciliation.findFirst({
+    where: tenantWhere(input.tenantId, { id: input.reconciliationId }),
+    include: { movementAuthorisation: { include: { driver: true } }, departureGateEvent: true, returnGateEvent: true },
+  });
+  if (!reconciliation) return;
+  // Already processed (successfully or with no data available yet) unless a
+  // caller explicitly wants a rerun — callers needing a fresh look should
+  // reset trackerReconciledAt themselves rather than this function silently
+  // recomputing and potentially duplicating discrepancies/exceptions.
+  if (reconciliation.trackerReconciledAt) return;
+
+  const vehicleId = reconciliation.movementAuthorisation.vehicleId;
+  const departureAt = reconciliation.departureGateEvent.completedAt ?? reconciliation.createdAt;
+  const returnAt = reconciliation.returnGateEvent.completedAt ?? reconciliation.createdAt;
+  const events = await prisma.telematicsEvent.findMany({
+    where: tenantWhere(input.tenantId, {
+      vehicleId,
+      recordedAt: { gte: new Date(departureAt.getTime() - TRACKER_WINDOW_BUFFER_MS), lte: new Date(returnAt.getTime() + TRACKER_WINDOW_BUFFER_MS) },
+    }),
+    orderBy: { recordedAt: "asc" },
+  });
+
+  const settings = await getReconciliationGovernanceSettings(input.tenantId);
+  const result = computeTrackerReconciliation({
+    returnGateEventAt: returnAt,
+    returnGateOdometerKm: reconciliation.returnOdometer,
+    assignedDriverName: reconciliation.movementAuthorisation.driver.name,
+    assignedDriverEmployeeNumber: reconciliation.movementAuthorisation.driver.employeeNumber,
+    events: events.map((e): TrackerEventLike => ({
+      recordedAt: e.recordedAt,
+      odometerKm: e.odometerKm,
+      latitude: e.latitude,
+      longitude: e.longitude,
+      speedKmh: e.speedKmh,
+      driverReference: e.driverReference,
+      freshness: e.freshness,
+    })),
+    thresholds: {
+      returnTimeVarianceMinutes: settings.trackerReturnTimeVarianceMinutes,
+      odometerVarianceKm: settings.trackerOdometerVarianceKm,
+    },
+  });
+
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.reconciliation.update({
+      where: { id: reconciliation.id },
+      data: { trackerDataAvailable: result.trackerDataAvailable, trackerReconciledAt: now },
+    });
+    if (result.discrepancies.length > 0) {
+      await tx.reconciliationDiscrepancy.createMany({
+        data: result.discrepancies.map((d) => ({
+          reconciliationId: reconciliation.id,
+          tenantId: input.tenantId,
+          category: d.category,
+          severity: d.severity,
+          description: d.description,
+          departureValue: d.departureValue,
+          returnValue: d.returnValue,
+          deltaValue: d.deltaValue,
+        })),
+      });
+      if (reconciliation.status === "NO_DISCREPANCIES") {
+        await tx.reconciliation.update({ where: { id: reconciliation.id }, data: { status: "OPEN" } });
+      }
+    }
+  });
+
+  await recordAudit({
+    tenantId: input.tenantId,
+    userId: input.actorUserId ?? null,
+    action: "reconciliation.trackerReconciled",
+    entityType: "Reconciliation",
+    entityId: reconciliation.id,
+    afterValue: { trackerDataAvailable: result.trackerDataAvailable, discrepancyCount: result.discrepancies.length },
+  });
+
+  const created = await prisma.reconciliationDiscrepancy.findMany({
+    where: { reconciliationId: reconciliation.id, category: { in: ["TRACKER_ODOMETER_VARIANCE", "TRACKER_RETURN_TIME_VARIANCE", "TRACKER_DRIVER_MISMATCH"] }, linkedExceptionId: null, severity: "HIGH" },
+  });
+  for (const discrepancy of created) {
+    const exception = await prisma.exception.create({
+      data: {
+        tenantId: input.tenantId,
+        gateEventId: reconciliation.returnGateEvent.id,
+        description: discrepancy.description,
+        severity: "HIGH",
+        requiresSupervisorApproval: true,
+        raisedByUserId: input.actorUserId ?? reconciliation.returnGateEvent.securityOfficerUserId,
+      },
+    });
+    await recordAudit({
+      tenantId: input.tenantId,
+      userId: input.actorUserId ?? null,
+      action: "gateEvent.exceptionRaised",
+      entityType: "Exception",
+      entityId: exception.id,
+      afterValue: { severity: "HIGH", requiresSupervisorApproval: true, description: discrepancy.description, source: "trackerReconciliation" },
+    });
+    await prisma.reconciliationDiscrepancy.update({ where: { id: discrepancy.id }, data: { linkedExceptionId: exception.id } });
+  }
 }
 
 export interface ResolveDiscrepancyInput {

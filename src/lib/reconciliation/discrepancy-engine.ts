@@ -43,6 +43,8 @@ export interface ComputeDiscrepanciesInput {
   // Planned/estimated trip distance (MovementAuthorisation.expectedDistanceKm).
   // Null skips the "excess mileage" check entirely rather than treating it as 0.
   expectedDistanceKm: number | null;
+  /** Tenant-configured thresholds; defaults to this engine's original fixed values when omitted. */
+  thresholds?: DiscrepancyThresholds;
 }
 
 export interface ComputeDiscrepanciesResult {
@@ -59,11 +61,23 @@ export interface ComputeDiscrepanciesResult {
 // departure and return is flagged — small measurement variance is expected
 // and shouldn't generate noise.
 const TYRE_READING_DROP_THRESHOLD = 2;
-// A fuel-level drop this large in one trip is unusual enough to flag for
-// review (not an accusation — could be a long trip, a top-up not logged, etc).
-const FUEL_DROP_THRESHOLD_PERCENT = 75;
-// Tolerance applied to expectedDistanceKm before "excess mileage" fires.
-const EXCESS_MILEAGE_TOLERANCE = 1.15;
+// Defaults match this engine's original hard-coded behaviour — a tenant that
+// never configures TenantGovernanceSetting (governance-settings-repository.ts)
+// sees identical results to before these became configurable (Pilot V1).
+const DEFAULT_FUEL_DROP_THRESHOLD_PERCENT = 75;
+const DEFAULT_ODOMETER_VARIANCE_TOLERANCE_PERCENT = 15;
+
+export interface DiscrepancyThresholds {
+  /** A fuel-level drop of at least this many percentage points raises a HIGH discrepancy. */
+  fuelDropThresholdPercent: number;
+  /** How far actual distance may exceed expectedDistanceKm (as a percentage) before a MEDIUM discrepancy fires. */
+  odometerVarianceTolerancePercent: number;
+}
+
+const DEFAULT_THRESHOLDS: DiscrepancyThresholds = {
+  fuelDropThresholdPercent: DEFAULT_FUEL_DROP_THRESHOLD_PERCENT,
+  odometerVarianceTolerancePercent: DEFAULT_ODOMETER_VARIANCE_TOLERANCE_PERCENT,
+};
 
 function parseNumeric(value: string | null | undefined): number | null {
   if (value == null || value.trim() === "") return null;
@@ -79,6 +93,8 @@ export function computeReconciliationDiscrepancies(input: ComputeDiscrepanciesIn
   const departureById = indexById(input.departureItems);
   const returnById = indexById(input.returnItems);
   const discrepancies: DiscrepancyDraft[] = [];
+  const thresholds = input.thresholds ?? DEFAULT_THRESHOLDS;
+  const excessMileageMultiplier = 1 + thresholds.odometerVarianceTolerancePercent / 100;
 
   // --- Odometer (OPERATIONAL_INFO, unit "km") --------------------------------
   let departureOdometer: number | null = null;
@@ -106,7 +122,7 @@ export function computeReconciliationDiscrepancies(input: ComputeDiscrepanciesIn
       });
     } else {
       kmTravelled = returnOdometer - departureOdometer;
-      if (input.expectedDistanceKm != null && kmTravelled > input.expectedDistanceKm * EXCESS_MILEAGE_TOLERANCE) {
+      if (input.expectedDistanceKm != null && kmTravelled > input.expectedDistanceKm * excessMileageMultiplier) {
         discrepancies.push({
           category: "ODOMETER",
           severity: "MEDIUM",
@@ -145,7 +161,7 @@ export function computeReconciliationDiscrepancies(input: ComputeDiscrepanciesIn
         deltaValue: fuelDeltaPercent,
         inspectionItemId: null,
       });
-    } else if (Math.abs(fuelDeltaPercent) >= FUEL_DROP_THRESHOLD_PERCENT) {
+    } else if (Math.abs(fuelDeltaPercent) >= thresholds.fuelDropThresholdPercent) {
       discrepancies.push({
         category: "FUEL",
         severity: "HIGH",
