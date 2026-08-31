@@ -48,7 +48,10 @@ export function parseCsv(csv: string): string[][] {
   return rows;
 }
 
-function formulaUnsafe(value: string): boolean { return /^[=+\-@]/.test(value.trimStart()); }
+// Exported so the real multi-tenant importer (lib/import/tenant-import.ts)
+// reuses the exact same spreadsheet-formula-injection rule rather than
+// maintaining a second copy that could silently drift out of sync.
+export function formulaUnsafe(value: string): boolean { return /^[=+\-@]/.test(value.trimStart()); }
 
 export function validatePilotImport(type: PilotImportType, csv: string, actor = "administrator@pilot.example.test"): ImportResult {
   assertNonDeliverablePilotEmail(actor);
