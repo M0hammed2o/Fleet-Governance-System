@@ -349,7 +349,14 @@ describe("syncVehicleTelematics (GPS-001/003/006)", () => {
   it("does not evaluate policy compliance for a vehicle with no assigned active policy", async () => {
     const { tenant, user, vehicle } = await baseSetup();
     const result = await syncVehicleTelematics({ tenantId: tenant.id, vehicleId: vehicle.id, actorUserId: user.id });
-    expect(result.violations).toHaveLength(0);
+    // No VehicleUsePolicy is assigned, so none of the policy-specific checks
+    // (geofence/hours/day/distance) fire. This fixture creates no
+    // MovementAuthorisation at all, so the vehicle appearing to move
+    // (MockTelematicsProvider defaults to ignitionOn: true) is correctly and
+    // separately flagged as UNAUTHORISED_MOVEMENT (Pilot V1) — a real,
+    // intentional finding, not a policy-compliance result.
+    expect(result.violations.filter((v) => v.type !== "UNAUTHORISED_MOVEMENT")).toHaveLength(0);
+    expect(result.violations.some((v) => v.type === "UNAUTHORISED_MOVEMENT")).toBe(true);
   });
 });
 
@@ -437,9 +444,14 @@ describe("GPS-exception deduplication (Phase 8A) — episode tracking, escalatio
     const clearAudit = await prisma.auditLog.findFirst({ where: { tenantId: tenant.id, action: "telematics.policyViolationCleared", entityId: openException!.id } });
     expect(clearAudit).not.toBeNull();
 
-    // No duplicate/new exception should be created once cleared and the vehicle stays compliant.
-    const stillOpen = await prisma.exception.findMany({ where: { tenantId: tenant.id, vehicleId: vehicle.id, resolvedAt: null } });
-    expect(stillOpen).toHaveLength(0);
+    // No duplicate/new geofence-policy exception should be created once
+    // cleared and the vehicle stays compliant with that policy. This
+    // fixture creates no MovementAuthorisation at all, so a separate,
+    // independent UNAUTHORISED_MOVEMENT episode (Pilot V1) is expected to
+    // remain open — it is unrelated to the geofence-policy episode this
+    // test exercises.
+    const stillOpenPolicyExceptions = await prisma.exception.findMany({ where: { tenantId: tenant.id, vehicleId: vehicle.id, resolvedAt: null, violationType: { not: "UNAUTHORISED_MOVEMENT" } } });
+    expect(stillOpenPolicyExceptions).toHaveLength(0);
   });
 
   it("does not touch a gate-event exception (violationType null) when reconciling telematics violations", async () => {
