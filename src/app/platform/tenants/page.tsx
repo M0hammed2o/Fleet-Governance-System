@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 
 interface TenantRow {
   id: string;
@@ -143,6 +144,12 @@ export default function PlatformTenantsPage() {
                       </span>
                     </td>
                     <td className="py-2 text-right">
+                      <Link
+                        href={`/platform/tenants/${t.id}`}
+                        className="mr-2 rounded-md border border-slate-200 px-2 py-1 text-xs text-cyan-800 hover:bg-slate-50"
+                      >
+                        Pilot readiness
+                      </Link>
                       <button
                         onClick={() => toggleStatus(t)}
                         className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"

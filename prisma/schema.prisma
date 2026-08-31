@@ -141,6 +141,7 @@ model Tenant {
 
   // --- Phase 18A: demonstration onboarding and fleet assignments --------
   onboardingProgress       TenantOnboarding?
+  pilotReadiness           TenantPilotReadiness?
   driverVehicleAssignments DriverVehicleAssignment[]
 
   // --- Pilot V1: governance-rule configuration and tracker-provider config
@@ -363,6 +364,7 @@ model User {
   trackerMappingsEnded          TrackerVehicleMapping[]   @relation("TrackerMappingEndedBy")
   driverTrackerMappingsCreated  DriverTrackerMapping[]    @relation("DriverTrackerMappingCreatedBy")
   driverTrackerMappingsEnded    DriverTrackerMapping[]    @relation("DriverTrackerMappingEndedBy")
+  pilotReadinessUpdates         TenantPilotReadiness[]
   driverVehicleAssignmentsMade  DriverVehicleAssignment[] @relation("DriverVehicleAssignmentAssignedBy")
   driverVehicleAssignmentsEnded DriverVehicleAssignment[] @relation("DriverVehicleAssignmentEndedBy")
 
@@ -1174,6 +1176,41 @@ model TenantOnboarding {
   updatedAt         DateTime  @updatedAt
 
   @@map("tenant_onboarding")
+}
+
+enum PilotReadinessStageStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  READY
+  BLOCKED
+}
+
+// Pilot V1 Workstream 8 — manually-recorded readiness fields that have no
+// other authoritative source in this system (UAT execution is currently a
+// standalone catalogue/pack-validation tool, not DB-backed; physical Android
+// device testing cannot be observed or fabricated by this system at all).
+// Everything else on the platform pilot-readiness view (onboarding, fleet
+// counts, tracker state, governance config, document/compliance gaps) is
+// derived live from existing tables — this model exists only for the two
+// fields a Genbridge platform user must attest to by hand.
+model TenantPilotReadiness {
+  id       String @id @default(cuid())
+  tenantId String @unique
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  uatStatus PilotReadinessStageStatus @default(NOT_STARTED)
+  uatNotes  String?
+
+  androidDeviceReadiness PilotReadinessStageStatus @default(NOT_STARTED)
+  androidDeviceNotes     String?
+
+  updatedByUserId String?
+  updatedBy       User?   @relation(fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("tenant_pilot_readiness")
 }
 
 // Pilot V1 — tenant-configurable operating-governance thresholds (late-return

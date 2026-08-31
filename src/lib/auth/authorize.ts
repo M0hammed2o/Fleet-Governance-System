@@ -29,8 +29,9 @@ export async function hasPermission(
   resource: PermissionResource,
   action: PermissionAction,
 ): Promise<boolean> {
-  const permission = await prisma.permission.findUnique({
+  const permission: { id: string } | null = await prisma.permission.findUnique({
     where: { resource_action: { resource, action } },
+    select: { id: true },
   });
   if (!permission) return false;
 
