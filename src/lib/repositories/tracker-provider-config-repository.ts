@@ -4,6 +4,7 @@ import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
 import { TRACKER_PROVIDERS } from "@/lib/config/runtime-config-core";
 import { isRealProviderSelection, resolveTrackerProviderAdapter, TRACKER_PROVIDER_LABELS } from "@/lib/telematics/provider-registry";
+import { hasConfiguredCredentials } from "@/lib/telematics/provider-credentials";
 import type { TrackerConnectionState } from "@/generated/prisma/client";
 
 export class TrackerProviderUnknownError extends Error {
@@ -51,21 +52,26 @@ function deriveConnectionState(row: { provider: string; credentialsConfigured: b
   return "UNAVAILABLE";
 }
 
-async function computeMappingCounts(tenantId: string) {
+// Pilot V1 Workstream 1C: mapping counts are scoped to the tenant's
+// currently-selected provider. A vehicle mapped under "synthetic" (or any
+// other provider) must never count toward "ctrack mapped" readiness once
+// the tenant switches to ctrack — switching providers correctly resets
+// mapping readiness to 0/fleet-size, even though the old mapping's history
+// (and correction/provenance chain) is preserved untouched.
+async function computeMappingCounts(tenantId: string, provider: string) {
   const [trackedVehicleCount, mappedVehicleCount] = await Promise.all([
     prisma.vehicle.count({ where: tenantWhere(tenantId, { archivedAt: null }) }),
-    prisma.trackerVehicleMapping.count({ where: tenantWhere(tenantId, { effectiveTo: null }) }),
+    provider === "disabled"
+      ? Promise.resolve(0)
+      : prisma.trackerVehicleMapping.count({ where: tenantWhere(tenantId, { providerId: provider, effectiveTo: null }) }),
   ]);
   return { trackedVehicleCount, mappedVehicleCount, unmappedVehicleCount: Math.max(0, trackedVehicleCount - mappedVehicleCount) };
 }
 
 export async function getTrackerConfiguration(tenantId: string): Promise<TrackerConfigurationSummary> {
-  const [row, counts] = await Promise.all([
-    prisma.tenantTrackerConfiguration.findUnique({ where: { tenantId } }),
-    computeMappingCounts(tenantId),
-  ]);
-
+  const row = await prisma.tenantTrackerConfiguration.findUnique({ where: { tenantId } });
   const provider = row?.provider ?? "disabled";
+  const counts = await computeMappingCounts(tenantId, provider);
   return {
     provider,
     providerLabel: TRACKER_PROVIDER_LABELS[provider as keyof typeof TRACKER_PROVIDER_LABELS] ?? provider,
@@ -83,7 +89,6 @@ export async function getTrackerConfiguration(tenantId: string): Promise<Tracker
 export interface SelectTrackerProviderInput {
   tenantId: string;
   provider: string;
-  credentialsConfigured: boolean;
   actorUserId: string;
 }
 
@@ -94,11 +99,18 @@ export interface SelectTrackerProviderInput {
  * registers intent before Genbridge builds/activates that adapter) but
  * never implies the provider is connected — connectionState is always
  * derived honestly from actual adapter capability, not from this selection.
+ *
+ * credentialsConfigured is deliberately NOT a caller-supplied input (Pilot
+ * V1 Workstream 1E) — a browser checkbox must never be able to claim
+ * credentials exist. It is derived server-side from
+ * provider-credentials.ts on every write, so it always reflects the actual
+ * server environment, never what a client asserted.
  */
 export async function selectTrackerProvider(input: SelectTrackerProviderInput): Promise<TrackerConfigurationSummary> {
   if (!(TRACKER_PROVIDERS as readonly string[]).includes(input.provider)) {
     throw new TrackerProviderUnknownError(input.provider);
   }
+  const credentialsConfigured = hasConfiguredCredentials(input.provider);
 
   const existing = await prisma.tenantTrackerConfiguration.findUnique({ where: { tenantId: input.tenantId } });
   await prisma.tenantTrackerConfiguration.upsert({
@@ -106,13 +118,13 @@ export async function selectTrackerProvider(input: SelectTrackerProviderInput): 
     create: {
       tenantId: input.tenantId,
       provider: input.provider,
-      credentialsConfigured: input.credentialsConfigured,
+      credentialsConfigured,
       connectionState: "NOT_CONFIGURED",
       configuredByUserId: input.actorUserId,
     },
     update: {
       provider: input.provider,
-      credentialsConfigured: input.credentialsConfigured,
+      credentialsConfigured,
       configuredByUserId: input.actorUserId,
     },
   });
@@ -124,7 +136,7 @@ export async function selectTrackerProvider(input: SelectTrackerProviderInput): 
     entityType: "TenantTrackerConfiguration",
     entityId: input.tenantId,
     beforeValue: existing ? { provider: existing.provider } : null,
-    afterValue: { provider: input.provider, credentialsConfigured: input.credentialsConfigured },
+    afterValue: { provider: input.provider, credentialsConfigured },
   });
 
   return getTrackerConfiguration(input.tenantId);

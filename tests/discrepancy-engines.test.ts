@@ -67,18 +67,24 @@ function trackerEvent(overrides: Partial<TrackerEventLike>): TrackerEventLike {
 }
 
 const DEFAULT_TRACKER_THRESHOLDS = { returnTimeVarianceMinutes: 15, odometerVarianceKm: 5 };
+// Small radius around a fixed point (Johannesburg CBD-ish) — events either
+// land inside it (the "site") or well outside (the "away from site").
+const RETURN_SITE_GEOFENCE = { centerLatitude: -26.2041, centerLongitude: 28.0473, radiusMeters: 200 };
+const INSIDE_SITE = { latitude: -26.2041, longitude: 28.0473 };
+const AWAY_FROM_SITE = { latitude: -26.5, longitude: 28.5 };
 
 describe("computeTrackerReconciliation", () => {
-  it("reports trackerDataAvailable: false and no discrepancies when there is no usable tracker data", () => {
+  it("reports trackerDataAvailable: false and DATA_UNAVAILABLE when there is no usable tracker data", () => {
     const result = computeTrackerReconciliation({
       returnGateEventAt: new Date("2026-08-30T10:00:00.000Z"),
       returnGateOdometerKm: 1100,
-      assignedDriverName: "Thabo Nkosi",
-      assignedDriverEmployeeNumber: "EMP-001",
+      assignedDriverMappedReference: "EMP-001",
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
       events: [],
       thresholds: DEFAULT_TRACKER_THRESHOLDS,
     });
     expect(result.trackerDataAvailable).toBe(false);
+    expect(result.arrivalComparisonState).toBe("DATA_UNAVAILABLE");
     expect(result.discrepancies).toHaveLength(0);
   });
 
@@ -86,37 +92,76 @@ describe("computeTrackerReconciliation", () => {
     const result = computeTrackerReconciliation({
       returnGateEventAt: new Date("2026-08-30T10:00:00.000Z"),
       returnGateOdometerKm: 1100,
-      assignedDriverName: "Thabo Nkosi",
-      assignedDriverEmployeeNumber: "EMP-001",
+      assignedDriverMappedReference: "EMP-001",
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
       events: [trackerEvent({ freshness: "UNAVAILABLE" })],
       thresholds: DEFAULT_TRACKER_THRESHOLDS,
     });
     expect(result.trackerDataAvailable).toBe(false);
   });
 
-  it("reports no discrepancy when tracker data matches the gate record within tolerance", () => {
+  it("is ARRIVAL_NOT_OBSERVABLE when data exists but no site geofence is configured", () => {
     const result = computeTrackerReconciliation({
       returnGateEventAt: new Date("2026-08-30T10:00:00.000Z"),
       returnGateOdometerKm: 1100,
-      assignedDriverName: "Thabo Nkosi",
-      assignedDriverEmployeeNumber: "EMP-001",
-      events: [trackerEvent({ recordedAt: new Date("2026-08-30T10:01:00.000Z"), odometerKm: 1102 })],
+      assignedDriverMappedReference: null,
+      returnSiteGeofence: null,
+      events: [trackerEvent({ recordedAt: new Date("2026-08-30T10:01:00.000Z"), odometerKm: 1102, ...INSIDE_SITE })],
       thresholds: DEFAULT_TRACKER_THRESHOLDS,
     });
     expect(result.trackerDataAvailable).toBe(true);
-    expect(result.discrepancies).toHaveLength(0);
+    expect(result.arrivalComparisonState).toBe("ARRIVAL_NOT_OBSERVABLE");
+    expect(result.discrepancies.some((d) => d.category === "TRACKER_RETURN_TIME_VARIANCE")).toBe(false);
   });
 
-  it("flags a return-time variance beyond tolerance", () => {
+  it("is ARRIVAL_NOT_OBSERVABLE when the vehicle never shows a leave-then-return pattern into the site (always inside)", () => {
+    const result = computeTrackerReconciliation({
+      returnGateEventAt: new Date("2026-08-30T10:00:00.000Z"),
+      returnGateOdometerKm: 1100,
+      assignedDriverMappedReference: null,
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
+      events: [
+        trackerEvent({ recordedAt: new Date("2026-08-30T09:00:00.000Z"), ...INSIDE_SITE }),
+        trackerEvent({ recordedAt: new Date("2026-08-30T10:00:00.000Z"), ...INSIDE_SITE }),
+      ],
+      thresholds: DEFAULT_TRACKER_THRESHOLDS,
+    });
+    expect(result.arrivalComparisonState).toBe("ARRIVAL_NOT_OBSERVABLE");
+  });
+
+  it("is MATCHED when a defensible geofence-arrival event lands within tolerance of the gate return time", () => {
+    const result = computeTrackerReconciliation({
+      returnGateEventAt: new Date("2026-08-30T10:00:00.000Z"),
+      returnGateOdometerKm: 1100,
+      assignedDriverMappedReference: null,
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
+      events: [
+        trackerEvent({ recordedAt: new Date("2026-08-30T09:30:00.000Z"), ...AWAY_FROM_SITE }),
+        trackerEvent({ recordedAt: new Date("2026-08-30T10:01:00.000Z"), odometerKm: 1102, ...INSIDE_SITE }),
+      ],
+      thresholds: DEFAULT_TRACKER_THRESHOLDS,
+    });
+    expect(result.arrivalComparisonState).toBe("MATCHED");
+    expect(result.discrepancies.some((d) => d.category === "TRACKER_RETURN_TIME_VARIANCE")).toBe(false);
+  });
+
+  it("flags a VARIANCE return-time discrepancy using the geofence-arrival event, not just the latest position", () => {
     const result = computeTrackerReconciliation({
       returnGateEventAt: new Date("2026-08-30T17:10:00.000Z"),
       returnGateOdometerKm: 86675,
-      assignedDriverName: "Thabo Nkosi",
-      assignedDriverEmployeeNumber: "EMP-001",
-      events: [trackerEvent({ recordedAt: new Date("2026-08-30T16:54:00.000Z"), odometerKm: 86675 })],
+      assignedDriverMappedReference: null,
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
+      events: [
+        trackerEvent({ recordedAt: new Date("2026-08-30T16:00:00.000Z"), ...AWAY_FROM_SITE }),
+        // Arrival (leave-then-return) happens here, 16 minutes before the gate return —
+        trackerEvent({ recordedAt: new Date("2026-08-30T16:54:00.000Z"), odometerKm: 86675, ...INSIDE_SITE }),
+        // — a later "latest position" reading still inside the site must not be mistaken for arrival.
+        trackerEvent({ recordedAt: new Date("2026-08-30T17:20:00.000Z"), odometerKm: 86675, ...INSIDE_SITE }),
+      ],
       thresholds: DEFAULT_TRACKER_THRESHOLDS,
     });
     const variance = result.discrepancies.find((d) => d.category === "TRACKER_RETURN_TIME_VARIANCE");
+    expect(result.arrivalComparisonState).toBe("VARIANCE");
     expect(variance).toBeDefined();
     expect(variance?.deltaValue).toBe(16);
   });
@@ -125,9 +170,9 @@ describe("computeTrackerReconciliation", () => {
     const result = computeTrackerReconciliation({
       returnGateEventAt: new Date("2026-08-30T17:10:00.000Z"),
       returnGateOdometerKm: 86675,
-      assignedDriverName: "Thabo Nkosi",
-      assignedDriverEmployeeNumber: "EMP-001",
-      events: [trackerEvent({ recordedAt: new Date("2026-08-30T17:10:00.000Z"), odometerKm: 86741 })],
+      assignedDriverMappedReference: null,
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
+      events: [trackerEvent({ recordedAt: new Date("2026-08-30T17:10:00.000Z"), odometerKm: 86741, ...INSIDE_SITE })],
       thresholds: DEFAULT_TRACKER_THRESHOLDS,
     });
     const variance = result.discrepancies.find((d) => d.category === "TRACKER_ODOMETER_VARIANCE");
@@ -135,27 +180,42 @@ describe("computeTrackerReconciliation", () => {
     expect(variance?.deltaValue).toBe(66);
   });
 
-  it("flags a driver-identity mismatch when the tracker reference shares no resemblance to the assigned driver", () => {
+  it("is NOT_COMPARABLE when no trusted driver mapping exists — never guesses from a name", () => {
     const result = computeTrackerReconciliation({
       returnGateEventAt: new Date("2026-08-30T10:00:00.000Z"),
       returnGateOdometerKm: 1100,
-      assignedDriverName: "Thabo Nkosi",
-      assignedDriverEmployeeNumber: "EMP-001",
-      events: [trackerEvent({ recordedAt: new Date("2026-08-30T10:00:00.000Z"), odometerKm: 1100, driverReference: "DRV-9999-UNKNOWN" })],
+      assignedDriverMappedReference: null,
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
+      events: [trackerEvent({ recordedAt: new Date("2026-08-30T10:00:00.000Z"), odometerKm: 1100, driverReference: "DRV-9999-UNKNOWN", ...INSIDE_SITE })],
       thresholds: DEFAULT_TRACKER_THRESHOLDS,
     });
+    expect(result.driverComparisonState).toBe("NOT_COMPARABLE");
+    expect(result.discrepancies.some((d) => d.category === "TRACKER_DRIVER_MISMATCH")).toBe(false);
+  });
+
+  it("flags MISMATCH when the tracker reference differs from the trusted mapped reference", () => {
+    const result = computeTrackerReconciliation({
+      returnGateEventAt: new Date("2026-08-30T10:00:00.000Z"),
+      returnGateOdometerKm: 1100,
+      assignedDriverMappedReference: "DRV-0001-TRUSTED",
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
+      events: [trackerEvent({ recordedAt: new Date("2026-08-30T10:00:00.000Z"), odometerKm: 1100, driverReference: "DRV-9999-UNKNOWN", ...INSIDE_SITE })],
+      thresholds: DEFAULT_TRACKER_THRESHOLDS,
+    });
+    expect(result.driverComparisonState).toBe("MISMATCH");
     expect(result.discrepancies.some((d) => d.category === "TRACKER_DRIVER_MISMATCH")).toBe(true);
   });
 
-  it("does not flag a driver match when the tracker reference is the assigned employee number", () => {
+  it("is MATCHED when the tracker reference exactly equals the trusted mapped reference", () => {
     const result = computeTrackerReconciliation({
       returnGateEventAt: new Date("2026-08-30T10:00:00.000Z"),
       returnGateOdometerKm: 1100,
-      assignedDriverName: "Thabo Nkosi",
-      assignedDriverEmployeeNumber: "EMP-001",
-      events: [trackerEvent({ recordedAt: new Date("2026-08-30T10:00:00.000Z"), odometerKm: 1100, driverReference: "EMP-001" })],
+      assignedDriverMappedReference: "DRV-0001-TRUSTED",
+      returnSiteGeofence: RETURN_SITE_GEOFENCE,
+      events: [trackerEvent({ recordedAt: new Date("2026-08-30T10:00:00.000Z"), odometerKm: 1100, driverReference: "drv-0001-trusted", ...INSIDE_SITE })],
       thresholds: DEFAULT_TRACKER_THRESHOLDS,
     });
+    expect(result.driverComparisonState).toBe("MATCHED");
     expect(result.discrepancies.some((d) => d.category === "TRACKER_DRIVER_MISMATCH")).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ import { recalculateStorageUsageSummaries } from "@/lib/repositories/storage-das
 import { runRecurringBillingCycle } from "@/lib/repositories/recurring-billing-repository";
 import { retryFailedInvestigationNotifications, notifyOverdueInvestigationTasks, notifyExpiringExternalAccess } from "@/lib/repositories/investigation-notification-repository";
 import { calculateAnalyticsForAllTenants } from "@/lib/repositories/analytics-calculation-repository";
+import { backfillTrackerReconciliations } from "@/lib/repositories/reconciliation-repository";
 
 /**
  * The full list of idempotent background jobs this platform needs (8E-004),
@@ -34,6 +35,7 @@ export const JOB_NAMES = [
   "investigation.notifyOverdueTasks",
   "investigation.notifyExpiringExternalAccess",
   "analytics.calculateIndicators",
+  "reconciliation.backfillTrackerData",
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
@@ -92,6 +94,10 @@ export function calculateAnalyticsIndicatorsJob() {
   return runJob("analytics.calculateIndicators", () => calculateAnalyticsForAllTenants());
 }
 
+export function backfillTrackerReconciliationsJob() {
+  return runJob("reconciliation.backfillTrackerData", () => backfillTrackerReconciliations());
+}
+
 export const JOB_FUNCTIONS: Record<JobName, () => Promise<unknown>> = {
   "retention.generateNotifications": generateRetentionNotificationsJob,
   "retention.deliverNotifications": deliverRetentionNotificationsJob,
@@ -106,4 +112,5 @@ export const JOB_FUNCTIONS: Record<JobName, () => Promise<unknown>> = {
   "investigation.notifyOverdueTasks": notifyOverdueInvestigationTasksJob,
   "investigation.notifyExpiringExternalAccess": notifyExpiringExternalAccessJob,
   "analytics.calculateIndicators": calculateAnalyticsIndicatorsJob,
+  "reconciliation.backfillTrackerData": backfillTrackerReconciliationsJob,
 };

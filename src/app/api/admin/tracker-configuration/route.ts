@@ -7,7 +7,6 @@ import { z } from "zod";
 
 const selectProviderSchema = z.object({
   provider: z.enum(TRACKER_PROVIDERS),
-  credentialsConfigured: z.boolean().optional().default(false),
 });
 
 export async function GET() {
@@ -36,7 +35,6 @@ export async function PATCH(request: Request) {
     const configuration = await selectTrackerProvider({
       tenantId: session.tenantId,
       provider: parsed.data.provider,
-      credentialsConfigured: parsed.data.credentialsConfigured,
       actorUserId: session.userId,
     });
     return NextResponse.json({ configuration });

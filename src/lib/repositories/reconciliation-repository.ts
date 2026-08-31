@@ -4,7 +4,8 @@ import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
 import { computeReconciliationDiscrepancies } from "@/lib/reconciliation/discrepancy-engine";
 import { computeTrackerReconciliation, type TrackerEventLike } from "@/lib/reconciliation/tracker-discrepancy-engine";
-import { getReconciliationGovernanceSettings } from "@/lib/repositories/governance-settings-repository";
+import { getReconciliationGovernanceSettings, getGovernanceSettingValue } from "@/lib/repositories/governance-settings-repository";
+import { getActiveDriverTrackerReference } from "@/lib/repositories/driver-tracker-mapping-repository";
 import type { Prisma } from "@/generated/prisma/client";
 
 // Telematics events near the return leg matter most, but a reading recorded
@@ -346,45 +347,89 @@ export interface ReconcileTrackerDataInput {
   actorUserId?: string | null;
 }
 
+const RECONCILIATION_TRACKER_INCLUDE = {
+  movementAuthorisation: { include: { driver: true, site: { include: { geofence: true } } } },
+  departureGateEvent: true,
+  returnGateEvent: true,
+} satisfies Prisma.ReconciliationInclude;
+
 /**
  * Compares telematics data against the gate-recorded departure/return facts
  * for one reconciliation (Pilot V1 tracker-vs-gate reconciliation — the core
- * differentiator). Idempotent and safe to call repeatedly: if tracker
- * discrepancies were already computed for this reconciliation (whether or
- * not any were found), it is a no-op — a later backfill only ever fires the
- * first time tracker data becomes available, never re-litigating an already
- * reconciled record. Never fabricates a match when tracker data is absent —
- * `trackerDataAvailable` stays false and no TRACKER_* discrepancy is created.
+ * differentiator). A real lifecycle, not a one-shot boolean:
+ *
+ *   PENDING -> (data found) -> COMPLETE
+ *           -> (no usable provider for this vehicle) -> UNAVAILABLE, immediately
+ *           -> (backfill window elapsed, still nothing) -> EXPIRED
+ *           -> (nothing found yet, window still open) -> stays PENDING
+ *
+ * COMPLETE/UNAVAILABLE/EXPIRED are terminal — this function is a no-op once
+ * reached, so a discrepancy already built is never duplicated. Safe to call
+ * repeatedly from the backfill job (jobs.ts "reconciliation.backfillTrackerData")
+ * as tracker data arrives over time. Never fabricates a match: silence
+ * simply leaves the record eligible for the next attempt, or lets it expire
+ * honestly.
  */
 export async function reconcileTrackerData(input: ReconcileTrackerDataInput): Promise<void> {
   const reconciliation = await prisma.reconciliation.findFirst({
     where: tenantWhere(input.tenantId, { id: input.reconciliationId }),
-    include: { movementAuthorisation: { include: { driver: true } }, departureGateEvent: true, returnGateEvent: true },
+    include: RECONCILIATION_TRACKER_INCLUDE,
   });
   if (!reconciliation) return;
-  // Already processed (successfully or with no data available yet) unless a
-  // caller explicitly wants a rerun — callers needing a fresh look should
-  // reset trackerReconciledAt themselves rather than this function silently
-  // recomputing and potentially duplicating discrepancies/exceptions.
-  if (reconciliation.trackerReconciledAt) return;
+  if (reconciliation.trackerReconciliationStatus !== "PENDING") return;
 
   const vehicleId = reconciliation.movementAuthorisation.vehicleId;
+  const now = new Date();
+
+  // No usable tracker mapping for this vehicle at all -> this reconciliation
+  // can never receive tracker data. Terminal immediately; not worth waiting
+  // out the backfill window for something structurally impossible.
+  const activeMapping = await prisma.trackerVehicleMapping.findFirst({
+    where: { tenantId: input.tenantId, vehicleId, effectiveFrom: { lte: now }, effectiveTo: null },
+    select: { id: true, providerId: true },
+  });
+  if (!activeMapping) {
+    await markTrackerReconciliationUnavailable(input.tenantId, reconciliation.id, "No active tracker mapping exists for this vehicle.");
+    return;
+  }
+
+  const [backfillWindowHours, settings, driverMappedReference] = await Promise.all([
+    getGovernanceSettingValue(input.tenantId, "TRACKER_BACKFILL_WINDOW_HOURS"),
+    getReconciliationGovernanceSettings(input.tenantId),
+    getActiveDriverTrackerReference(input.tenantId, reconciliation.movementAuthorisation.driverId, activeMapping.providerId),
+  ]);
+
   const departureAt = reconciliation.departureGateEvent.completedAt ?? reconciliation.createdAt;
   const returnAt = reconciliation.returnGateEvent.completedAt ?? reconciliation.createdAt;
-  const events = await prisma.telematicsEvent.findMany({
-    where: tenantWhere(input.tenantId, {
-      vehicleId,
-      recordedAt: { gte: new Date(departureAt.getTime() - TRACKER_WINDOW_BUFFER_MS), lte: new Date(returnAt.getTime() + TRACKER_WINDOW_BUFFER_MS) },
-    }),
-    orderBy: { recordedAt: "asc" },
-  });
+  let events: Awaited<ReturnType<typeof prisma.telematicsEvent.findMany>>;
+  try {
+    events = await prisma.telematicsEvent.findMany({
+      where: tenantWhere(input.tenantId, {
+        vehicleId,
+        recordedAt: { gte: new Date(departureAt.getTime() - TRACKER_WINDOW_BUFFER_MS), lte: new Date(returnAt.getTime() + TRACKER_WINDOW_BUFFER_MS) },
+      }),
+      orderBy: { recordedAt: "asc" },
+    });
+  } catch (error) {
+    // Tolerate a transient failure (DB hiccup, or a future real-adapter call
+    // wired in here throwing TrackerProviderError) — record it and leave the
+    // record PENDING for the next scheduled attempt rather than failing the
+    // whole backfill batch.
+    await recordTrackerReconciliationAttemptFailure(input.tenantId, reconciliation, backfillWindowHours, error instanceof Error ? error.message : "Unknown tracker reconciliation error.");
+    return;
+  }
 
-  const settings = await getReconciliationGovernanceSettings(input.tenantId);
   const result = computeTrackerReconciliation({
     returnGateEventAt: returnAt,
     returnGateOdometerKm: reconciliation.returnOdometer,
-    assignedDriverName: reconciliation.movementAuthorisation.driver.name,
-    assignedDriverEmployeeNumber: reconciliation.movementAuthorisation.driver.employeeNumber,
+    assignedDriverMappedReference: driverMappedReference,
+    returnSiteGeofence: reconciliation.movementAuthorisation.site.geofence
+      ? {
+          centerLatitude: reconciliation.movementAuthorisation.site.geofence.centerLatitude,
+          centerLongitude: reconciliation.movementAuthorisation.site.geofence.centerLongitude,
+          radiusMeters: reconciliation.movementAuthorisation.site.geofence.radiusMeters,
+        }
+      : null,
     events: events.map((e): TrackerEventLike => ({
       recordedAt: e.recordedAt,
       odometerKm: e.odometerKm,
@@ -400,11 +445,15 @@ export async function reconcileTrackerData(input: ReconcileTrackerDataInput): Pr
     },
   });
 
-  const now = new Date();
+  if (!result.trackerDataAvailable) {
+    await recordTrackerReconciliationAttemptFailure(input.tenantId, reconciliation, backfillWindowHours, null);
+    return;
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.reconciliation.update({
       where: { id: reconciliation.id },
-      data: { trackerDataAvailable: result.trackerDataAvailable, trackerReconciledAt: now },
+      data: { trackerReconciliationStatus: "COMPLETE", trackerCompletedAt: now, trackerLastAttemptAt: now, trackerAttemptCount: { increment: 1 }, trackerLastErrorMessage: null },
     });
     if (result.discrepancies.length > 0) {
       await tx.reconciliationDiscrepancy.createMany({
@@ -431,7 +480,7 @@ export async function reconcileTrackerData(input: ReconcileTrackerDataInput): Pr
     action: "reconciliation.trackerReconciled",
     entityType: "Reconciliation",
     entityId: reconciliation.id,
-    afterValue: { trackerDataAvailable: result.trackerDataAvailable, discrepancyCount: result.discrepancies.length },
+    afterValue: { status: "COMPLETE", arrivalComparisonState: result.arrivalComparisonState, driverComparisonState: result.driverComparisonState, discrepancyCount: result.discrepancies.length },
   });
 
   const created = await prisma.reconciliationDiscrepancy.findMany({
@@ -457,6 +506,48 @@ export async function reconcileTrackerData(input: ReconcileTrackerDataInput): Pr
       afterValue: { severity: "HIGH", requiresSupervisorApproval: true, description: discrepancy.description, source: "trackerReconciliation" },
     });
     await prisma.reconciliationDiscrepancy.update({ where: { id: discrepancy.id }, data: { linkedExceptionId: exception.id } });
+  }
+}
+
+async function markTrackerReconciliationUnavailable(tenantId: string, reconciliationId: string, reason: string): Promise<void> {
+  const now = new Date();
+  await prisma.reconciliation.update({
+    where: { id: reconciliationId },
+    data: { trackerReconciliationStatus: "UNAVAILABLE", trackerLastAttemptAt: now, trackerAttemptCount: { increment: 1 }, trackerLastErrorMessage: reason },
+  });
+  await recordAudit({
+    tenantId,
+    userId: null,
+    action: "reconciliation.trackerUnavailable",
+    entityType: "Reconciliation",
+    entityId: reconciliationId,
+    afterValue: { status: "UNAVAILABLE", reason },
+  });
+}
+
+/** No data found this attempt (or a transient error) — PENDING again unless the configured backfill window has elapsed, in which case EXPIRED. */
+async function recordTrackerReconciliationAttemptFailure(
+  tenantId: string,
+  reconciliation: { id: string; createdAt: Date; trackerAttemptCount: number },
+  backfillWindowHours: number,
+  errorMessage: string | null,
+): Promise<void> {
+  const now = new Date();
+  const windowElapsed = now.getTime() - reconciliation.createdAt.getTime() > backfillWindowHours * 60 * 60 * 1000;
+  const nextStatus = windowElapsed ? "EXPIRED" : "PENDING";
+  await prisma.reconciliation.update({
+    where: { id: reconciliation.id },
+    data: { trackerReconciliationStatus: nextStatus, trackerLastAttemptAt: now, trackerAttemptCount: { increment: 1 }, trackerLastErrorMessage: errorMessage },
+  });
+  if (windowElapsed) {
+    await recordAudit({
+      tenantId,
+      userId: null,
+      action: "reconciliation.trackerExpired",
+      entityType: "Reconciliation",
+      entityId: reconciliation.id,
+      afterValue: { status: "EXPIRED", attemptCount: reconciliation.trackerAttemptCount + 1, backfillWindowHours },
+    });
   }
 }
 
@@ -541,4 +632,70 @@ export async function listReconciliationsInTenant(tenantId: string, options: Lis
 
 export async function getReconciliationInTenant(tenantId: string, id: string) {
   return prisma.reconciliation.findFirst({ where: tenantWhere(tenantId, { id }), include: RECONCILIATION_INCLUDE });
+}
+
+// Bounded batch size per job run (job runs on a schedule, so a large PENDING
+// backlog drains over several runs rather than in one unbounded pass).
+const TRACKER_BACKFILL_BATCH_LIMIT = 200;
+// Defensive outer bound independent of the per-tenant configured backfill
+// window (TRACKER_BACKFILL_WINDOW_HOURS, typically far smaller) — a PENDING
+// record older than this is always picked up for its (likely EXPIRED)
+// resolution rather than silently accumulating forever if a tenant's
+// configured window were ever misconfigured very large.
+const TRACKER_BACKFILL_MAX_LOOKBACK_DAYS = 30;
+
+export interface BackfillTrackerReconciliationsResult {
+  candidateCount: number;
+  completedCount: number;
+  unavailableCount: number;
+  expiredCount: number;
+  stillPendingCount: number;
+  errors: Array<{ reconciliationId: string; message: string }>;
+}
+
+/**
+ * Idempotent scheduled job (Pilot V1 Workstream 1A) — reevaluates every
+ * PENDING reconciliation's tracker data, oldest first, using the existing
+ * job framework (lib/jobs/, jobs.ts "reconciliation.backfillTrackerData").
+ * Each reconciliation transitions deterministically via reconcileTrackerData
+ * itself (PENDING -> COMPLETE/UNAVAILABLE/EXPIRED, or stays PENDING) — this
+ * function is just the bounded, tenant-safe batch driver. A per-record
+ * failure is caught and recorded rather than aborting the whole batch
+ * (provider-outage tolerance); the record itself stays PENDING (or expires
+ * on its own schedule) so the next run retries it.
+ */
+export async function backfillTrackerReconciliations(now = new Date()): Promise<BackfillTrackerReconciliationsResult> {
+  const lookbackFloor = new Date(now.getTime() - TRACKER_BACKFILL_MAX_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+  const candidates = await prisma.reconciliation.findMany({
+    where: { trackerReconciliationStatus: "PENDING", createdAt: { gte: lookbackFloor } },
+    select: { id: true, tenantId: true },
+    orderBy: { trackerLastAttemptAt: "asc" },
+    take: TRACKER_BACKFILL_BATCH_LIMIT,
+  });
+
+  const result: BackfillTrackerReconciliationsResult = {
+    candidateCount: candidates.length,
+    completedCount: 0,
+    unavailableCount: 0,
+    expiredCount: 0,
+    stillPendingCount: 0,
+    errors: [],
+  };
+
+  for (const candidate of candidates) {
+    try {
+      await reconcileTrackerData({ tenantId: candidate.tenantId, reconciliationId: candidate.id, actorUserId: null });
+      const updated = await prisma.reconciliation.findUnique({ where: { id: candidate.id }, select: { trackerReconciliationStatus: true } });
+      switch (updated?.trackerReconciliationStatus) {
+        case "COMPLETE": result.completedCount += 1; break;
+        case "UNAVAILABLE": result.unavailableCount += 1; break;
+        case "EXPIRED": result.expiredCount += 1; break;
+        default: result.stillPendingCount += 1; break;
+      }
+    } catch (error) {
+      result.errors.push({ reconciliationId: candidate.id, message: error instanceof Error ? error.message : "Unknown backfill error." });
+    }
+  }
+
+  return result;
 }

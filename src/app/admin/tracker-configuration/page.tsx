@@ -46,7 +46,6 @@ export default function TrackerConfigurationPage() {
   const [providers, setProviders] = useState<Array<{ provider: string; label: string }>>([]);
   const [healthy, setHealthy] = useState<boolean | null>(null);
   const [selected, setSelected] = useState("");
-  const [credentialsConfigured, setCredentialsConfigured] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,7 +57,6 @@ export default function TrackerConfigurationPage() {
       setProviders(body.availableProviders);
       setHealthy(body.health.healthy);
       setSelected(body.configuration.provider);
-      setCredentialsConfigured(body.configuration.credentialsConfigured);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Failed to load tracker configuration.");
     }
@@ -72,9 +70,9 @@ export default function TrackerConfigurationPage() {
       await requestJson("/api/admin/tracker-configuration", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ provider: selected, credentialsConfigured }),
+        body: JSON.stringify({ provider: selected }),
       });
-      setMessage("Tracker provider selection saved.");
+      setMessage("Tracker provider selection saved. Credential readiness is checked automatically by the server.");
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save tracker provider selection.");
@@ -106,11 +104,13 @@ export default function TrackerConfigurationPage() {
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
               <dt className="text-slate-500">Tracked vehicles</dt><dd>{configuration.trackedVehicleCount}</dd>
-              <dt className="text-slate-500">Mapped</dt><dd>{configuration.mappedVehicleCount}</dd>
+              <dt className="text-slate-500">Mapped ({configuration.providerLabel})</dt><dd>{configuration.mappedVehicleCount}</dd>
               <dt className="text-slate-500">Unmapped</dt><dd>{configuration.unmappedVehicleCount}</dd>
+              <dt className="text-slate-500">Credentials configured</dt><dd>{configuration.credentialsConfigured ? "Yes — server environment" : "No"}</dd>
               <dt className="text-slate-500">Last successful sync</dt><dd>{configuration.lastSuccessfulSyncAt ? new Date(configuration.lastSuccessfulSyncAt).toLocaleString() : "Never"}</dd>
               <dt className="text-slate-500">Last error</dt><dd>{configuration.lastErrorAt ? new Date(configuration.lastErrorAt).toLocaleString() : "None recorded"}</dd>
             </dl>
+            <p className="mt-2 text-xs text-slate-500">Credential readiness is determined by the server environment only — it can never be set from this page.</p>
             {configuration.lastErrorMessage && <p className="mt-2 rounded bg-red-50 p-2 text-xs text-red-800">{configuration.lastErrorMessage}</p>}
             {configuration.unmappedVehicleCount > 0 && (
               <Link href="/admin/vehicles" className="mt-3 inline-block text-sm font-medium text-cyan-800 hover:underline">Map {configuration.unmappedVehicleCount} unmapped vehicle{configuration.unmappedVehicleCount === 1 ? "" : "s"} →</Link>
@@ -127,10 +127,7 @@ export default function TrackerConfigurationPage() {
             </select>
           </label>
           {selected !== "disabled" && selected !== "synthetic" && selected !== "mock" && (
-            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" checked={credentialsConfigured} onChange={(event) => setCredentialsConfigured(event.target.checked)} />
-              Credentials for this provider have been configured in the server environment (never entered here)
-            </label>
+            <p className="mt-3 text-xs text-slate-600">Credential readiness for this provider is checked automatically from the server environment when you save — there is nothing to enter here.</p>
           )}
           <button className="mt-4 rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={busy || !selected} onClick={() => void save()}>
             Save provider selection

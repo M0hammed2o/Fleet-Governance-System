@@ -33,6 +33,7 @@ const JOB_ROUTES = {
   "investigation.notifyOverdueTasks": "/api/jobs/investigations/notify-overdue-tasks",
   "investigation.notifyExpiringExternalAccess": "/api/jobs/investigations/notify-expiring-external-access",
   "analytics.calculateIndicators": "/api/jobs/analytics/calculate-indicators",
+  "reconciliation.backfillTrackerData": "/api/jobs/reconciliation/backfill-tracker-data",
 };
 
 const jobName = process.argv[2];

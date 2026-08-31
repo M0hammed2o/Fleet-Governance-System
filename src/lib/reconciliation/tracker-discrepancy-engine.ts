@@ -5,11 +5,13 @@
  * movement and produces structured discrepancy drafts, never a verdict —
  * same non-accusatory posture as the gate-vs-gate engine.
  *
- * Deliberately conservative: every check requires actual telematics data in
- * the relevant window. When none exists, this returns
+ * Deliberately conservative: every check requires actual, defensible
+ * telematics evidence. When none exists, this returns
  * `trackerDataAvailable: false` and zero discrepancies rather than
  * fabricating a match or treating silence as guilt.
  */
+
+import { isWithinGeofence, type GeofenceLike } from "@/lib/telematics/geofence-engine";
 
 export type TrackerDiscrepancyCategory = "TRACKER_ODOMETER_VARIANCE" | "TRACKER_RETURN_TIME_VARIANCE" | "TRACKER_DRIVER_MISMATCH";
 export type DiscrepancySeverity = "LOW" | "MEDIUM" | "HIGH";
@@ -40,32 +42,64 @@ export interface TrackerReconciliationThresholds {
   odometerVarianceKm: number;
 }
 
+/**
+ * MATCHED: an arrival event was observed within tolerance.
+ * VARIANCE: an arrival event was observed but outside tolerance.
+ * DATA_UNAVAILABLE: no usable tracker data existed for the window at all.
+ * ARRIVAL_NOT_OBSERVABLE: tracker data exists, but no defensible
+ *   geofence-entry evidence for *this* site was found in it (no geofence
+ *   configured for the return site, or the vehicle's positions never show a
+ *   leave-then-return pattern into it) — data exists, but not evidence of
+ *   arrival specifically, so nothing about arrival timing is asserted.
+ */
+export type TrackerArrivalComparisonState = "MATCHED" | "VARIANCE" | "DATA_UNAVAILABLE" | "ARRIVAL_NOT_OBSERVABLE";
+
+/** MATCHED: mapped reference equals the tracker-reported one. MISMATCH: mapped and reported differ. NOT_COMPARABLE: no trusted mapping exists for the assigned driver, or no tracker driver reference was reported — never guessed from a name. */
+export type TrackerDriverComparisonState = "MATCHED" | "MISMATCH" | "NOT_COMPARABLE";
+
 export interface ComputeTrackerReconciliationInput {
   returnGateEventAt: Date;
   returnGateOdometerKm: number | null;
-  assignedDriverName: string | null;
-  assignedDriverEmployeeNumber: string | null;
-  /** Telematics events for this vehicle spanning the departure-to-return window, any order. */
+  /** The movement's assigned driver's own active mapped reference for this tenant's tracker provider — resolved by the caller via getActiveDriverTrackerReference(). Null when no mapping exists; the engine never falls back to guessing from a name. */
+  assignedDriverMappedReference: string | null;
+  /** The return gate's site geofence, when configured — used to find a defensible arrival event rather than assuming the latest position is "arrival". */
+  returnSiteGeofence: GeofenceLike | null;
+  /** Telematics events for this vehicle spanning the departure-to-return window, chronological order not required. */
   events: TrackerEventLike[];
   thresholds: TrackerReconciliationThresholds;
 }
 
 export interface ComputeTrackerReconciliationResult {
   trackerDataAvailable: boolean;
+  arrivalComparisonState: TrackerArrivalComparisonState;
+  driverComparisonState: TrackerDriverComparisonState;
   discrepancies: TrackerDiscrepancyDraft[];
 }
 
-function normaliseForComparison(value: string): string {
-  return value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+function normaliseReference(value: string): string {
+  return value.trim().toLowerCase();
 }
 
-/** True only when both references are non-empty and share no resemblance at all — conservative to avoid false positives on partial/nickname matches. */
-function referencesMateriallyDiffer(driverReference: string, assignedName: string | null, assignedEmployeeNumber: string | null): boolean {
-  const normalisedReference = normaliseForComparison(driverReference);
-  if (!normalisedReference) return false;
-  const candidates = [assignedName, assignedEmployeeNumber].filter((v): v is string => Boolean(v?.trim())).map(normaliseForComparison);
-  if (candidates.length === 0) return false;
-  return !candidates.some((candidate) => candidate.includes(normalisedReference) || normalisedReference.includes(candidate));
+/**
+ * Finds the first defensible "arrival" position: the vehicle must first be
+ * observed *outside* the destination geofence at some point in the window
+ * (proving an actual trip happened), then the first position back *inside*
+ * it afterwards is treated as arrival. This deliberately avoids treating a
+ * vehicle that never left the site (or the very first, already-inside
+ * reading) as a meaningful "arrival" event.
+ */
+function findGeofenceArrival(sortedEvents: TrackerEventLike[], geofence: GeofenceLike): TrackerEventLike | null {
+  let hasLeft = false;
+  for (const event of sortedEvents) {
+    if (event.latitude == null || event.longitude == null) continue;
+    const inside = isWithinGeofence({ latitude: event.latitude, longitude: event.longitude }, geofence);
+    if (!inside) {
+      hasLeft = true;
+      continue;
+    }
+    if (inside && hasLeft) return event;
+  }
+  return null;
 }
 
 export function computeTrackerReconciliation(input: ComputeTrackerReconciliationInput): ComputeTrackerReconciliationResult {
@@ -74,25 +108,31 @@ export function computeTrackerReconciliation(input: ComputeTrackerReconciliation
   // as evidence either way (GPS-006).
   const usableEvents = input.events.filter((event) => event.freshness !== "UNAVAILABLE");
   if (usableEvents.length === 0) {
-    return { trackerDataAvailable: false, discrepancies: [] };
+    return { trackerDataAvailable: false, arrivalComparisonState: "DATA_UNAVAILABLE", driverComparisonState: "NOT_COMPARABLE", discrepancies: [] };
   }
 
   const sorted = [...usableEvents].sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
   const discrepancies: TrackerDiscrepancyDraft[] = [];
 
-  // --- Return-time variance: latest tracker position vs. gate return time ---
-  const latest = sorted[sorted.length - 1];
-  const returnVarianceMs = Math.abs(latest.recordedAt.getTime() - input.returnGateEventAt.getTime());
-  const returnVarianceMinutes = returnVarianceMs / 60_000;
-  if (returnVarianceMinutes > input.thresholds.returnTimeVarianceMinutes) {
-    discrepancies.push({
-      category: "TRACKER_RETURN_TIME_VARIANCE",
-      severity: returnVarianceMinutes > input.thresholds.returnTimeVarianceMinutes * 4 ? "HIGH" : "MEDIUM",
-      description: `Tracker's latest position for this vehicle was recorded ${Math.round(returnVarianceMinutes)} minutes ${latest.recordedAt < input.returnGateEventAt ? "before" : "after"} the gate-recorded return time.`,
-      departureValue: null,
-      returnValue: latest.recordedAt.toISOString(),
-      deltaValue: Math.round(returnVarianceMinutes),
-    });
+  // --- Return-time variance: defensible geofence-arrival event vs. gate return time ---
+  let arrivalComparisonState: TrackerArrivalComparisonState = "ARRIVAL_NOT_OBSERVABLE";
+  const arrivalEvent = input.returnSiteGeofence ? findGeofenceArrival(sorted, input.returnSiteGeofence) : null;
+  if (arrivalEvent) {
+    const returnVarianceMs = Math.abs(arrivalEvent.recordedAt.getTime() - input.returnGateEventAt.getTime());
+    const returnVarianceMinutes = returnVarianceMs / 60_000;
+    if (returnVarianceMinutes > input.thresholds.returnTimeVarianceMinutes) {
+      arrivalComparisonState = "VARIANCE";
+      discrepancies.push({
+        category: "TRACKER_RETURN_TIME_VARIANCE",
+        severity: returnVarianceMinutes > input.thresholds.returnTimeVarianceMinutes * 4 ? "HIGH" : "MEDIUM",
+        description: `Tracker observed this vehicle entering the return site's geofence ${Math.round(returnVarianceMinutes)} minutes ${arrivalEvent.recordedAt < input.returnGateEventAt ? "before" : "after"} the gate-recorded return time.`,
+        departureValue: null,
+        returnValue: arrivalEvent.recordedAt.toISOString(),
+        deltaValue: Math.round(returnVarianceMinutes),
+      });
+    } else {
+      arrivalComparisonState = "MATCHED";
+    }
   }
 
   // --- Odometer variance: tracker-reported odometer vs. gate-recorded return odometer ---
@@ -111,18 +151,26 @@ export function computeTrackerReconciliation(input: ComputeTrackerReconciliation
     }
   }
 
-  // --- Driver-identity mismatch: tracker-reported driver reference vs. assigned driver ---
+  // --- Driver-identity mismatch: exact comparison against a trusted mapping only ---
+  let driverComparisonState: TrackerDriverComparisonState = "NOT_COMPARABLE";
   const driverEvent = [...sorted].reverse().find((event) => event.driverReference?.trim());
-  if (driverEvent?.driverReference && referencesMateriallyDiffer(driverEvent.driverReference, input.assignedDriverName, input.assignedDriverEmployeeNumber)) {
-    discrepancies.push({
-      category: "TRACKER_DRIVER_MISMATCH",
-      severity: "MEDIUM",
-      description: `Tracker reports a different driver identity ("${driverEvent.driverReference}") than the driver assigned to this movement ("${input.assignedDriverName ?? "unknown"}"). Provider-reported identity is advisory, not authoritative.`,
-      departureValue: input.assignedDriverName,
-      returnValue: driverEvent.driverReference,
-      deltaValue: null,
-    });
+  if (driverEvent?.driverReference && input.assignedDriverMappedReference) {
+    const reported = normaliseReference(driverEvent.driverReference);
+    const mapped = normaliseReference(input.assignedDriverMappedReference);
+    if (reported !== mapped) {
+      driverComparisonState = "MISMATCH";
+      discrepancies.push({
+        category: "TRACKER_DRIVER_MISMATCH",
+        severity: "MEDIUM",
+        description: "Tracker's reported driver reference does not match the tenant-mapped provider reference for the driver assigned to this movement. Provider-reported identity is advisory, not authoritative.",
+        departureValue: input.assignedDriverMappedReference,
+        returnValue: driverEvent.driverReference,
+        deltaValue: null,
+      });
+    } else {
+      driverComparisonState = "MATCHED";
+    }
   }
 
-  return { trackerDataAvailable: true, discrepancies };
+  return { trackerDataAvailable: true, arrivalComparisonState, driverComparisonState, discrepancies };
 }

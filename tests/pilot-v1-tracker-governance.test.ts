@@ -12,7 +12,7 @@ import {
   completeGateEvent,
 } from "@/lib/repositories/gate-event-repository";
 import { createMovement } from "@/lib/repositories/movement-repository";
-import { reconcileTrackerData } from "@/lib/repositories/reconciliation-repository";
+import { backfillTrackerReconciliations } from "@/lib/repositories/reconciliation-repository";
 import {
   getGovernanceSettings,
   getGovernanceSettingValue,
@@ -99,7 +99,7 @@ describe("Pilot V1 — tracker reconciliation backfill", () => {
     return completeGateEvent(tenantId, gateEvent!.id, officerId);
   }
 
-  async function reconciledPairWithTracker() {
+  async function reconciledPairWithTracker(options: { withMapping?: boolean } = {}) {
     const tenant = await createTenant();
     const role = await createRole(tenant.id);
     const requester = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
@@ -111,6 +111,12 @@ describe("Pilot V1 — tracker reconciliation backfill", () => {
     const vehicle = await createVehicle(tenant.id);
     const template = await fullTemplate(tenant.id);
 
+    if (options.withMapping !== false) {
+      await prisma.trackerVehicleMapping.create({
+        data: { tenantId: tenant.id, vehicleId: vehicle.id, providerId: "synthetic", providerAssetId: vehicle.id, source: "SYNTHETIC", effectiveFrom: new Date("2026-01-01T00:00:00Z"), reason: "Test fixture mapping.", createdByUserId: officer.id },
+      });
+    }
+
     const movement = await createMovement({ tenantId: tenant.id, siteId: site.id, vehicleId: vehicle.id, driverId: driver.id, movementType: "DELIVERY", requesterUserId: requester.id });
     await prisma.movementAuthorisation.update({ where: { id: movement.id }, data: { status: "APPROVED" } });
 
@@ -121,20 +127,30 @@ describe("Pilot V1 — tracker reconciliation backfill", () => {
     return { tenant, officer, driver, vehicle, movement, departure: departure!, returnEvent: returnEvent!, reconciliation };
   }
 
-  it("marks trackerDataAvailable false when no telematics data exists at build time (never fabricates a match)", async () => {
+  it("stays PENDING when no telematics data exists at build time (never fabricates a match, never marks a false terminal state)", async () => {
     const { tenant, reconciliation } = await reconciledPairWithTracker();
     const fresh = await prisma.reconciliation.findUniqueOrThrow({ where: { id: reconciliation.id } });
     expect(fresh.tenantId).toBe(tenant.id);
-    expect(fresh.trackerDataAvailable).toBe(false);
-    expect(fresh.trackerReconciledAt).not.toBeNull();
+    expect(fresh.trackerReconciliationStatus).toBe("PENDING");
+    expect(fresh.trackerCompletedAt).toBeNull();
+    expect(fresh.trackerLastAttemptAt).not.toBeNull();
   });
 
-  it("backfills tracker discrepancies once telematics data becomes available, and raises a HIGH exception on the return gate event", async () => {
-    const { tenant, returnEvent, vehicle, reconciliation } = await reconciledPairWithTracker();
+  it("reaches UNAVAILABLE immediately when the vehicle has no active tracker mapping at all — never waits out the backfill window for something structurally impossible", async () => {
+    const { reconciliation } = await reconciledPairWithTracker({ withMapping: false });
+    const fresh = await prisma.reconciliation.findUniqueOrThrow({ where: { id: reconciliation.id } });
+    expect(fresh.trackerReconciliationStatus).toBe("UNAVAILABLE");
+  });
 
-    // Simulate tracker data arriving late — well outside the original build's
-    // window (e.g. a delayed sync), matching the odometer-variance example
-    // from the product brief (86,675 gate vs 86,741 tracker -> 66km variance).
+  it("the real backfill job (not manual field manipulation) discovers tracker data that arrived after the reconciliation was built, produces a discrepancy, and raises a HIGH exception", async () => {
+    const { tenant, returnEvent, vehicle, reconciliation } = await reconciledPairWithTracker();
+    expect((await prisma.reconciliation.findUniqueOrThrow({ where: { id: reconciliation.id } })).trackerReconciliationStatus).toBe("PENDING");
+
+    // Tracker data genuinely arrives late — matching the odometer-variance
+    // example from the product brief (86,675 gate vs 86,741-equivalent
+    // tracker). This is the ONLY thing that changes between the first
+    // (no-data) state and the backfill running — no internal field is
+    // touched directly.
     await prisma.telematicsEvent.create({
       data: {
         tenantId: tenant.id,
@@ -150,15 +166,12 @@ describe("Pilot V1 — tracker reconciliation backfill", () => {
       },
     });
 
-    // Reset the idempotency guard to simulate "tracker data arrived after the
-    // first (data-unavailable) pass" — a real backfill job would only do
-    // this for reconciliations whose trackerDataAvailable is still false.
-    await prisma.reconciliation.update({ where: { id: reconciliation.id }, data: { trackerReconciledAt: null } });
-
-    await reconcileTrackerData({ tenantId: tenant.id, reconciliationId: reconciliation.id, actorUserId: null });
+    const summary = await backfillTrackerReconciliations();
+    expect(summary.completedCount).toBeGreaterThanOrEqual(1);
 
     const updated = await prisma.reconciliation.findUniqueOrThrow({ where: { id: reconciliation.id }, include: { discrepancies: true } });
-    expect(updated.trackerDataAvailable).toBe(true);
+    expect(updated.trackerReconciliationStatus).toBe("COMPLETE");
+    expect(updated.trackerCompletedAt).not.toBeNull();
     const odometerDiscrepancy = updated.discrepancies.find((d) => d.category === "TRACKER_ODOMETER_VARIANCE");
     expect(odometerDiscrepancy).toBeDefined();
     expect(odometerDiscrepancy?.severity).toBe("HIGH");
@@ -168,14 +181,44 @@ describe("Pilot V1 — tracker reconciliation backfill", () => {
     expect(exception?.severity).toBe("HIGH");
   });
 
-  it("is idempotent — calling reconcileTrackerData twice does not duplicate discrepancies", async () => {
+  it("the backfill job is idempotent — running it twice on the same PENDING record does not duplicate discrepancies or exceptions", async () => {
+    const { tenant, vehicle, returnEvent, reconciliation } = await reconciledPairWithTracker();
+    await prisma.telematicsEvent.create({
+      data: { tenantId: tenant.id, vehicleId: vehicle.id, source: "SYNTHETIC", odometerKm: 1166, recordedAt: returnEvent.completedAt!, receivedAt: new Date(), normalizedAt: new Date(), freshness: "FRESH", mappingState: "MAPPED", isSynthetic: true },
+    });
+
+    await backfillTrackerReconciliations();
+    const afterFirst = await prisma.reconciliationDiscrepancy.count({ where: { reconciliationId: reconciliation.id } });
+    expect(afterFirst).toBeGreaterThan(0);
+    const exceptionsAfterFirst = await prisma.exception.count({ where: { tenantId: tenant.id, gateEventId: returnEvent.id } });
+
+    await backfillTrackerReconciliations();
+    const afterSecond = await prisma.reconciliationDiscrepancy.count({ where: { reconciliationId: reconciliation.id } });
+    const exceptionsAfterSecond = await prisma.exception.count({ where: { tenantId: tenant.id, gateEventId: returnEvent.id } });
+    expect(afterSecond).toBe(afterFirst);
+    expect(exceptionsAfterSecond).toBe(exceptionsAfterFirst);
+  });
+
+  it("reaches EXPIRED once the configured backfill window has elapsed with no tracker data ever found — never retried forever", async () => {
     const { tenant, reconciliation } = await reconciledPairWithTracker();
-    await reconcileTrackerData({ tenantId: tenant.id, reconciliationId: reconciliation.id, actorUserId: null });
-    const after = await prisma.reconciliationDiscrepancy.count({ where: { reconciliationId: reconciliation.id } });
-    expect(after).toBe(0); // no tracker data existed, so nothing was created, and the second call below must not error or change that
-    await reconcileTrackerData({ tenantId: tenant.id, reconciliationId: reconciliation.id, actorUserId: null });
-    const stillAfter = await prisma.reconciliationDiscrepancy.count({ where: { reconciliationId: reconciliation.id } });
-    expect(stillAfter).toBe(0);
+    // Simulate "48+ hours have passed since this reconciliation was built"
+    // by moving its createdAt back — an environmental precondition (how old
+    // the record genuinely is), not a manipulation of the state-machine
+    // field under test.
+    await prisma.reconciliation.update({ where: { id: reconciliation.id }, data: { createdAt: new Date(Date.now() - 49 * 60 * 60 * 1000) } });
+
+    await backfillTrackerReconciliations();
+
+    const updated = await prisma.reconciliation.findUniqueOrThrow({ where: { id: reconciliation.id } });
+    expect(updated.trackerReconciliationStatus).toBe("EXPIRED");
+
+    // Terminal — a further backfill run must not touch it again.
+    const attemptsBefore = updated.trackerAttemptCount;
+    await backfillTrackerReconciliations();
+    const afterAnotherRun = await prisma.reconciliation.findUniqueOrThrow({ where: { id: reconciliation.id } });
+    expect(afterAnotherRun.trackerAttemptCount).toBe(attemptsBefore);
+    expect(afterAnotherRun.trackerReconciliationStatus).toBe("EXPIRED");
+    void tenant;
   });
 });
 
@@ -239,17 +282,29 @@ describe("Pilot V1 — tracker provider registry and configuration", () => {
     }
   });
 
-  it("never reports CONNECTED merely because a real provider name was selected", async () => {
+  it("never reports CONNECTED merely because a real provider name was selected — credential state is derived from the server environment, never a caller-supplied flag", async () => {
     const tenant = await createTenant();
     const role = await createRole(tenant.id);
     const user = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
 
-    const withoutCredentials = await selectTrackerProvider({ tenantId: tenant.id, provider: "ctrack", credentialsConfigured: false, actorUserId: user.id });
-    expect(withoutCredentials.connectionState).toBe("AWAITING_CREDENTIALS");
+    const originalEnvValue = process.env.TRACKER_CTRACK_API_KEY;
+    try {
+      delete process.env.TRACKER_CTRACK_API_KEY;
+      const withoutCredentials = await selectTrackerProvider({ tenantId: tenant.id, provider: "ctrack", actorUserId: user.id });
+      expect(withoutCredentials.connectionState).toBe("AWAITING_CREDENTIALS");
+      expect(withoutCredentials.credentialsConfigured).toBe(false);
 
-    const withCredentials = await selectTrackerProvider({ tenantId: tenant.id, provider: "ctrack", credentialsConfigured: true, actorUserId: user.id });
-    // Credentials configured but no real adapter built yet -> honestly UNAVAILABLE, never CONNECTED.
-    expect(withCredentials.connectionState).toBe("UNAVAILABLE");
+      // A synthetic, non-secret marker string — only its presence is ever
+      // inspected by hasConfiguredCredentials(), never its value.
+      process.env.TRACKER_CTRACK_API_KEY = "test-only-presence-marker";
+      const withCredentials = await selectTrackerProvider({ tenantId: tenant.id, provider: "ctrack", actorUserId: user.id });
+      // Credentials configured but no real adapter built yet -> honestly UNAVAILABLE, never CONNECTED.
+      expect(withCredentials.connectionState).toBe("UNAVAILABLE");
+      expect(withCredentials.credentialsConfigured).toBe(true);
+    } finally {
+      if (originalEnvValue === undefined) delete process.env.TRACKER_CTRACK_API_KEY;
+      else process.env.TRACKER_CTRACK_API_KEY = originalEnvValue;
+    }
   });
 
   it("reports NOT_CONFIGURED when no provider has ever been selected", async () => {
@@ -265,7 +320,7 @@ describe("Pilot V1 — tracker provider registry and configuration", () => {
     const user = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
     await createVehicle(tenant.id);
 
-    const configuration = await selectTrackerProvider({ tenantId: tenant.id, provider: "synthetic", credentialsConfigured: false, actorUserId: user.id });
+    const configuration = await selectTrackerProvider({ tenantId: tenant.id, provider: "synthetic", actorUserId: user.id });
     expect(configuration.connectionState).toBe("MAPPING_REQUIRED");
     expect(configuration.unmappedVehicleCount).toBe(1);
   });
@@ -275,7 +330,7 @@ describe("Pilot V1 — tracker provider registry and configuration", () => {
     const role = await createRole(tenant.id);
     const user = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
     await expect(
-      selectTrackerProvider({ tenantId: tenant.id, provider: "not-a-real-provider", credentialsConfigured: false, actorUserId: user.id }),
+      selectTrackerProvider({ tenantId: tenant.id, provider: "not-a-real-provider", actorUserId: user.id }),
     ).rejects.toBeInstanceOf(TrackerProviderUnknownError);
   });
 });

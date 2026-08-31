@@ -19,6 +19,7 @@ export const GOVERNANCE_SETTING_KEYS = {
   TRACKER_RETURN_TIME_VARIANCE_MINUTES: "TRACKER_RETURN_TIME_VARIANCE_MINUTES",
   TRACKER_ODOMETER_VARIANCE_KM: "TRACKER_ODOMETER_VARIANCE_KM",
   DOCUMENT_EXPIRY_WARNING_DAYS: "DOCUMENT_EXPIRY_WARNING_DAYS",
+  TRACKER_BACKFILL_WINDOW_HOURS: "TRACKER_BACKFILL_WINDOW_HOURS",
 } as const;
 
 export type GovernanceSettingKey = (typeof GOVERNANCE_SETTING_KEYS)[keyof typeof GOVERNANCE_SETTING_KEYS];
@@ -87,6 +88,15 @@ export const GOVERNANCE_SETTING_DEFAULTS: readonly GovernanceSettingDefault[] = 
     unit: "days",
     minimum: 1,
     maximum: 180,
+  },
+  {
+    key: "TRACKER_BACKFILL_WINDOW_HOURS",
+    label: "Tracker backfill window",
+    description: "How long the tracker-reconciliation backfill job keeps retrying a movement with no tracker data yet, before giving up and marking it EXPIRED.",
+    numericValue: 48,
+    unit: "hours",
+    minimum: 1,
+    maximum: 336,
   },
 ] as const;
 
