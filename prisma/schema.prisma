@@ -72,6 +72,7 @@ model Tenant {
   reconciliationDiscrepancies           ReconciliationDiscrepancy[]
   telematicsEvents                      TelematicsEvent[]
   trackerVehicleMappings                TrackerVehicleMapping[]
+  driverTrackerMappings                 DriverTrackerMapping[]
   geofences                             Geofence[]
   manualGpsConfirmations                ManualGpsConfirmation[]
   vehicleUsePolicies                    VehicleUsePolicy[]
@@ -160,6 +161,15 @@ model Site {
   address          String?
   timezoneOverride String?
   archivedAt       DateTime?
+
+  // Pilot V1 — optional link to the Geofence that defines this site's
+  // physical boundary, so tracker-vs-gate reconciliation can find a
+  // defensible "arrival at this site" event (tracker-discrepancy-engine.ts)
+  // instead of assuming the vehicle's latest position is arrival. Null is a
+  // legitimate, common state (no geofence configured yet) — reconciliation
+  // must degrade to ARRIVAL_NOT_OBSERVABLE, never fabricate one.
+  geofenceId String?   @unique
+  geofence   Geofence? @relation(fields: [geofenceId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -341,6 +351,8 @@ model User {
   analyticsIndicatorEventsActed AnalyticsIndicatorEvent[] @relation("AnalyticsIndicatorEventActor")
   trackerMappingsCreated        TrackerVehicleMapping[]   @relation("TrackerMappingCreatedBy")
   trackerMappingsEnded          TrackerVehicleMapping[]   @relation("TrackerMappingEndedBy")
+  driverTrackerMappingsCreated  DriverTrackerMapping[]    @relation("DriverTrackerMappingCreatedBy")
+  driverTrackerMappingsEnded    DriverTrackerMapping[]    @relation("DriverTrackerMappingEndedBy")
   driverVehicleAssignmentsMade  DriverVehicleAssignment[] @relation("DriverVehicleAssignmentAssignedBy")
   driverVehicleAssignmentsEnded DriverVehicleAssignment[] @relation("DriverVehicleAssignmentEndedBy")
 
@@ -684,6 +696,7 @@ model Driver {
   facialVerificationAttempts        FacialVerificationAttempt[]
   investigationSubjectLinks         InvestigationSubject[]
   vehicleAssignments                DriverVehicleAssignment[]
+  trackerMappings                   DriverTrackerMapping[]
 
   @@index([tenantId])
   @@map("drivers")
@@ -2035,6 +2048,23 @@ enum ReconciliationStatus {
   RESOLVED
 }
 
+enum TrackerReconciliationStatus {
+  // Eligible for the backfill job to (re)attempt. Never attempted, or
+  // attempted and no data was found yet within the configured window.
+  PENDING
+  // Tracker data was found and processed — discrepancies computed (zero or
+  // more). Terminal; never reprocessed.
+  COMPLETE
+  // The tenant has no usable tracker provider for this vehicle at all
+  // (NOT_CONFIGURED / no active mapping) — not worth retrying. Terminal,
+  // set immediately rather than waiting out the backfill window.
+  UNAVAILABLE
+  // The configured backfill window elapsed with no tracker data ever
+  // found. Terminal — distinct from UNAVAILABLE because a provider *was*
+  // usable, it simply never produced data in time.
+  EXPIRED
+}
+
 enum DiscrepancyCategory {
   ODOMETER
   FUEL
@@ -2095,13 +2125,20 @@ model Reconciliation {
   builtByUserId String?
   builtBy       User?   @relation("ReconciliationBuiltBy", fields: [builtByUserId], references: [id])
 
-  // Pilot V1 tracker-vs-gate reconciliation. trackerDataAvailable is false
-  // (not a fabricated match) whenever no telematics data existed for the
-  // movement window at the time reconcileTrackerData() last ran;
-  // trackerReconciledAt lets a later call safely backfill once tracker data
-  // arrives, without disturbing the gate-vs-gate discrepancies already built.
-  trackerDataAvailable Boolean   @default(false)
-  trackerReconciledAt  DateTime?
+  // Pilot V1 tracker-vs-gate reconciliation state — a real lifecycle, not a
+  // one-shot boolean. PENDING is retried by the tracker-backfill job
+  // (jobs.ts "reconciliation.backfillTrackerData") until it either finds
+  // data (-> COMPLETE), the tenant has no usable provider (-> UNAVAILABLE,
+  // set immediately, never retried), or the configured backfill window
+  // elapses with nothing found (-> EXPIRED). COMPLETE/UNAVAILABLE/EXPIRED
+  // are all terminal — never reprocessed, so a discrepancy already built is
+  // never duplicated and a record already given up on is never retried
+  // forever.
+  trackerReconciliationStatus TrackerReconciliationStatus @default(PENDING)
+  trackerAttemptCount         Int                         @default(0)
+  trackerLastAttemptAt        DateTime?
+  trackerCompletedAt          DateTime?
+  trackerLastErrorMessage     String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2266,6 +2303,44 @@ model TrackerVehicleMapping {
   @@map("tracker_vehicle_mappings")
 }
 
+// Pilot V1 — explicit Fleet Driver <-> provider driver-reference mapping,
+// same effective-dated/correction/provenance shape as TrackerVehicleMapping
+// above. Exists specifically so TRACKER_DRIVER_MISMATCH is only ever raised
+// from a trusted, tenant-authorised mapping — never from fuzzy-comparing an
+// opaque provider string against a driver's name (see
+// tracker-discrepancy-engine.ts, which now requires a mapping to compare
+// against instead of guessing).
+model DriverTrackerMapping {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  driverId String
+  driver   Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  providerId              String
+  providerDriverReference String
+  effectiveFrom           DateTime
+  effectiveTo             DateTime?
+  reason                  String
+
+  createdByUserId String?
+  createdBy       User?   @relation("DriverTrackerMappingCreatedBy", fields: [createdByUserId], references: [id])
+  endedByUserId   String?
+  endedBy         User?   @relation("DriverTrackerMappingEndedBy", fields: [endedByUserId], references: [id])
+
+  correctionOfId String?
+  correctionOf   DriverTrackerMapping?  @relation("DriverTrackerMappingCorrection", fields: [correctionOfId], references: [id])
+  corrections    DriverTrackerMapping[] @relation("DriverTrackerMappingCorrection")
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, driverId, effectiveFrom])
+  @@index([tenantId, providerId, providerDriverReference, effectiveFrom])
+  @@index([correctionOfId])
+  @@map("driver_tracker_mappings")
+}
+
 // One normalised position/status sample, regardless of source — the
 // TelematicsProvider interface already normalises whatever a real vendor
 // would return into this shape (lib/telematics/provider.ts), so this table
@@ -2344,6 +2419,7 @@ model Geofence {
   updatedAt DateTime @updatedAt
 
   vehicleUsePolicies VehicleUsePolicy[]
+  site               Site?
 
   @@index([tenantId])
   @@map("geofences")
