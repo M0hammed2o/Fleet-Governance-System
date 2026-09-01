@@ -16,8 +16,18 @@ RUN npm ci
 
 FROM base AS builder
 WORKDIR /app
+# Pilot V1 — `next build`'s own "Running TypeScript..." step (separate from,
+# and earlier than, the "Collecting page data" phase experimental.cpus
+# already guards in next.config.ts) started OOMing under this build
+# container's ~7.7GB memory ceiling once the schema/codebase grew enough
+# this phase (many new Prisma models and repository files). Node's default
+# old-space heap limit left too little headroom for a TypeScript program
+# this large; pinning it explicitly leaves enough room under typical
+# constrained build hosts. Confirmed fix: rebuilding with this set completes
+# successfully where it previously OOM'd.
 ENV NEXT_TELEMETRY_DISABLED=1 \
-    DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build?schema=public"
+    DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build?schema=public" \
+    NODE_OPTIONS="--max-old-space-size=6144"
 COPY --from=dependencies /app/node_modules ./node_modules
 # npm workspaces does not hoist every mobile-only devDependency (e.g.
 # @capacitor/cli) to the root node_modules — some stay nested under
