@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ApiError, apiErrorResponse, requireApiPermission } from "@/lib/auth/api-guard";
-import { getOnboardingSummary, updateOnboarding } from "@/lib/repositories/onboarding-repository";
+import { getOnboardingSummary, updateOnboarding, InvalidLogoMediaAssetError } from "@/lib/repositories/onboarding-repository";
 import { onboardingUpdateSchema } from "@/lib/validation/demo";
 
 export async function GET() {
@@ -23,6 +23,7 @@ export async function PATCH(request: Request) {
     const summary = await getOnboardingSummary(session.tenantId);
     return NextResponse.json(summary);
   } catch (error) {
+    if (error instanceof InvalidLogoMediaAssetError) return apiErrorResponse(new ApiError(404, error.message));
     return apiErrorResponse(error);
   }
 }

@@ -102,6 +102,7 @@ export default function PlatformTenantReadinessPage({ params }: { params: Promis
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold">Manually-recorded readiness</h2>
           <p className="mt-1 text-xs text-slate-500">These two fields have no other authoritative source — record them here after the human process completes. Last updated: {readiness.lastReadinessUpdateAt ? new Date(readiness.lastReadinessUpdateAt).toLocaleString() : "Never"}.</p>
+          <p className="mt-1 text-xs font-medium text-amber-700">Do not enter individual customer personal data here (driver names, ID numbers, contact details) — record roles/coordinator titles and summary status only.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="text-xs font-medium text-slate-600">Human UAT status

@@ -1,8 +1,16 @@
 import "server-only";
 import { prisma } from "@/lib/db/prisma";
+import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
 import type { Prisma } from "@/generated/prisma/client";
 import type { OnboardingUpdateInput } from "@/lib/validation/demo";
+
+export class InvalidLogoMediaAssetError extends Error {
+  constructor() {
+    super("That media asset does not belong to this tenant.");
+    this.name = "InvalidLogoMediaAssetError";
+  }
+}
 
 export async function getOnboardingSummary(tenantId: string) {
   const [tenant, billingProfile, progress, loadedVehicles, drivers, sites, gates, staff, assignments] = await Promise.all([
@@ -46,6 +54,16 @@ export async function getOnboardingSummary(tenantId: string) {
 }
 
 export async function updateOnboarding(tenantId: string, actorUserId: string, input: OnboardingUpdateInput) {
+  // Tenant-ownership-of-a-foreign-key check — same pattern as the driver
+  // route's portraitMediaAssetId check (D-007): a tenant must never be able
+  // to point its own Tenant.logoMediaAssetId at a media asset it doesn't
+  // own, which would create a persistent cross-tenant FK linkage.
+  if (input.company?.logoMediaAssetId) {
+    const asset = await prisma.mediaAsset.findFirst({
+      where: tenantWhere(tenantId, { id: input.company.logoMediaAssetId, binaryDeletedAt: null }),
+    });
+    if (!asset) throw new InvalidLogoMediaAssetError();
+  }
   return prisma.$transaction(async (tx) => {
     if (input.company) {
       await tx.tenant.update({

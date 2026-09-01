@@ -309,6 +309,27 @@ export async function previewTenantImport(session: AuthenticatedSession, type: T
  * everywhere else in the product), so a single bad row there is reported and
  * skipped rather than aborting the whole file.
  */
+// Natural key per row for audit-trail traceability ("which 40 of these 50
+// rows were actually written, and what were their values") — deliberately
+// never includes driver.identityReference or any other free-text PII
+// field, only the same semi-public natural keys already used for
+// duplicate detection (registration numbers, names, employee numbers).
+// Bounded by AUDIT_KEY_LIMIT below so a very large import can't produce an
+// unbounded audit-log payload.
+function naturalKeyFor(type: TenantImportType, record: Record<string, string>): string {
+  switch (type) {
+    case "departments": return record.department_name;
+    case "sites": return record.name;
+    case "gates": return `${record.site_name}/${record.name}`;
+    case "vehicles": return record.registration_number;
+    case "drivers": return record.employee_number || record.name;
+    case "tracker_vehicle_mappings": return record.registration_number;
+    case "tracker_driver_mappings": return record.employee_number;
+    case "governance_settings": return record.key;
+  }
+}
+const AUDIT_KEY_LIMIT = 100;
+
 export async function commitTenantImport(session: AuthenticatedSession, type: TenantImportType, csv: string): Promise<TenantImportCommitResult> {
   const permission = TENANT_IMPORT_PERMISSION[type];
   await requirePermission(session, permission.resource, permission.action);
@@ -317,6 +338,7 @@ export async function commitTenantImport(session: AuthenticatedSession, type: Te
   const resolved = await resolveRows(session, type, records);
   const toCreate = resolved.filter((r) => r.status === "CREATE");
   const errors: Array<{ row: number; message: string }> = [];
+  const createdKeys: string[] = [];
 
   if (type === "tracker_vehicle_mappings" || type === "tracker_driver_mappings" || type === "governance_settings") {
     let createdCount = 0;
@@ -332,6 +354,7 @@ export async function commitTenantImport(session: AuthenticatedSession, type: Te
           await updateGovernanceSetting({ tenantId, key: preview.record.key, value: Number(preview.record.value), reason: preview.record.reason, actorUserId: session.userId });
         }
         createdCount += 1;
+        if (createdKeys.length < AUDIT_KEY_LIMIT) createdKeys.push(naturalKeyFor(type, preview.record));
       } catch (error) {
         const message = error instanceof TrackerMappingConflictError || error instanceof TrackerMappingNotFoundError
           || error instanceof DriverTrackerMappingConflictError || error instanceof DriverTrackerMappingNotFoundError
@@ -340,7 +363,7 @@ export async function commitTenantImport(session: AuthenticatedSession, type: Te
         errors.push({ row: preview.row, message });
       }
     }
-    await recordAudit({ tenantId, userId: session.userId, action: "tenantImport.committed", entityType: "TenantImport", entityId: type, afterValue: { type, createdCount, skippedCount: resolved.filter((r) => r.status === "SKIP_DUPLICATE").length, errorCount: errors.length + resolved.filter((r) => r.status === "ERROR").length } });
+    await recordAudit({ tenantId, userId: session.userId, action: "tenantImport.committed", entityType: "TenantImport", entityId: type, afterValue: { type, createdCount, createdKeys, skippedCount: resolved.filter((r) => r.status === "SKIP_DUPLICATE").length, errorCount: errors.length + resolved.filter((r) => r.status === "ERROR").length } });
     return { type, createdCount, skippedCount: resolved.filter((r) => r.status === "SKIP_DUPLICATE").length, errorCount: errors.length + resolved.filter((r) => r.status === "ERROR").length, errors };
   }
 
@@ -350,7 +373,10 @@ export async function commitTenantImport(session: AuthenticatedSession, type: Te
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { departments: true } });
       const merged = [...tenant.departments];
       for (const preview of toCreate) {
-        if (!merged.some((d) => d.toLowerCase() === preview.record.department_name.toLowerCase())) { merged.push(preview.record.department_name); count += 1; }
+        if (!merged.some((d) => d.toLowerCase() === preview.record.department_name.toLowerCase())) {
+          merged.push(preview.record.department_name); count += 1;
+          if (createdKeys.length < AUDIT_KEY_LIMIT) createdKeys.push(naturalKeyFor(type, preview.record));
+        }
       }
       await tx.tenant.update({ where: { id: tenantId }, data: { departments: merged } });
     }
@@ -358,6 +384,7 @@ export async function commitTenantImport(session: AuthenticatedSession, type: Te
       for (const preview of toCreate) {
         await tx.site.create({ data: { tenantId, name: preview.record.name, address: preview.record.address || null, timezoneOverride: preview.record.timezone_override || null } });
         count += 1;
+        if (createdKeys.length < AUDIT_KEY_LIMIT) createdKeys.push(naturalKeyFor(type, preview.record));
       }
     }
     if (type === "gates") {
@@ -367,6 +394,7 @@ export async function commitTenantImport(session: AuthenticatedSession, type: Te
         if (!site) throw new Error(`Site "${preview.record.site_name}" was not found (row ${preview.row}).`);
         await tx.gate.create({ data: { tenantId, siteId: site.id, name: preview.record.name, direction: (preview.record.direction?.toUpperCase() as "ENTRY" | "EXIT" | "BOTH") || "BOTH" } });
         count += 1;
+        if (createdKeys.length < AUDIT_KEY_LIMIT) createdKeys.push(naturalKeyFor(type, preview.record));
       }
     }
     if (type === "vehicles") {
@@ -383,6 +411,7 @@ export async function commitTenantImport(session: AuthenticatedSession, type: Te
           serviceIntervalKm: r.service_interval_km ? Number(r.service_interval_km) : null,
         } });
         count += 1;
+        if (createdKeys.length < AUDIT_KEY_LIMIT) createdKeys.push(naturalKeyFor(type, preview.record));
       }
     }
     if (type === "drivers") {
@@ -396,11 +425,12 @@ export async function commitTenantImport(session: AuthenticatedSession, type: Te
           identityReference: r.identity_reference || null,
         } });
         count += 1;
+        if (createdKeys.length < AUDIT_KEY_LIMIT) createdKeys.push(naturalKeyFor(type, preview.record));
       }
     }
     return count;
   });
 
-  await recordAudit({ tenantId, userId: session.userId, action: "tenantImport.committed", entityType: "TenantImport", entityId: type, afterValue: { type, createdCount, skippedCount: resolved.filter((r) => r.status === "SKIP_DUPLICATE").length, errorCount: resolved.filter((r) => r.status === "ERROR").length } });
+  await recordAudit({ tenantId, userId: session.userId, action: "tenantImport.committed", entityType: "TenantImport", entityId: type, afterValue: { type, createdCount, createdKeys, skippedCount: resolved.filter((r) => r.status === "SKIP_DUPLICATE").length, errorCount: resolved.filter((r) => r.status === "ERROR").length } });
   return { type, createdCount, skippedCount: resolved.filter((r) => r.status === "SKIP_DUPLICATE").length, errorCount: resolved.filter((r) => r.status === "ERROR").length, errors };
 }

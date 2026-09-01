@@ -12,6 +12,7 @@
  */
 
 import { isWithinGeofence, type GeofenceLike } from "@/lib/telematics/geofence-engine";
+import { fingerprintProviderReference } from "@/lib/telematics/reference-fingerprint";
 
 export type TrackerDiscrepancyCategory = "TRACKER_ODOMETER_VARIANCE" | "TRACKER_RETURN_TIME_VARIANCE" | "TRACKER_DRIVER_MISMATCH";
 export type DiscrepancySeverity = "LOW" | "MEDIUM" | "HIGH";
@@ -159,12 +160,21 @@ export function computeTrackerReconciliation(input: ComputeTrackerReconciliation
     const mapped = normaliseReference(input.assignedDriverMappedReference);
     if (reported !== mapped) {
       driverComparisonState = "MISMATCH";
+      // Never persist/display the raw provider driver reference here — it
+      // may be PII (a phone number, device serial, etc.) and this
+      // discrepancy is visible to anyone with reconciliation:VIEW, a much
+      // broader audience than the telematics:CONFIGURE mapping-management
+      // boundary that guards the raw value everywhere else (see
+      // driver-tracker-mapping-repository.ts's own fingerprinting). Only a
+      // stable fingerprint is stored, matching that same convention; the
+      // full mapping history (with its own permission gate) is the correct
+      // place to recover the actual reference for investigation.
       discrepancies.push({
         category: "TRACKER_DRIVER_MISMATCH",
         severity: "MEDIUM",
         description: "Tracker's reported driver reference does not match the tenant-mapped provider reference for the driver assigned to this movement. Provider-reported identity is advisory, not authoritative.",
-        departureValue: input.assignedDriverMappedReference,
-        returnValue: driverEvent.driverReference,
+        departureValue: `fingerprint:${fingerprintProviderReference(input.assignedDriverMappedReference)}`,
+        returnValue: `fingerprint:${fingerprintProviderReference(driverEvent.driverReference)}`,
         deltaValue: null,
       });
     } else {

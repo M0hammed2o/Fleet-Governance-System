@@ -51,7 +51,15 @@ export function parseCsv(csv: string): string[][] {
 // Exported so the real multi-tenant importer (lib/import/tenant-import.ts)
 // reuses the exact same spreadsheet-formula-injection rule rather than
 // maintaining a second copy that could silently drift out of sync.
-export function formulaUnsafe(value: string): boolean { return /^[=+\-@]/.test(value.trimStart()); }
+// Checks the raw, untrimmed value first — some spreadsheet CSV parsers
+// treat a leading tab/carriage-return as significant before whitespace
+// handling occurs, so a value must not be silently trimmed away before
+// being judged unsafe. `=`/`+`/`-`/`@` are checked after trimming
+// (matches every major spreadsheet application's own leading-whitespace
+// handling for formula recognition).
+export function formulaUnsafe(value: string): boolean {
+  return /^[\t\r]/.test(value) || /^[=+\-@]/.test(value.trimStart());
+}
 
 export function validatePilotImport(type: PilotImportType, csv: string, actor = "administrator@pilot.example.test"): ImportResult {
   assertNonDeliverablePilotEmail(actor);

@@ -74,7 +74,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       action: "driver.updated",
       entityType: "Driver",
       entityId: id,
-      afterValue: parsed.data,
+      // identityReference (national ID/passport) is a national identity
+      // number, not merely operational metadata — never write it in
+      // cleartext into the audit log; record only that it changed.
+      afterValue: { ...parsed.data, identityReference: parsed.data.identityReference !== undefined ? "[redacted]" : undefined },
     });
 
     return NextResponse.json({ ok: true });

@@ -1,8 +1,8 @@
 import "server-only";
-import crypto from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { requirePermission } from "@/lib/auth/authorize";
 import { recordAudit } from "@/lib/audit/record-audit";
+import { fingerprintProviderReference } from "@/lib/telematics/reference-fingerprint";
 import type { AuthenticatedSession } from "@/lib/auth/session";
 import type { TrackerMappingSource } from "@/generated/prisma/client";
 
@@ -29,9 +29,7 @@ export interface CreateTrackerMappingInput {
   correctionOfId?: string;
 }
 
-function fingerprint(value: string): string {
-  return crypto.createHash("sha256").update(value).digest("hex").slice(0, 16);
-}
+const fingerprint = fingerprintProviderReference;
 
 function isUniqueConflict(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "code" in error && (error as { code?: string }).code === "P2002");

@@ -35,20 +35,22 @@ export async function hasPermission(
   });
   if (!permission) return false;
 
-  const override = await prisma.userPermissionOverride.findUnique({
+  const override: { effect: "GRANT" | "REVOKE" } | null = await prisma.userPermissionOverride.findUnique({
     where: { userId_permissionId: { userId: session.userId, permissionId: permission.id } },
+    select: { effect: true },
   });
   if (override?.effect === "REVOKE") return false;
   if (override?.effect === "GRANT") return true;
 
-  const rolePermission = await prisma.rolePermission.findUnique({
+  const rolePermission: { roleId: string } | null = await prisma.rolePermission.findUnique({
     where: { roleId_permissionId: { roleId: session.roleId, permissionId: permission.id } },
+    select: { roleId: true },
   });
   if (rolePermission) return true;
 
   const scope = permissionKey(resource, action);
   const now = new Date();
-  const activeDelegation = await prisma.approvalDelegation.findFirst({
+  const activeDelegation: { id: string } | null = await prisma.approvalDelegation.findFirst({
     where: {
       tenantId: session.tenantId,
       delegateId: session.userId,
@@ -57,6 +59,7 @@ export async function hasPermission(
       expiresAt: { gt: now },
       revokedAt: null,
     },
+    select: { id: true },
   });
 
   return activeDelegation != null;

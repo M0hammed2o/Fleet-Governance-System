@@ -201,12 +201,15 @@ export async function updateGovernanceSetting(input: UpdateGovernanceSettingInpu
   }
 
   const now = new Date();
-  const created = await prisma.$transaction(async (tx) => {
+  const { created, previous } = await prisma.$transaction(async (tx) => {
+    const previous = await tx.tenantGovernanceSetting.findFirst({
+      where: { tenantId: input.tenantId, key: input.key, supersededAt: null },
+    });
     await tx.tenantGovernanceSetting.updateMany({
       where: { tenantId: input.tenantId, key: input.key, supersededAt: null },
       data: { supersededAt: now },
     });
-    return tx.tenantGovernanceSetting.create({
+    const created = await tx.tenantGovernanceSetting.create({
       data: {
         tenantId: input.tenantId,
         key: input.key,
@@ -217,6 +220,7 @@ export async function updateGovernanceSetting(input: UpdateGovernanceSettingInpu
         effectiveFrom: now,
       },
     });
+    return { created, previous };
   });
 
   await recordAudit({
@@ -225,6 +229,7 @@ export async function updateGovernanceSetting(input: UpdateGovernanceSettingInpu
     action: "governanceSetting.updated",
     entityType: "TenantGovernanceSetting",
     entityId: created.id,
+    beforeValue: previous ? { key: input.key, value: previous.numericValue, reason: previous.reason } : null,
     afterValue: { key: input.key, value: input.value, reason: input.reason },
   });
 

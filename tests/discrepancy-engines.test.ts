@@ -203,7 +203,16 @@ describe("computeTrackerReconciliation", () => {
       thresholds: DEFAULT_TRACKER_THRESHOLDS,
     });
     expect(result.driverComparisonState).toBe("MISMATCH");
-    expect(result.discrepancies.some((d) => d.category === "TRACKER_DRIVER_MISMATCH")).toBe(true);
+    const mismatch = result.discrepancies.find((d) => d.category === "TRACKER_DRIVER_MISMATCH");
+    expect(mismatch).toBeDefined();
+    // Security regression guard: the raw provider driver reference (which
+    // may be PII) must never be persisted/displayed in a discrepancy —
+    // only a fingerprint, matching the mapping repositories' own
+    // never-return-the-raw-value convention.
+    expect(mismatch?.departureValue).not.toContain("DRV-0001-TRUSTED");
+    expect(mismatch?.returnValue).not.toContain("DRV-9999-UNKNOWN");
+    expect(mismatch?.departureValue).toMatch(/^fingerprint:[0-9a-f]{16}$/);
+    expect(mismatch?.returnValue).toMatch(/^fingerprint:[0-9a-f]{16}$/);
   });
 
   it("is MATCHED when the tracker reference exactly equals the trusted mapped reference", () => {
