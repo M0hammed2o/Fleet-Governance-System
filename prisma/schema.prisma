@@ -67,6 +67,7 @@ model Tenant {
   drivers                               Driver[]
   vehicles                              Vehicle[]
   complianceDocuments                   ComplianceDocument[]
+  documentExtractions                   DocumentExtraction[]
   documentExpiryRules                   DocumentExpiryRule[]
   tyrePositionConfigs                   TyrePositionConfig[]
   vehicleTyres                          VehicleTyre[]
@@ -284,6 +285,7 @@ model User {
   delegationsGiven                    ApprovalDelegation[]               @relation("DelegationDelegator")
   delegationsReceived                 ApprovalDelegation[]               @relation("DelegationDelegate")
   auditLogs                           AuditLog[]
+  documentExtractionsReviewed         DocumentExtraction[]
   invitation                          UserInvitation?                    @relation("InvitationForUser")
   invitationsSent                     UserInvitation[]                   @relation("InvitationsSentBy")
   movementRequests                    MovementAuthorisation[]            @relation("MovementRequester")
@@ -2084,6 +2086,7 @@ model MediaAsset {
   retentionNotifications          RetentionNotificationRecord[]
   invoiceAsPdf                    Invoice?                          @relation("InvoicePdf")
   investigationEvidenceLinks      InvestigationEvidenceLink[]
+  documentExtraction              DocumentExtraction?
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId])
@@ -4256,4 +4259,69 @@ model AnalyticsCalculationRun {
 
   @@index([tenantId, startedAt])
   @@map("analytics_calculation_runs")
+}
+
+// Document Centre / document intelligence (WS2-9). One row per MediaAsset
+// that has gone through (or been queued for) classification/extraction —
+// the original MediaAsset always remains the authoritative evidence;
+// everything here is derived, never a replacement (see
+// lib/documents/document-intelligence-provider.ts). Only after a human
+// explicitly reviews and confirms a field does it get written to the real
+// authoritative record (Driver.licenceExpiry, ComplianceDocument.expiryDate,
+// etc.) — this table itself never drives the governance/expiry engine.
+enum DocumentIntelligenceClass {
+  DRIVER_LICENCE
+  PDP
+  VEHICLE_LICENCE
+  ROADWORTHY_CERTIFICATE
+  DELIVERY_NOTE
+  UNKNOWN
+}
+
+enum DocumentExtractionStatus {
+  QUEUED
+  PROCESSING
+  EXTRACTED
+  NEEDS_REVIEW
+  CONFIRMED
+  FAILED
+  UNSUPPORTED
+}
+
+model DocumentExtraction {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  mediaAssetId String     @unique
+  mediaAsset   MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+
+  providerId String
+  status     DocumentExtractionStatus @default(QUEUED)
+
+  documentClass            DocumentIntelligenceClass?
+  classificationConfidence Float?
+
+  // Provider output: an array of { key, label, value, confidence } objects.
+  // Untrusted text end to end — never rendered as HTML, never trusted to
+  // update an authoritative record without a human review step (WS6/WS10).
+  extractedFields Json?
+
+  reviewedByUserId String?
+  reviewedBy       User?     @relation(fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedAt       DateTime?
+  // Per-field human decision after review: { [key]: { decision: "CONFIRM" |
+  // "CORRECT" | "IGNORE", value } } — the audited before/after trail for
+  // whatever the reviewer actually approved, distinct from the provider's
+  // raw (unreviewed) extractedFields above.
+  reviewDecisions  Json?
+
+  failureReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@map("document_extractions")
 }

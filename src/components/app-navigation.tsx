@@ -61,6 +61,7 @@ const NAV_STRUCTURE: NavEntry[] = [
   {
     label: "Documents",
     items: [
+      { label: "All documents", href: "/admin/documents", permission: ["complianceDocument", "VIEW"] },
       { label: "Document expiry rules", href: "/admin/document-rules", permission: ["tenant", "CONFIGURE"] },
       { label: "Retention & deletion", href: "/admin/retention", permission: ["retention", "VIEW"] },
     ],

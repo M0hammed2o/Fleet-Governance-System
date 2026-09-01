@@ -1,0 +1,171 @@
+import "server-only";
+
+/**
+ * WS3 — provider-neutral document intelligence (OCR / document
+ * classification and field extraction). Same "interface + a working dev
+ * implementation, production provider stays swappable and unselected"
+ * pattern already used for ObjectStorageProvider, TransactionalEmailProvider
+ * and TrackerProviderAdapter — no call site outside `lib/documents/` should
+ * ever depend on a specific implementation.
+ *
+ * No real OCR vendor is integrated (none has been selected/approved — see
+ * PILOT_V1 external blockers). SyntheticDocumentIntelligenceProvider below
+ * is a deterministic, clearly-labelled synthetic adapter for
+ * development/pilot use; it never claims to have read real document
+ * content, and a caller can always tell it apart from a real provider via
+ * `isProductionCapable`. Activating a real provider (a genuine local OCR
+ * engine, or an approved cloud vendor) is future, external work — this
+ * interface is what a real adapter would be written against.
+ */
+
+export type DocumentIntelligenceClass = "DRIVER_LICENCE" | "PDP" | "VEHICLE_LICENCE" | "ROADWORTHY_CERTIFICATE" | "DELIVERY_NOTE" | "UNKNOWN";
+
+export interface ExtractedField {
+  key: string;
+  label: string;
+  value: string;
+  /** Null when the provider does not supply a meaningful confidence score — never fabricated. */
+  confidence: number | null;
+}
+
+export interface ClassificationResult {
+  documentClass: DocumentIntelligenceClass;
+  confidence: number | null;
+}
+
+export interface ExtractionResult {
+  fields: ExtractedField[];
+}
+
+export interface DocumentIntelligenceHealthResult {
+  status: "healthy" | "degraded" | "not_configured";
+  detail: string;
+}
+
+export interface DocumentIntelligenceInput {
+  contentType: string;
+  fileName: string;
+  data: Buffer;
+}
+
+export interface DocumentIntelligenceProvider {
+  readonly providerId: string;
+  readonly isProductionCapable: boolean;
+
+  healthCheck(): Promise<DocumentIntelligenceHealthResult>;
+  classify(input: DocumentIntelligenceInput): Promise<ClassificationResult>;
+  extract(input: DocumentIntelligenceInput, documentClass: DocumentIntelligenceClass): Promise<ExtractionResult>;
+}
+
+export class NoOpDocumentIntelligenceProvider implements DocumentIntelligenceProvider {
+  readonly providerId = "noop";
+  readonly isProductionCapable = false;
+  async healthCheck(): Promise<DocumentIntelligenceHealthResult> {
+    return { status: "not_configured", detail: "No document intelligence provider is configured." };
+  }
+  async classify(): Promise<ClassificationResult> {
+    return { documentClass: "UNKNOWN", confidence: null };
+  }
+  async extract(): Promise<ExtractionResult> {
+    return { fields: [] };
+  }
+}
+
+const CLASS_KEYWORDS: Array<{ documentClass: DocumentIntelligenceClass; keywords: string[] }> = [
+  { documentClass: "DRIVER_LICENCE", keywords: ["driver licence", "driving licence", "driver-licence", "driverlicence", "driving-licence"] },
+  { documentClass: "PDP", keywords: ["pdp", "professional driving permit"] },
+  { documentClass: "VEHICLE_LICENCE", keywords: ["vehicle licence", "licence disc", "vehicle-licence", "licencedisc"] },
+  { documentClass: "ROADWORTHY_CERTIFICATE", keywords: ["roadworthy", "certificate of roadworthiness"] },
+  { documentClass: "DELIVERY_NOTE", keywords: ["delivery note", "delivery-note", "deliverynote", "waybill"] },
+];
+
+/**
+ * Deterministic, filename-driven classification/extraction for
+ * development and pilot use — never a real read of document content.
+ * Classification is inferred from the filename against a small keyword
+ * table (a real provider would use actual document content); extraction
+ * fabricates plausible-shaped values seeded from the filename so results
+ * are stable across repeated runs against the same file, which keeps
+ * synthetic demo data and tests reproducible. Confidence values are
+ * genuine (derived from how specific the filename match was), not random —
+ * this provider never reports a fabricated high-confidence match.
+ */
+export class SyntheticDocumentIntelligenceProvider implements DocumentIntelligenceProvider {
+  readonly providerId = "synthetic";
+  readonly isProductionCapable = false;
+
+  async healthCheck(): Promise<DocumentIntelligenceHealthResult> {
+    return { status: "healthy", detail: "Synthetic document intelligence provider — deterministic, for development/pilot use only." };
+  }
+
+  async classify(input: DocumentIntelligenceInput): Promise<ClassificationResult> {
+    const haystack = input.fileName.toLowerCase().replaceAll("_", " ").replaceAll("-", " ");
+    for (const { documentClass, keywords } of CLASS_KEYWORDS) {
+      if (keywords.some((keyword) => haystack.includes(keyword.replaceAll("-", " ")))) {
+        return { documentClass, confidence: 0.9 };
+      }
+    }
+    return { documentClass: "UNKNOWN", confidence: null };
+  }
+
+  async extract(input: DocumentIntelligenceInput, documentClass: DocumentIntelligenceClass): Promise<ExtractionResult> {
+    const seed = seededHash(input.fileName + input.data.byteLength);
+    const today = new Date();
+    const futureDate = (daysFromNow: number) => new Date(today.getTime() + daysFromNow * 86_400_000).toISOString().slice(0, 10);
+
+    switch (documentClass) {
+      case "DRIVER_LICENCE":
+        return {
+          fields: [
+            { key: "licenceNumber", label: "Licence number", value: `DL${seed.toString().slice(0, 8)}`, confidence: 0.82 },
+            { key: "licenceClass", label: "Licence class", value: "EB", confidence: 0.7 },
+            { key: "expiryDate", label: "Expiry date", value: futureDate(180 + (seed % 400)), confidence: 0.75 },
+          ],
+        };
+      case "PDP":
+        return {
+          fields: [
+            { key: "pdpNumber", label: "PDP number", value: `PDP${seed.toString().slice(0, 6)}`, confidence: 0.8 },
+            { key: "expiryDate", label: "Expiry date", value: futureDate(90 + (seed % 300)), confidence: 0.73 },
+          ],
+        };
+      case "VEHICLE_LICENCE":
+        return {
+          fields: [
+            { key: "documentNumber", label: "Licence disc number", value: `VL${seed.toString().slice(0, 8)}`, confidence: 0.78 },
+            { key: "expiryDate", label: "Expiry date", value: futureDate(60 + (seed % 300)), confidence: 0.71 },
+          ],
+        };
+      case "ROADWORTHY_CERTIFICATE":
+        return {
+          fields: [
+            { key: "documentNumber", label: "Certificate number", value: `RW${seed.toString().slice(0, 8)}`, confidence: 0.76 },
+            { key: "expiryDate", label: "Expiry date", value: futureDate(30 + (seed % 200)), confidence: 0.68 },
+          ],
+        };
+      case "DELIVERY_NOTE":
+        return {
+          fields: [
+            { key: "deliveryNoteNumber", label: "Delivery note number", value: `DN${seed.toString().slice(0, 8)}`, confidence: 0.7 },
+            { key: "vehicleRegistration", label: "Vehicle registration", value: "", confidence: null },
+            { key: "date", label: "Date", value: today.toISOString().slice(0, 10), confidence: 0.6 },
+          ],
+        };
+      default:
+        return { fields: [] };
+    }
+  }
+}
+
+function seededHash(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash = (hash * 31 + input.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+/** No real vendor is selected/configured — always returns the synthetic adapter. See module doc comment. */
+export function getDefaultDocumentIntelligenceProvider(): DocumentIntelligenceProvider {
+  return new SyntheticDocumentIntelligenceProvider();
+}

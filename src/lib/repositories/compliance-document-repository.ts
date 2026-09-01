@@ -103,6 +103,26 @@ export async function verifyComplianceDocument(
   return result.count > 0;
 }
 
+/**
+ * WS6 — writes human-confirmed OCR field values onto the compliance
+ * document's own authoritative fields (the same fields a person could type
+ * in directly via createComplianceDocument). Only ever called after a
+ * human review confirms/corrects a field — never from the extraction
+ * pipeline itself. Returns null if the document doesn't belong to this
+ * tenant, same "not found vs cross-tenant" shape as the other updates here.
+ */
+export async function updateComplianceDocumentExtractedFields(
+  tenantId: string,
+  documentId: string,
+  fields: { documentNumber?: string | null; issueDate?: Date | null; expiryDate?: Date | null },
+) {
+  const result = await prisma.complianceDocument.updateMany({
+    where: tenantWhere(tenantId, { id: documentId }),
+    data: fields,
+  });
+  return result.count > 0;
+}
+
 export async function archiveComplianceDocument(tenantId: string, documentId: string) {
   const result = await prisma.complianceDocument.updateMany({
     where: tenantWhere(tenantId, { id: documentId }),
