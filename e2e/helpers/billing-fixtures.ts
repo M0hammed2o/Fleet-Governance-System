@@ -3,16 +3,15 @@ import { expect, type Browser, type BrowserContext, type Page } from "@playwrigh
 
 /**
  * Phase 10 (P10O) — shared helpers for the billing/subscriptions Playwright
- * coverage. Reuses the seeded "acme-logistics" tenant's fixed-identity
- * users (deterministic, fixed email addresses — not the seed-data-ordering
- * anti-pattern P9F-002 removed elsewhere, which was about relying on
- * *which* row a list query happened to return first) and creates its own
- * dedicated second tenant via the real platform-tenant-creation API for
- * cross-tenant isolation checks, never raw SQL.
+ * coverage. WS0 (release-test isolation fix): billing tests now provision
+ * their own brand-new tenant per run via provisionFreshBillingTenant()
+ * below rather than reusing the shared, long-lived "acme-logistics" seed
+ * tenant, so a BillingPeriod snapshot from one run can never collide with
+ * another's within the same calendar month. Every tenant/role/session used
+ * here is created through real APIs, never raw SQL.
  */
 
 const DEV_PASSWORD = "GateFleet!Dev1";
-export const CUSTOMER_TENANT_SLUG = "acme-logistics";
 export const PLATFORM_TENANT_SLUG = "platform";
 
 export async function loginNewContext(
@@ -55,11 +54,78 @@ export function loginPilotContext(
   return loginNewContext(browser, "genbridge-synthetic-fleet-pilot", email, contextOptions, password);
 }
 
-/** Creates a brand-new, empty second tenant (no roles/users) via the real platform-tenant API — enough to prove an invoice/tenant-scoped resource never leaks across a tenant boundary, without needing a second fully-onboarded customer. */
-export async function createDedicatedSecondTenant(platformAdminPage: Page): Promise<{ id: string; slug: string }> {
-  const slug = `e2e-billing-isolation-${crypto.randomUUID().slice(0, 8)}`;
-  const res = await platformAdminPage.request.post("/api/platform/tenants", { data: { name: `E2E Billing Isolation ${slug}`, slug } });
-  expect(res.ok()).toBe(true);
-  const { tenant } = await res.json();
-  return tenant;
+/**
+ * A brand-new, fully-provisioned tenant with a working login for each role
+ * the billing workflow spec needs, created entirely through real APIs
+ * (POST /api/platform/tenants, POST .../provision, POST
+ * /api/admin/users/invite, POST /api/auth/accept-invitation) — never raw
+ * SQL. Because the tenant's slug (and therefore its id) is unique to this
+ * one test run, its BillingPeriod is guaranteed never to collide with any
+ * other run's, past or future, within the same calendar month — the actual
+ * fix for the billing-workflow release-test isolation defect (WS0): the
+ * shared, long-lived "acme-logistics" seed tenant could accumulate a stale
+ * BillableVehicleSnapshot from an earlier or concurrent run (or an ad-hoc
+ * diagnostic script) and — because vehicle-count snapshots are correctly,
+ * deliberately idempotent per tenant+calendar-month for accounting
+ * integrity — that stale count would then apply for the rest of the month.
+ * A dedicated tenant per run removes the possibility of that collision by
+ * construction, without weakening the production idempotency guarantee at
+ * all.
+ */
+export async function provisionFreshBillingTenant(
+  browser: Browser,
+  platformAdminPage: Page,
+): Promise<{
+  tenantId: string;
+  tenantSlug: string;
+  admin: { context: BrowserContext; page: Page };
+  accountant: { context: BrowserContext; page: Page };
+  fleetManager: { context: BrowserContext; page: Page };
+  gateOfficer: { context: BrowserContext; page: Page };
+  dispatchOfficer: { context: BrowserContext; page: Page };
+}> {
+  const slug = `e2e-billing-${crypto.randomUUID().slice(0, 8)}`;
+  const password = `E2eBill!${crypto.randomUUID().slice(0, 8)}`;
+
+  const tenantRes = await platformAdminPage.request.post("/api/platform/tenants", { data: { name: `E2E Billing ${slug}`, slug } });
+  expect(tenantRes.ok()).toBe(true);
+  const { tenant } = await tenantRes.json();
+
+  const adminEmail = `admin@${slug}.example.test`;
+  const provisionRes = await platformAdminPage.request.post(`/api/platform/tenants/${tenant.id}/provision`, {
+    data: { email: adminEmail, name: "E2E Company Administrator" },
+  });
+  expect(provisionRes.ok()).toBe(true);
+  const { temporaryPassword } = await provisionRes.json();
+
+  const admin = await loginNewContext(browser, slug, adminEmail, undefined, temporaryPassword);
+
+  const rolesRes = await admin.page.request.get("/api/admin/roles");
+  expect(rolesRes.ok()).toBe(true);
+  const { roles } = await rolesRes.json();
+  const roleIdByName = new Map<string, string>(roles.map((r: { id: string; name: string }) => [r.name, r.id]));
+
+  const inviteAndAccept = async (roleName: string, emailPrefix: string) => {
+    const roleId = roleIdByName.get(roleName);
+    if (!roleId) throw new Error(`Role "${roleName}" was not provisioned for ${slug}.`);
+    const email = `${emailPrefix}@${slug}.example.test`;
+    const inviteRes = await admin.page.request.post("/api/admin/users/invite", {
+      data: { email, name: emailPrefix, roleId },
+    });
+    expect(inviteRes.ok()).toBe(true);
+    const { invitationToken } = await inviteRes.json();
+
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const acceptRes = await page.request.post("/api/auth/accept-invitation", { data: { token: invitationToken, password } });
+    expect(acceptRes.ok()).toBe(true);
+    return { context, page };
+  };
+
+  const accountant = await inviteAndAccept("Accountant / Finance and Compliance Officer", "accountant");
+  const fleetManager = await inviteAndAccept("Fleet and GPS Manager", "fleet-manager");
+  const gateOfficer = await inviteAndAccept("Gate Security Officer", "gate-officer");
+  const dispatchOfficer = await inviteAndAccept("Dispatch and Logistics Officer", "dispatch-officer");
+
+  return { tenantId: tenant.id, tenantSlug: slug, admin, accountant, fleetManager, gateOfficer, dispatchOfficer };
 }

@@ -48,3 +48,9 @@ export type CreateTenantInput = z.infer<typeof createTenantSchema>;
 export const tenantStatusSchema = z.object({
   status: z.enum(["ACTIVE", "SUSPENDED"]),
 });
+
+export const provisionTenantAdminSchema = z.object({
+  email: z.string().trim().min(1, "Email is required").email("Enter a valid email address"),
+  name: z.string().trim().min(1, "Name is required").max(200),
+});
+export type ProvisionTenantAdminInput = z.infer<typeof provisionTenantAdminSchema>;

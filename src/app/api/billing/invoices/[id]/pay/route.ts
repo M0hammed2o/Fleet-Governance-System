@@ -12,7 +12,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const parsed = initiateProviderPaymentSchema.safeParse(body ?? {});
     if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Invalid input");
 
-    const result = await initiateProviderPayment(session, id, parsed.data.returnUrl ?? "/admin/billing");
+    // The client may send a bare relative path (the default is just
+    // "/admin/billing") — resolve it against this request's own origin
+    // before it reaches validatePaymentReturnUrl(), which requires an
+    // absolute URL. Using the request's own origin (not a hardcoded value)
+    // keeps this correct in dev (no APP_BASE_URL configured), in tests, and
+    // in production behind a reverse proxy that forwards the real Host.
+    const requestOrigin = new URL(request.url).origin;
+    const returnUrl = new URL(parsed.data.returnUrl ?? "/admin/billing", requestOrigin).toString();
+
+    const result = await initiateProviderPayment(session, id, returnUrl);
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof InvoiceForPaymentNotFoundError) return apiErrorResponse(new ApiError(404, err.message));
