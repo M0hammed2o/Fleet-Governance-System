@@ -7,10 +7,11 @@ import {
   queueDocumentExtraction,
   reviewDocumentExtraction,
   getDocumentExtractionInTenant,
+  listDocumentExtractions,
   UnsupportedMediaOwnerTypeError,
   ExtractionNotReviewableError,
 } from "@/lib/repositories/document-extraction-repository";
-import { createTenant, createRole, createUser, grantPermission, createDriver, createVehicle, fakeImageBytes } from "./helpers/fixtures";
+import { createTenant, createRole, createUser, grantPermission, createDriver, createVehicle, createSite, fakeImageBytes } from "./helpers/fixtures";
 
 async function makeSession(tenantId: string, roleId: string, userId: string): Promise<AuthenticatedSession> {
   return { sessionId: "n/a", tenantId, userId, roleId, roleName: "Test Role", userStatus: "ACTIVE", tenantStatus: "ACTIVE" };
@@ -181,5 +182,47 @@ describe("document extraction — synthetic OCR pipeline (WS3-9)", () => {
     const extractionA = await queueDocumentExtraction(sessionA, mediaAssetA.id);
 
     await expect(getDocumentExtractionInTenant(sessionB, extractionA.id)).rejects.toThrow();
+  });
+
+  it("a role with complianceDocument:VIEW but no movement:VIEW cannot see a movement document's extraction, in the list or directly", async () => {
+    const tenant = await createTenant();
+    const site = await createSite(tenant.id);
+    const driver = await createDriver(tenant.id);
+    const vehicle = await createVehicle(tenant.id);
+
+    const movementUploaderRole = await createRole(tenant.id, "Movement Uploader");
+    await grantPermission(movementUploaderRole.id, "movement", "EDIT");
+    await grantPermission(movementUploaderRole.id, "movement", "VIEW");
+    await grantPermission(movementUploaderRole.id, "mediaAsset", "CREATE");
+    const movementUploaderUser = await createUser({ tenantId: tenant.id, roleId: movementUploaderRole.id, email: `${crypto.randomUUID()}@example.test` });
+    const movementSessionActual = await makeSession(tenant.id, movementUploaderRole.id, movementUploaderUser.id);
+
+    const movement = await prisma.movementAuthorisation.create({
+      data: { tenantId: tenant.id, referenceCode: `MOV-${crypto.randomUUID()}`, movementType: "DELIVERY", status: "SUBMITTED", vehicleId: vehicle.id, driverId: driver.id, siteId: site.id, requesterUserId: movementSessionActual.userId, purpose: "Test delivery" },
+    });
+
+    const mediaAsset = await uploadMediaAsset({
+      tenantId: tenant.id,
+      actorUserId: movementSessionActual.userId,
+      ownerType: "MOVEMENT_DOCUMENT",
+      ownerId: movement.id,
+      fileName: "delivery-note.jpg",
+      contentType: "image/jpeg",
+      data: await fakeImageBytes(7),
+      idempotencyKey: crypto.randomUUID(),
+    });
+    const extraction = await queueDocumentExtraction(movementSessionActual, mediaAsset.id);
+    expect(extraction.documentClass).toBe("DELIVERY_NOTE");
+
+    // A role that can see compliance documents but was never granted
+    // movement:VIEW at all.
+    const complianceOnlyRole = await createRole(tenant.id, "Compliance Only Viewer");
+    await grantPermission(complianceOnlyRole.id, "complianceDocument", "VIEW");
+    const complianceOnlyUser = await createUser({ tenantId: tenant.id, roleId: complianceOnlyRole.id, email: `${crypto.randomUUID()}@example.test` });
+    const complianceOnlySession = await makeSession(tenant.id, complianceOnlyRole.id, complianceOnlyUser.id);
+
+    await expect(getDocumentExtractionInTenant(complianceOnlySession, extraction.id)).rejects.toThrow();
+    const list = await listDocumentExtractions(complianceOnlySession);
+    expect(list.find((e) => e.id === extraction.id)).toBeUndefined();
   });
 });

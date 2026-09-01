@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
-import { requirePermission } from "@/lib/auth/authorize";
+import { requirePermission, hasPermission, ForbiddenError } from "@/lib/auth/authorize";
 import { recordAudit } from "@/lib/audit/record-audit";
 import type { AuthenticatedSession } from "@/lib/auth/session";
 import type { DocumentExtractionStatus, DocumentIntelligenceClass as PrismaDocumentClass, MediaAssetOwnerType } from "@/generated/prisma/client";
@@ -128,10 +128,32 @@ export async function processDocumentExtraction(extractionId: string) {
   }
 }
 
+/**
+ * A caller may hold complianceDocument:VIEW without movement:VIEW (or vice
+ * versa) — they're independent permissions. Only the owner types the
+ * caller actually has VIEW on are ever returned, so this never leaks a
+ * movement document's extracted fields to someone who can only see
+ * compliance documents (or the reverse).
+ */
+async function viewableDocumentOwnerTypes(session: AuthenticatedSession): Promise<MediaAssetOwnerType[]> {
+  const [canViewCompliance, canViewMovement] = await Promise.all([
+    hasPermission(session, "complianceDocument", "VIEW"),
+    hasPermission(session, "movement", "VIEW"),
+  ]);
+  const types: MediaAssetOwnerType[] = [];
+  if (canViewCompliance) types.push("COMPLIANCE_DOCUMENT");
+  if (canViewMovement) types.push("MOVEMENT_DOCUMENT");
+  return types;
+}
+
 export async function listDocumentExtractions(session: AuthenticatedSession, options: { status?: DocumentExtractionStatus } = {}) {
-  await requirePermission(session, "complianceDocument", "VIEW");
+  const ownerTypes = await viewableDocumentOwnerTypes(session);
+  if (ownerTypes.length === 0) throw new ForbiddenError("complianceDocument", "VIEW");
   return prisma.documentExtraction.findMany({
-    where: tenantWhere(session.tenantId, options.status ? { status: options.status } : {}),
+    where: tenantWhere(session.tenantId, {
+      ...(options.status ? { status: options.status } : {}),
+      mediaAsset: { ownerType: { in: ownerTypes } },
+    }),
     include: { mediaAsset: { select: { fileName: true, contentType: true, ownerType: true, ownerId: true, createdAt: true } } },
     orderBy: { createdAt: "desc" },
     take: 200,
@@ -139,12 +161,12 @@ export async function listDocumentExtractions(session: AuthenticatedSession, opt
 }
 
 export async function getDocumentExtractionInTenant(session: AuthenticatedSession, extractionId: string) {
-  await requirePermission(session, "complianceDocument", "VIEW");
   const extraction = await prisma.documentExtraction.findFirst({
     where: tenantWhere(session.tenantId, { id: extractionId }),
     include: { mediaAsset: true },
   });
   if (!extraction) throw new ExtractionNotFoundError();
+  await requirePermission(session, extraction.mediaAsset.ownerType === "MOVEMENT_DOCUMENT" ? "movement" : "complianceDocument", "VIEW");
   return extraction;
 }
 
