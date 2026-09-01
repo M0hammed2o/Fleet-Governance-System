@@ -9,7 +9,18 @@ let failed = false;
 function run(label, command, expectedExit = 0) {
   const started = Date.now();
   process.stdout.write(`\n[release-candidate] ${label}\n`);
-  const result = spawnSync(command, { shell: true, stdio: "inherit", env: { ...process.env, SEED_SUPPRESS_CREDENTIAL_OUTPUT: "true" } });
+  // Defensive extra heap for every step in this long, sequential gate
+  // (migration replay, backup/restore, full builds, full test suites) —
+  // matches the Dockerfile builder stage's real, verified fix for an
+  // actual V8 heap-exhaustion crash under a memory-constrained build
+  // container. Note this is NOT what fixes TypeScript's separate
+  // "Excessive stack depth" (TS2321) compiler-internal recursion limit
+  // seen intermittently in this project (that one is a type-comparison
+  // recursion budget, unrelated to heap size, and needed a source-level
+  // `as unknown as` cast in lib/auth/authorize.ts instead) — kept here
+  // only as reasonable insurance against genuine memory pressure from
+  // this script's own heavy, back-to-back steps.
+  const result = spawnSync(command, { shell: true, stdio: "inherit", env: { ...process.env, SEED_SUPPRESS_CREDENTIAL_OUTPUT: "true", NODE_OPTIONS: "--max-old-space-size=6144" } });
   const exitCode = result.status ?? 1;
   const passed = !result.error && exitCode === expectedExit;
   steps.push({ label, command, expectedExit, exitCode, passed, durationMs: Date.now() - started });

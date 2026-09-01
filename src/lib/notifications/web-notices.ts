@@ -14,7 +14,10 @@ export async function listWebNotifications(session: AuthenticatedSession, page =
   const safePage = Math.max(1, page);
   const items = notices
     .slice((safePage - 1) * WEB_PAGE_SIZE, safePage * WEB_PAGE_SIZE)
-    .map(({ mobileDeepLink: _mobileDeepLink, webDeepLink, ...notice }) => ({ ...notice, deepLink: webDeepLink, read: read.get(notice.id) ?? false }));
+    .map((notice) => ({
+      id: notice.id, category: notice.category, severity: notice.severity, title: notice.title, body: notice.body, occurredAt: notice.occurredAt,
+      deepLink: notice.webDeepLink, read: read.get(notice.id) ?? false,
+    }));
   return {
     items,
     total: notices.length,

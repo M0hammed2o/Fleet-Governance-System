@@ -12,7 +12,10 @@ export async function listMobileNotifications(
   const safePage = Math.max(1, page);
   const items = notices
     .slice((safePage - 1) * pageSize, safePage * pageSize)
-    .map(({ mobileDeepLink, webDeepLink: _webDeepLink, ...notice }) => ({ ...notice, deepLink: mobileDeepLink, read: read.get(notice.id) ?? false }));
+    .map((notice) => ({
+      id: notice.id, category: notice.category, severity: notice.severity, title: notice.title, body: notice.body, occurredAt: notice.occurredAt,
+      deepLink: notice.mobileDeepLink, read: read.get(notice.id) ?? false,
+    }));
   return { items, total: notices.length, page: safePage, pageSize };
 }
 
