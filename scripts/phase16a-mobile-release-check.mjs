@@ -59,7 +59,7 @@ run("mobile fail-closed configuration", "npm run mobile:config:validate");
 run("mobile release bundle", "npm run mobile:export");
 run("web and mobile Playwright", "npx playwright test");
 run("secret and environment scan", "npm run security:scan");
-run("dependency audit", "npm audit --audit-level=low");
+run("dependency audit", "npm run verify:dependency-audit");
 run("production readiness remains blocked", "npm run production:check", 1);
 run("staging readiness remains blocked", "npm run staging:check", 1);
 run("pilot performance regression", "npm run performance:pilot");
