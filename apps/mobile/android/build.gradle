@@ -22,6 +22,25 @@ allprojects {
         google()
         mavenCentral()
     }
+    // connectedDebugAndroidTest was failing with "Duplicate class kotlin.*"
+    // errors across multiple subprojects (capacitor-android,
+    // aparajita-capacitor-secure-storage): one or more of them resolve an
+    // old standalone kotlin-stdlib-jdk7/jdk8 artifact (1.6.21) whose
+    // classes have been part of kotlin-stdlib itself since Kotlin 1.8,
+    // conflicting with the app's own kotlin-stdlib:1.8.22 once the
+    // instrumentation APK merges every subproject's classpath together.
+    // A resolutionStrategy in just app/build.gradle only affects the app
+    // module's own configurations, not each subproject's already-resolved
+    // ones — this must live in `allprojects` at the root so every module
+    // (app included) converges on the same versions.
+    configurations.all {
+        resolutionStrategy {
+            force "org.jetbrains.kotlin:kotlin-stdlib:1.8.22"
+            force "org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22"
+            force "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22"
+            force "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22"
+        }
+    }
 }
 
 task clean(type: Delete) {
