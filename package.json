@@ -34,6 +34,7 @@
     "e2e": "playwright test",
     "verify:clean-migrations": "node scripts/verify-clean-migrations.mjs",
     "verify:backup-restore": "tsx scripts/verify-local-backup-restore.ts",
+    "verify:dependency-audit": "tsx scripts/verify-dependency-audit.ts",
     "performance:pilot": "tsx scripts/pilot-performance-check.ts",
     "production:check": "tsx scripts/production-readiness.ts",
     "production:check:json": "tsx scripts/production-readiness.ts --json",

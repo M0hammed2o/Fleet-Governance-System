@@ -48,7 +48,7 @@ run("pilot import templates", "npm run pilot:imports:validate");
 run("UAT catalogue", "npm run pilot:uat:validate");
 run("Playwright", "npx playwright test");
 run("secret and staged-environment scan", "npm run security:scan");
-run("dependency audit", "npm audit --audit-level=moderate");
+run("dependency audit", "npm run verify:dependency-audit");
 run("production readiness remains fail-closed", "npm run production:check", 1);
 run("pilot performance regression probe", "npm run performance:pilot");
 run("final clean Git state", "node scripts/verify-clean-worktree.mjs");
