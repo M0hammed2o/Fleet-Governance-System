@@ -65,49 +65,51 @@ export default function ReconciliationsPage() {
           {error && <p className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {loading && <p className="text-sm text-slate-500">Loading…</p>}
           {!loading && (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="pb-2">Movement</th>
-                  <th className="pb-2">Vehicle</th>
-                  <th className="pb-2">Driver</th>
-                  <th className="pb-2">Km travelled</th>
-                  <th className="pb-2">Open discrepancies</th>
-                  <th className="pb-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const openCount = r.discrepancies.filter((d) => d.status === "OPEN").length;
-                  const highCount = r.discrepancies.filter((d) => d.status === "OPEN" && d.severity === "HIGH").length;
-                  return (
-                    <tr key={r.id} className="border-b border-slate-100">
-                      <td className="py-2">
-                        <Link href={`/admin/reconciliations/${r.id}`} className="font-mono text-xs text-slate-900 underline">
-                          {r.movementAuthorisation.referenceCode}
-                        </Link>
-                      </td>
-                      <td className="py-2">{r.movementAuthorisation.vehicle.registrationNumber}</td>
-                      <td className="py-2">{r.movementAuthorisation.driver.name}</td>
-                      <td className="py-2">{r.kmTravelled ?? "—"}</td>
-                      <td className="py-2">
-                        {openCount > 0 ? (
-                          <span className={highCount > 0 ? "font-medium text-red-700" : "text-amber-700"}>{openCount}</span>
-                        ) : (
-                          "0"
-                        )}
-                      </td>
-                      <td className="py-2">{r.status}</td>
-                    </tr>
-                  );
-                })}
-                {rows.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="py-4 text-center text-slate-400">No reconciliations found</td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="pb-2">Movement</th>
+                    <th className="pb-2">Vehicle</th>
+                    <th className="pb-2">Driver</th>
+                    <th className="pb-2">Km travelled</th>
+                    <th className="pb-2">Open discrepancies</th>
+                    <th className="pb-2">Status</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const openCount = r.discrepancies.filter((d) => d.status === "OPEN").length;
+                    const highCount = r.discrepancies.filter((d) => d.status === "OPEN" && d.severity === "HIGH").length;
+                    return (
+                      <tr key={r.id} className="border-b border-slate-100">
+                        <td className="py-2">
+                          <Link href={`/admin/reconciliations/${r.id}`} className="font-mono text-xs text-slate-900 underline">
+                            {r.movementAuthorisation.referenceCode}
+                          </Link>
+                        </td>
+                        <td className="py-2">{r.movementAuthorisation.vehicle.registrationNumber}</td>
+                        <td className="py-2">{r.movementAuthorisation.driver.name}</td>
+                        <td className="py-2">{r.kmTravelled ?? "—"}</td>
+                        <td className="py-2">
+                          {openCount > 0 ? (
+                            <span className={highCount > 0 ? "font-medium text-red-700" : "text-amber-700"}>{openCount}</span>
+                          ) : (
+                            "0"
+                          )}
+                        </td>
+                        <td className="py-2">{r.status}</td>
+                      </tr>
+                    );
+                  })}
+                  {rows.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-4 text-center text-slate-400">No reconciliations found</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

@@ -204,37 +204,39 @@ export default function MovementsPage() {
 
           {loading && <p className="text-sm text-slate-500">Loading…</p>}
           {!loading && (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="pb-2">Reference</th>
-                  <th className="pb-2">Type</th>
-                  <th className="pb-2">Vehicle</th>
-                  <th className="pb-2">Driver</th>
-                  <th className="pb-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movements.map((m) => (
-                  <tr key={m.id} className="border-b border-slate-100">
-                    <td className="py-2">
-                      <Link href={`/admin/movements/${m.id}`} className="font-mono text-xs text-slate-900 underline">
-                        {m.referenceCode}
-                      </Link>
-                    </td>
-                    <td className="py-2">{m.movementType}</td>
-                    <td className="py-2">{m.vehicle.registrationNumber}</td>
-                    <td className="py-2">{m.driver.name}</td>
-                    <td className="py-2">{m.status}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[480px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="pb-2">Reference</th>
+                    <th className="pb-2">Type</th>
+                    <th className="pb-2">Vehicle</th>
+                    <th className="pb-2">Driver</th>
+                    <th className="pb-2">Status</th>
                   </tr>
-                ))}
-                {movements.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-4 text-center text-slate-400">No movements found</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {movements.map((m) => (
+                    <tr key={m.id} className="border-b border-slate-100">
+                      <td className="py-2">
+                        <Link href={`/admin/movements/${m.id}`} className="font-mono text-xs text-slate-900 underline">
+                          {m.referenceCode}
+                        </Link>
+                      </td>
+                      <td className="py-2">{m.movementType}</td>
+                      <td className="py-2">{m.vehicle.registrationNumber}</td>
+                      <td className="py-2">{m.driver.name}</td>
+                      <td className="py-2">{m.status}</td>
+                    </tr>
+                  ))}
+                  {movements.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-4 text-center text-slate-400">No movements found</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

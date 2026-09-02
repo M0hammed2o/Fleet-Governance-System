@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/authorize";
 import type { PermissionAction, PermissionResource } from "@/lib/auth/permissions";
 import { LogoutButton } from "@/components/logout-button";
+import { NavDropdown } from "@/components/nav-dropdown";
 
 type NavLink = { label: string; href: string; permission?: [PermissionResource, PermissionAction] };
 type NavGroup = { label: string; items: NavLink[] };
@@ -130,25 +131,7 @@ export async function AppNavigation() {
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="Application sections">
           {visibleGroups.map((entry) =>
             isGroup(entry) ? (
-              <details key={entry.label} className="group relative shrink-0">
-                {/* Chromium's accessibility tree does not reliably map a
-                    <summary> to role="button" on its own (it can expose as
-                    plain "generic"), so screen readers and other
-                    accessibility-tree-based tooling may not announce it as
-                    interactive — an explicit role fixes that without
-                    changing <details>'s native open/close behaviour. */}
-                <summary role="button" className="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-300 [&::-webkit-details-marker]:hidden">
-                  {entry.label}
-                  <span aria-hidden="true" className="text-[10px] transition-transform group-open:rotate-180">▾</span>
-                </summary>
-                <div className="absolute left-0 z-20 mt-1 min-w-48 rounded-lg border border-slate-800 bg-slate-900 py-1 shadow-xl">
-                  {entry.items.map((item) => (
-                    <Link key={item.href} href={item.href} prefetch={false} className="block whitespace-nowrap px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-300">
-                      {item.label}
-                    </Link>
-                  ))}
-                </div>
-              </details>
+              <NavDropdown key={entry.label} label={entry.label} items={entry.items} />
             ) : (
               <Link key={entry.href} href={entry.href} prefetch={false} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-300">
                 {entry.label}

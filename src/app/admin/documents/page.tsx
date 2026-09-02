@@ -453,10 +453,12 @@ function ReviewRow({ extraction, open, onToggle, onReviewed }: { extraction: Ext
                 {lineItems.length > 0 && (
                   <div className="rounded-xl border border-slate-200 bg-white p-3">
                     <p className="mb-2 text-sm font-medium text-slate-800">Line items</p>
-                    <table className="w-full text-left text-xs">
-                      <thead><tr className="text-slate-500"><th className="pb-1">Description</th><th className="pb-1">Qty</th><th className="pb-1">Unit</th></tr></thead>
-                      <tbody>{lineItems.map((li, i) => <tr key={i} className="border-t border-slate-100"><td className="py-1">{li.description}</td><td className="py-1">{li.quantity}</td><td className="py-1">{li.unit}</td></tr>)}</tbody>
-                    </table>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[320px] text-left text-xs">
+                        <thead><tr className="text-slate-500"><th className="pb-1">Description</th><th className="pb-1">Qty</th><th className="pb-1">Unit</th></tr></thead>
+                        <tbody>{lineItems.map((li, i) => <tr key={i} className="border-t border-slate-100"><td className="py-1">{li.description}</td><td className="py-1">{li.quantity}</td><td className="py-1">{li.unit}</td></tr>)}</tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
 

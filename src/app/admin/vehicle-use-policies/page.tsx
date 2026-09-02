@@ -158,41 +158,43 @@ export default function VehicleUsePoliciesPage() {
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           {loading && <p className="text-sm text-slate-500">Loading…</p>}
           {!loading && (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="pb-2">Name</th>
-                  <th className="pb-2">Driver</th>
-                  <th className="pb-2">Vehicles</th>
-                  <th className="pb-2">Status</th>
-                  <th className="pb-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {policies.map((p) => (
-                  <tr key={p.id} className="border-b border-slate-100">
-                    <td className="py-2">
-                      <Link href={`/admin/vehicle-use-policies/${p.id}`} className="underline">{p.name}</Link>
-                    </td>
-                    <td className="py-2">{p.driver.name}</td>
-                    <td className="py-2">{p.vehicles.map((v) => v.vehicle.registrationNumber).join(", ")}</td>
-                    <td className="py-2">{p.status}</td>
-                    <td className="py-2">
-                      {p.status === "DRAFT" && (
-                        <button onClick={() => approve(p.id)} className="rounded-md bg-emerald-700 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-800">
-                          Approve
-                        </button>
-                      )}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="pb-2">Name</th>
+                    <th className="pb-2">Driver</th>
+                    <th className="pb-2">Vehicles</th>
+                    <th className="pb-2">Status</th>
+                    <th className="pb-2" />
                   </tr>
-                ))}
-                {policies.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-4 text-center text-slate-400">No vehicle-use policies configured</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {policies.map((p) => (
+                    <tr key={p.id} className="border-b border-slate-100">
+                      <td className="py-2">
+                        <Link href={`/admin/vehicle-use-policies/${p.id}`} className="underline">{p.name}</Link>
+                      </td>
+                      <td className="py-2">{p.driver.name}</td>
+                      <td className="py-2">{p.vehicles.map((v) => v.vehicle.registrationNumber).join(", ")}</td>
+                      <td className="py-2">{p.status}</td>
+                      <td className="py-2">
+                        {p.status === "DRAFT" && (
+                          <button onClick={() => approve(p.id)} className="rounded-md bg-emerald-700 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-800">
+                            Approve
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {policies.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-4 text-center text-slate-400">No vehicle-use policies configured</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

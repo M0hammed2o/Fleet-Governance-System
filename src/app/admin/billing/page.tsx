@@ -162,91 +162,95 @@ export default function CustomerBillingPortalPage() {
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-3 text-sm font-semibold text-slate-900">Invoices</h2>
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs text-slate-500">
-                <th className="p-2">Number</th>
-                <th className="p-2">Status</th>
-                <th className="p-2">Due</th>
-                <th className="p-2">Total</th>
-                <th className="p-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map((inv) => (
-                <tr key={inv.id} className="border-b border-slate-100">
-                  <td className="p-2 font-mono text-xs">{inv.invoiceNumber}</td>
-                  <td className="p-2">
-                    {inv.status}
-                    {inv.status === "OVERDUE" && <span className="ml-1 text-xs text-red-700">(overdue)</span>}
-                  </td>
-                  <td className="p-2">{new Date(inv.dueDate).toLocaleDateString()}</td>
-                  <td className="p-2">{formatMoney(inv.totalMinorUnits, inv.currency)}</td>
-                  <td className="p-2">
-                    <div className="flex flex-wrap gap-2 text-xs">
-                      <button onClick={() => downloadInvoice(inv.id)} className="text-slate-900 underline">
-                        Download
-                      </button>
-                      <button onClick={() => resendEmail(inv.id)} className="text-slate-900 underline">
-                        Resend email
-                      </button>
-                      {(inv.status === "ISSUED" || inv.status === "OVERDUE") && (
-                        <>
-                          <button disabled={busy} onClick={() => payInvoice(inv.id)} className="text-emerald-700 underline disabled:opacity-50">
-                            Pay now (mock)
-                          </button>
-                          <button disabled={busy} onClick={() => simulatePayment(inv.id, "SUCCESSFUL")} className="text-emerald-700 underline disabled:opacity-50">
-                            Simulate success
-                          </button>
-                          <button disabled={busy} onClick={() => simulatePayment(inv.id, "FAILED")} className="text-red-700 underline disabled:opacity-50">
-                            Simulate failure
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs text-slate-500">
+                  <th className="p-2">Number</th>
+                  <th className="p-2">Status</th>
+                  <th className="p-2">Due</th>
+                  <th className="p-2">Total</th>
+                  <th className="p-2"></th>
                 </tr>
-              ))}
-              {invoices.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="p-4 text-center text-sm text-slate-500">
-                    No invoices yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {invoices.map((inv) => (
+                  <tr key={inv.id} className="border-b border-slate-100">
+                    <td className="p-2 font-mono text-xs">{inv.invoiceNumber}</td>
+                    <td className="p-2">
+                      {inv.status}
+                      {inv.status === "OVERDUE" && <span className="ml-1 text-xs text-red-700">(overdue)</span>}
+                    </td>
+                    <td className="p-2">{new Date(inv.dueDate).toLocaleDateString()}</td>
+                    <td className="p-2">{formatMoney(inv.totalMinorUnits, inv.currency)}</td>
+                    <td className="p-2">
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        <button onClick={() => downloadInvoice(inv.id)} className="text-slate-900 underline">
+                          Download
+                        </button>
+                        <button onClick={() => resendEmail(inv.id)} className="text-slate-900 underline">
+                          Resend email
+                        </button>
+                        {(inv.status === "ISSUED" || inv.status === "OVERDUE") && (
+                          <>
+                            <button disabled={busy} onClick={() => payInvoice(inv.id)} className="text-emerald-700 underline disabled:opacity-50">
+                              Pay now (mock)
+                            </button>
+                            <button disabled={busy} onClick={() => simulatePayment(inv.id, "SUCCESSFUL")} className="text-emerald-700 underline disabled:opacity-50">
+                              Simulate success
+                            </button>
+                            <button disabled={busy} onClick={() => simulatePayment(inv.id, "FAILED")} className="text-red-700 underline disabled:opacity-50">
+                              Simulate failure
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {invoices.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="p-4 text-center text-sm text-slate-500">
+                      No invoices yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-3 text-sm font-semibold text-slate-900">Payment history</h2>
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs text-slate-500">
-                <th className="p-2">Date</th>
-                <th className="p-2">Amount</th>
-                <th className="p-2">Method</th>
-                <th className="p-2">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payments.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100">
-                  <td className="p-2">{new Date(p.occurredAt).toLocaleDateString()}</td>
-                  <td className="p-2">{formatMoney(p.amountMinorUnits, p.currency)}</td>
-                  <td className="p-2">{p.method}</td>
-                  <td className="p-2">{p.status}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[480px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs text-slate-500">
+                  <th className="p-2">Date</th>
+                  <th className="p-2">Amount</th>
+                  <th className="p-2">Method</th>
+                  <th className="p-2">Status</th>
                 </tr>
-              ))}
-              {payments.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="p-4 text-center text-sm text-slate-500">
-                    No payments yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {payments.map((p) => (
+                  <tr key={p.id} className="border-b border-slate-100">
+                    <td className="p-2">{new Date(p.occurredAt).toLocaleDateString()}</td>
+                    <td className="p-2">{formatMoney(p.amountMinorUnits, p.currency)}</td>
+                    <td className="p-2">{p.method}</td>
+                    <td className="p-2">{p.status}</td>
+                  </tr>
+                ))}
+                {payments.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="p-4 text-center text-sm text-slate-500">
+                      No payments yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">

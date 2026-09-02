@@ -117,49 +117,51 @@ export default function DriversPage() {
 
           {loading && <p className="text-sm text-slate-500">Loading…</p>}
           {!loading && (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="pb-2">Name</th>
-                  <th className="pb-2">Employee #</th>
-                  <th className="pb-2">Status</th>
-                  <th className="pb-2">Licence expiry</th>
-                </tr>
-              </thead>
-              <tbody>
-                {drivers.map((d) => (
-                  <tr key={d.id} className="border-b border-slate-100">
-                    <td className="py-2">
-                      <Link href={`/admin/drivers/${d.id}`} className="text-slate-900 underline">
-                        {d.name}
-                      </Link>
-                    </td>
-                    <td className="py-2">{d.employeeNumber ?? "—"}</td>
-                    <td className="py-2">
-                      <span
-                        className={
-                          d.status === "ACTIVE"
-                            ? "text-emerald-700"
-                            : d.status === "SUSPENDED"
-                              ? "text-amber-700"
-                              : "text-red-700"
-                        }
-                      >
-                        {d.status}
-                      </span>
-                    </td>
-                    <td className="py-2">{d.licenceExpiry ? new Date(d.licenceExpiry).toLocaleDateString() : "—"}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[480px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="pb-2">Name</th>
+                    <th className="pb-2">Employee #</th>
+                    <th className="pb-2">Status</th>
+                    <th className="pb-2">Licence expiry</th>
                   </tr>
-                ))}
-                {drivers.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="py-4 text-center text-slate-400">
-                      No drivers found
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {drivers.map((d) => (
+                    <tr key={d.id} className="border-b border-slate-100">
+                      <td className="py-2">
+                        <Link href={`/admin/drivers/${d.id}`} className="text-slate-900 underline">
+                          {d.name}
+                        </Link>
+                      </td>
+                      <td className="py-2">{d.employeeNumber ?? "—"}</td>
+                      <td className="py-2">
+                        <span
+                          className={
+                            d.status === "ACTIVE"
+                              ? "text-emerald-700"
+                              : d.status === "SUSPENDED"
+                                ? "text-amber-700"
+                                : "text-red-700"
+                          }
+                        >
+                          {d.status}
+                        </span>
+                      </td>
+                      <td className="py-2">{d.licenceExpiry ? new Date(d.licenceExpiry).toLocaleDateString() : "—"}</td>
+                    </tr>
+                  ))}
+                  {drivers.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="py-4 text-center text-slate-400">
+                        No drivers found
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
 
           {totalPages > 1 && (

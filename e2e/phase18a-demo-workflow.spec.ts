@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { loginPilotContext } from "./helpers/billing-fixtures";
+import { expectResponsiveAndNamed } from "./helpers/responsive";
 
 const ADMIN = "administrator@pilot.example.test";
 
@@ -19,19 +20,6 @@ test("Phase 18A self-service registration creates and resumes an isolated onboar
   await page.waitForURL("**/onboarding"); await expect(page.getByText("Progress is saved after every completed section")).toBeVisible(); await expectResponsiveAndNamed(page);
   await context.close();
 });
-
-async function expectResponsiveAndNamed(page: Page) {
-  const result = await page.evaluate(() => ({
-    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    offenders: [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((element) => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right })),
-    unnamed: [...document.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea")].filter((element) => {
-      if (element.hasAttribute("disabled") || element.getAttribute("aria-hidden") === "true") return false;
-      const label = element.id ? document.querySelector(`label[for="${CSS.escape(element.id)}"]`)?.textContent : "";
-      return ![element.getAttribute("aria-label"), element.getAttribute("placeholder"), label, element.textContent].some((value) => value?.trim());
-    }).length,
-  }));
-  expect(result.overflow, JSON.stringify(result.offenders)).toBeLessThanOrEqual(1); expect(result.unnamed).toBe(0);
-}
 
 test("Phase 18A seeded dashboard, onboarding and drill-down remain demonstration ready", async ({ browser }) => {
   const { context, page } = await loginPilotContext(browser, ADMIN);

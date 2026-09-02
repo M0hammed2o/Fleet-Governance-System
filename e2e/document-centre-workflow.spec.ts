@@ -20,7 +20,7 @@ test("uploading a driver licence is classified, extracted, and a confirmed revie
   await page.goto("/admin/documents");
   await expect(page.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
 
-  await page.locator("form", { has: page.getByRole("button", { name: "Upload document" }) }).locator("select").first().selectOption("DRIVER");
+  // "A driver document" is the default selected upload type — no tab click needed.
   await page.locator('select[name="ownerId"]').selectOption({ label: `E2E Document Driver ${suffix}` });
   await page.locator('select[name="documentType"]').selectOption("DRIVER_LICENCE");
 

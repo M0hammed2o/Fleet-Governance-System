@@ -118,41 +118,43 @@ export default function VehiclesPage() {
 
           {loading && <p className="text-sm text-slate-500">Loading…</p>}
           {!loading && (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="pb-2">Registration</th>
-                  <th className="pb-2">Fleet #</th>
-                  <th className="pb-2">Make/Model</th>
-                  <th className="pb-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {vehicles.map((v) => (
-                  <tr key={v.id} className="border-b border-slate-100">
-                    <td className="py-2">
-                      <Link href={`/admin/vehicles/${v.id}`} className="text-slate-900 underline">
-                        {v.registrationNumber}
-                      </Link>
-                    </td>
-                    <td className="py-2">{v.fleetNumber ?? "—"}</td>
-                    <td className="py-2">{[v.make, v.model].filter(Boolean).join(" ") || "—"}</td>
-                    <td className="py-2">
-                      <span className={v.operationalStatus === "OPERATIONAL" ? "text-emerald-700" : "text-red-700"}>
-                        {v.operationalStatus}
-                      </span>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[480px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="pb-2">Registration</th>
+                    <th className="pb-2">Fleet #</th>
+                    <th className="pb-2">Make/Model</th>
+                    <th className="pb-2">Status</th>
                   </tr>
-                ))}
-                {vehicles.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="py-4 text-center text-slate-400">
-                      No vehicles found
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {vehicles.map((v) => (
+                    <tr key={v.id} className="border-b border-slate-100">
+                      <td className="py-2">
+                        <Link href={`/admin/vehicles/${v.id}`} className="text-slate-900 underline">
+                          {v.registrationNumber}
+                        </Link>
+                      </td>
+                      <td className="py-2">{v.fleetNumber ?? "—"}</td>
+                      <td className="py-2">{[v.make, v.model].filter(Boolean).join(" ") || "—"}</td>
+                      <td className="py-2">
+                        <span className={v.operationalStatus === "OPERATIONAL" ? "text-emerald-700" : "text-red-700"}>
+                          {v.operationalStatus}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {vehicles.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="py-4 text-center text-slate-400">
+                        No vehicles found
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
 
           {totalPages > 1 && (

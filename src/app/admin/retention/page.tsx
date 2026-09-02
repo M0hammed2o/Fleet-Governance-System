@@ -202,7 +202,8 @@ export default function RetentionManagementPage() {
         {/* Retention policies */}
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-3 text-sm font-semibold text-slate-900">Retention policies by category</h2>
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs text-slate-500">
                 <th className="pb-2">Category</th>
@@ -238,6 +239,7 @@ export default function RetentionManagementPage() {
               })}
             </tbody>
           </table>
+          </div>
         </section>
 
         {/* Evidence browser */}
@@ -287,7 +289,8 @@ export default function RetentionManagementPage() {
           </div>
 
           {evidence.length === 0 && <p className="text-sm text-slate-400">No evidence matches this filter.</p>}
-          <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
                 <th className="pb-2"></th>
@@ -365,6 +368,7 @@ export default function RetentionManagementPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
 
         {/* Export & deletion scope form */}
@@ -408,7 +412,8 @@ export default function RetentionManagementPage() {
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-3 text-sm font-semibold text-slate-900">Export requests</h2>
           {exportRequests.length === 0 && <p className="text-sm text-slate-400">No export requests yet.</p>}
-          <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
                 <th className="pb-2">Categories</th>
@@ -430,6 +435,7 @@ export default function RetentionManagementPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
 
         {/* Deletion requests — approval, recovery status, certificates */}
@@ -440,7 +446,8 @@ export default function RetentionManagementPage() {
             server enforces this even if the button below is clicked.
           </p>
           {deletionRequests.length === 0 && <p className="text-sm text-slate-400">No deletion requests yet.</p>}
-          <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
                 <th className="pb-2">Categories</th>
@@ -501,6 +508,7 @@ export default function RetentionManagementPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       </div>
     </main>

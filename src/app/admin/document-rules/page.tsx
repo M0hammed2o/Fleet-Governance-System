@@ -73,35 +73,37 @@ export default function DocumentRulesPage() {
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           {loading && <p className="text-sm text-slate-500">Loading…</p>}
           {!loading && (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="pb-2">Document type</th>
-                  <th className="pb-2">Action when expired</th>
-                </tr>
-              </thead>
-              <tbody>
-                {DOCUMENT_TYPES.map((type) => (
-                  <tr key={type} className="border-b border-slate-100">
-                    <td className="py-2">{type.replace(/_/g, " ")}</td>
-                    <td className="py-2">
-                      <select
-                        value={rules[type] ?? "WARN"}
-                        disabled={saving === type}
-                        onChange={(e) => updateRule(type, e.target.value)}
-                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
-                      >
-                        {ACTIONS.map((a) => (
-                          <option key={a} value={a}>
-                            {a.replace(/_/g, " ").toLowerCase()}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="pb-2">Document type</th>
+                    <th className="pb-2">Action when expired</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {DOCUMENT_TYPES.map((type) => (
+                    <tr key={type} className="border-b border-slate-100">
+                      <td className="py-2">{type.replace(/_/g, " ")}</td>
+                      <td className="py-2">
+                        <select
+                          value={rules[type] ?? "WARN"}
+                          disabled={saving === type}
+                          onChange={(e) => updateRule(type, e.target.value)}
+                          className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        >
+                          {ACTIONS.map((a) => (
+                            <option key={a} value={a}>
+                              {a.replace(/_/g, " ").toLowerCase()}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

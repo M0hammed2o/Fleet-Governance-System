@@ -123,31 +123,33 @@ export default function SecurityDashboardPage() {
 
             <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="mb-3 text-sm font-semibold text-slate-900">Recent audit activity</h2>
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-2">When</th>
-                    <th className="pb-2">Actor</th>
-                    <th className="pb-2">Action</th>
-                    <th className="pb-2">Entity</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.recentAuditActivity.map((a) => (
-                    <tr key={a.id} className="border-b border-slate-100">
-                      <td className="py-2 text-xs text-slate-500">{new Date(a.timestamp).toLocaleString()}</td>
-                      <td className="py-2">{a.userName}</td>
-                      <td className="py-2 font-mono text-xs">{a.action}</td>
-                      <td className="py-2 text-xs text-slate-500">{a.entityType} #{a.entityId.slice(-6)}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs text-slate-500">
+                      <th className="pb-2">When</th>
+                      <th className="pb-2">Actor</th>
+                      <th className="pb-2">Action</th>
+                      <th className="pb-2">Entity</th>
                     </tr>
-                  ))}
-                  {data.recentAuditActivity.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="py-4 text-center text-slate-400">No recent activity</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.recentAuditActivity.map((a) => (
+                      <tr key={a.id} className="border-b border-slate-100">
+                        <td className="py-2 text-xs text-slate-500">{new Date(a.timestamp).toLocaleString()}</td>
+                        <td className="py-2">{a.userName}</td>
+                        <td className="py-2 font-mono text-xs">{a.action}</td>
+                        <td className="py-2 text-xs text-slate-500">{a.entityType} #{a.entityId.slice(-6)}</td>
+                      </tr>
+                    ))}
+                    {data.recentAuditActivity.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="py-4 text-center text-slate-400">No recent activity</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </section>
           </>
         )}

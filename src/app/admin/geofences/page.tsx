@@ -80,29 +80,31 @@ export default function GeofencesPage() {
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           {loading && <p className="text-sm text-slate-500">Loading…</p>}
           {!loading && (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="pb-2">Name</th>
-                  <th className="pb-2">Center</th>
-                  <th className="pb-2">Radius (m)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {geofences.map((g) => (
-                  <tr key={g.id} className="border-b border-slate-100">
-                    <td className="py-2">{g.name}</td>
-                    <td className="py-2 font-mono text-xs">{g.centerLatitude}, {g.centerLongitude}</td>
-                    <td className="py-2">{g.radiusMeters}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="pb-2">Name</th>
+                    <th className="pb-2">Center</th>
+                    <th className="pb-2">Radius (m)</th>
                   </tr>
-                ))}
-                {geofences.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="py-4 text-center text-slate-400">No geofences configured</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {geofences.map((g) => (
+                    <tr key={g.id} className="border-b border-slate-100">
+                      <td className="py-2">{g.name}</td>
+                      <td className="py-2 font-mono text-xs">{g.centerLatitude}, {g.centerLongitude}</td>
+                      <td className="py-2">{g.radiusMeters}</td>
+                    </tr>
+                  ))}
+                  {geofences.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="py-4 text-center text-slate-400">No geofences configured</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>
