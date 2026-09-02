@@ -224,11 +224,30 @@ export async function reviewDocumentExtraction(
     action: "documentExtraction.reviewed",
     entityType: "DocumentExtraction",
     entityId: extractionId,
-    beforeValue: { extractedFields: rawFields },
-    afterValue: { decisions, authoritativeChanges },
+    beforeValue: { extractedFields: redactSensitiveFields(rawFields) },
+    afterValue: { decisions, authoritativeChanges: redactSensitiveAuthoritativeChanges(authoritativeChanges) },
   });
 
   return { extraction: updated, authoritativeChanges };
+}
+
+// licenceNumber/pdpNumber are driver identity-document numbers — the same
+// sensitivity class as Driver.identityReference, which drivers/[id]/route.ts
+// already redacts before ever writing it into the append-only audit log.
+// Never write these in cleartext into AuditLog; record only that they changed.
+const SENSITIVE_FIELD_KEYS = new Set(["licenceNumber", "pdpNumber"]);
+
+function redactSensitiveFields(fields: ExtractedField[]): Array<ExtractedField | (Omit<ExtractedField, "value"> & { value: string })> {
+  return fields.map((field) => (SENSITIVE_FIELD_KEYS.has(field.key) ? { ...field, value: "[redacted]" } : field));
+}
+
+function redactSensitiveAuthoritativeChanges(changes: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!changes) return changes;
+  const redacted: Record<string, unknown> = { ...changes };
+  for (const key of SENSITIVE_FIELD_KEYS) {
+    if (redacted[key] !== undefined) redacted[key] = "[redacted]";
+  }
+  return redacted;
 }
 
 async function applyConfirmedFieldsToAuthoritativeRecord(
