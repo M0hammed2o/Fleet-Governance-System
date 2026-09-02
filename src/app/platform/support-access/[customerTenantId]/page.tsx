@@ -113,7 +113,7 @@ export default function SupportViewPage({ params }: { params: Promise<{ customer
           </button>
         </div>
 
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
 
         {view && (

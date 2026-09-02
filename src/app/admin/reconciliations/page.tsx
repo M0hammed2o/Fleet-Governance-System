@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface ReconciliationRow {
   id: string;
@@ -62,7 +63,7 @@ export default function ReconciliationsPage() {
             <span className="text-sm text-slate-500">{total} total</span>
           </div>
 
-          {error && <p className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {loading && <p className="text-sm text-slate-500">Loading…</p>}
           {!loading && (
             <div className="overflow-x-auto">
@@ -93,12 +94,14 @@ export default function ReconciliationsPage() {
                         <td className="py-2">{r.kmTravelled ?? "—"}</td>
                         <td className="py-2">
                           {openCount > 0 ? (
-                            <span className={highCount > 0 ? "font-medium text-red-700" : "text-amber-700"}>{openCount}</span>
+                            <span className={highCount > 0 ? "font-medium text-red-700" : "text-amber-700"}>
+                              {openCount}{highCount > 0 ? " (high severity)" : ""}
+                            </span>
                           ) : (
                             "0"
                           )}
                         </td>
-                        <td className="py-2">{r.status}</td>
+                        <td className="py-2">{humanizeStatus(r.status)}</td>
                       </tr>
                     );
                   })}

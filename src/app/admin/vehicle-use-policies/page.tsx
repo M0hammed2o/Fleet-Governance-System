@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface PolicyRow {
   id: string;
@@ -152,7 +153,7 @@ export default function VehicleUsePoliciesPage() {
               {creating ? "Creating…" : "Create draft policy"}
             </button>
           </form>
-          {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
@@ -177,7 +178,7 @@ export default function VehicleUsePoliciesPage() {
                       </td>
                       <td className="py-2">{p.driver.name}</td>
                       <td className="py-2">{p.vehicles.map((v) => v.vehicle.registrationNumber).join(", ")}</td>
-                      <td className="py-2">{p.status}</td>
+                      <td className="py-2">{humanizeStatus(p.status)}</td>
                       <td className="py-2">
                         {p.status === "DRAFT" && (
                           <button onClick={() => approve(p.id)} className="rounded-md bg-emerald-700 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-800">

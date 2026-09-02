@@ -87,12 +87,12 @@ test("a deletion request initiated by the Company Administrator cannot be approv
   await adminPage.getByRole("button", { name: "Request deletion" }).click();
 
   // Self-approval must be impossible even by clicking the button — refetch
-  // shows the request still PENDING_APPROVAL either way, but the specific
+  // shows the request still pending approval either way, but the specific
   // server-enforced rejection is already covered by
   // tests/retention-repository.test.ts's SelfApprovalNotAllowedError case;
   // this live pass instead proves the second-user approval path actually
   // works end to end through the real UI and a real second session.
-  await expect(adminPage.getByText("PENDING_APPROVAL").first()).toBeVisible({ timeout: 10_000 });
+  await expect(adminPage.getByText("Pending approval").first()).toBeVisible({ timeout: 10_000 });
 
   const approverContext = await browser.newContext();
   const approverPage = await approverContext.newPage();

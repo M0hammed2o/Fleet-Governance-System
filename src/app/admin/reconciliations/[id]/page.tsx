@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, use } from "react";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface InspectionResult {
   id: string;
@@ -145,7 +146,7 @@ export default function ReconciliationDetailPage({ params }: { params: Promise<{
         <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <h1 className="font-mono text-lg font-semibold text-slate-900">{reconciliation.movementAuthorisation.referenceCode}</h1>
-            <span className="text-sm font-medium text-slate-700">{reconciliation.status}</span>
+            <span className="text-sm font-medium text-slate-700">{humanizeStatus(reconciliation.status)}</span>
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
             <dt className="text-slate-500">Vehicle</dt>
@@ -159,7 +160,7 @@ export default function ReconciliationDetailPage({ params }: { params: Promise<{
           </dl>
         </div>
 
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <GateEventPanel title="Departure" event={reconciliation.departureGateEvent} />

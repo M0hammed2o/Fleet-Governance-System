@@ -5,6 +5,7 @@ import Link from "next/link";
 import { VideoCaptureRecorder } from "@/components/video-capture-recorder";
 import type { CapturedVideoMetadata } from "@/lib/media/video-capture-policy";
 import { GateFacialVerification } from "@/components/gate-facial-verification";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface InspectionItem {
   id: string;
@@ -223,7 +224,7 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
           )}
         </div>
 
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         {event.status === "INSPECTION_STARTED" && (
           <button
@@ -238,7 +239,7 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
         {event.status === "IDENTITY_PENDING" && (
           <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-sm font-semibold text-slate-900">Driver identity verification</h2>
-            <p className="text-xs text-slate-500">Last result: {event.identityVerificationResult ?? "Not yet attempted"}</p>
+            <p className="text-xs text-slate-500">Last result: {event.identityVerificationResult ? humanizeStatus(event.identityVerificationResult) : "Not yet attempted"}</p>
 
             <GateFacialVerification gateEventId={id} onVerified={() => load()} />
 
@@ -328,7 +329,7 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
                             <span
                               className={`text-xs font-semibold ${existing.outcome === "PASS" ? "text-emerald-700" : existing.outcome === "FAIL" ? "text-red-700" : "text-slate-500"}`}
                             >
-                              {existing.outcome}
+                              {humanizeStatus(existing.outcome)}
                             </span>
                           )}
                         </div>
@@ -451,7 +452,7 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
             <h2 className="text-sm font-semibold text-amber-900">Open exception</h2>
             <p className="text-sm text-amber-900">{openException.description}</p>
             <p className="text-xs text-amber-700">
-              Severity: {openException.severity} · Raised by {openException.raisedBy.name}
+              Severity: {humanizeStatus(openException.severity)} · Raised by {openException.raisedBy.name}
               {openException.requiresSupervisorApproval ? " · Requires supervisor approval" : ""}
             </p>
 

@@ -86,7 +86,7 @@ export default function PlatformSupportAccessPage() {
       <div className="mx-auto max-w-5xl space-y-6">
         <h1 className="text-lg font-semibold text-slate-900">Customer health — support access</h1>
 
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           {loading && <p className="text-sm text-slate-500">Loading…</p>}

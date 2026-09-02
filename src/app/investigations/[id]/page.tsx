@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, use } from "react";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface CaseDetail {
   id: string;
@@ -199,8 +200,8 @@ export default function InvestigationCaseDetailPage({ params }: { params: Promis
           </div>
           <p className="mt-3 text-sm text-slate-600">{c.description}</p>
 
-          {error && <p className="mt-3 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">{error}</p>}
-          {notice && <p className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-700">{notice}</p>}
+          {error && <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+          {notice && <p role="status" className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-700">{notice}</p>}
 
           <div className="mt-4 flex flex-wrap gap-2 text-xs">
             {c.status === "DRAFT" && (
@@ -252,6 +253,7 @@ export default function InvestigationCaseDetailPage({ params }: { params: Promis
                     setError("No approved finding exists yet — approve a finding before closing.");
                     return;
                   }
+                  if (!window.confirm("Close this case? It can be reopened later if needed.")) return;
                   run(() => postJson(`/api/investigations/${id}/close`, { approvedFindingId: approved.id }), "Case closed.");
                 }}
               >
@@ -546,7 +548,7 @@ export default function InvestigationCaseDetailPage({ params }: { params: Promis
             {tasks.map((t) => (
               <li key={t.id} className="flex items-center justify-between rounded border border-slate-100 p-2">
                 <span>
-                  {t.description} — {t.assignedTo.name} ({t.status})
+                  {t.description} — {t.assignedTo.name} ({humanizeStatus(t.status)})
                   {t.dueDate && (
                     <span className={t.status !== "DONE" && new Date(t.dueDate) < new Date() ? "ml-1 text-red-700" : "ml-1 text-slate-500"}>
                       due {new Date(t.dueDate).toLocaleString()}
@@ -612,7 +614,7 @@ export default function InvestigationCaseDetailPage({ params }: { params: Promis
             {findings.map((f) => (
               <li key={f.id} className="rounded border border-slate-100 p-2">
                 <p>
-                  v{f.version} — <span className="font-semibold">{f.status}</span> — {f.outcome}
+                  v{f.version} — <span className="font-semibold">{humanizeStatus(f.status)}</span> — {humanizeStatus(f.outcome)}
                 </p>
                 <p className="text-xs text-slate-600">{f.executiveSummary}</p>
                 <div className="mt-1 flex gap-2 text-xs">

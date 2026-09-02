@@ -72,7 +72,7 @@ export default function CustomerStorageDashboardPage() {
         <h1 className="text-lg font-semibold text-slate-900">Storage &amp; retention</h1>
         <p className="text-sm text-slate-500">Your organisation&apos;s evidence storage usage and retention status (Phase 8D).</p>
 
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
 
         {row && (

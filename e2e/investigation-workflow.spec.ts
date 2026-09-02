@@ -100,7 +100,7 @@ test("manual investigation runs from intake through evidence, approval, report, 
   const openTask = investigatorPage.getByRole("listitem").filter({ hasText: "Obtain signed statement" }).filter({ has: investigatorPage.getByRole("button", { name: "Mark done" }) });
   await expect(openTask).toBeVisible();
   await openTask.getByRole("button", { name: "Mark done" }).click();
-  await expect(investigatorPage.getByRole("listitem").filter({ hasText: /Obtain signed statement.*DONE/ })).toBeVisible();
+  await expect(investigatorPage.getByRole("listitem").filter({ hasText: /Obtain signed statement.*Done/ })).toBeVisible();
 
   const evidenceBytes = await sharp({ create: { width: 24, height: 24, channels: 3, background: "#64748b" } }).png().toBuffer();
   await investigatorPage.getByLabel("Evidence file").setInputFiles({ name: `evidence-${suffix}.png`, mimeType: "image/png", buffer: evidenceBytes });
@@ -113,7 +113,7 @@ test("manual investigation runs from intake through evidence, approval, report, 
   await investigatorPage.getByLabel("Finding details").fill("The witness response and timestamped evidence corroborate the reported sequence.");
   await investigatorPage.getByLabel("Finding outcome").selectOption("SUBSTANTIATED");
   await investigatorPage.getByRole("button", { name: "Draft finding" }).click();
-  await expect(investigatorPage.getByText(/v1.*DRAFT.*SUBSTANTIATED/)).toBeVisible();
+  await expect(investigatorPage.getByText(/v1.*Draft.*Substantiated/)).toBeVisible();
   await investigatorPage.getByRole("button", { name: "Submit for approval" }).click();
   await expect(investigatorPage.getByText("Submitted for approval.", { exact: true })).toBeVisible();
 
@@ -143,6 +143,7 @@ test("manual investigation runs from intake through evidence, approval, report, 
   await writeFile(reportArtifactPath, reportBytes);
   await testInfo.attach("investigation-report", { path: reportArtifactPath, contentType: "application/pdf" });
 
+  managerPage.once("dialog", (dialog) => void dialog.accept());
   await managerPage.getByRole("button", { name: "Close case" }).click();
   await expect(managerPage.getByText("Case closed.", { exact: true })).toBeVisible();
   await expect(managerPage.getByText("Evidence hold ACTIVE")).toBeVisible();

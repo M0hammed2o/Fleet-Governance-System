@@ -87,7 +87,7 @@ export default function ExternalAuditorCaseDetailPage({ params }: { params: Prom
           {caseDetail.assignedInvestigator && <p className="text-xs text-slate-500">Investigator: {caseDetail.assignedInvestigator.name}</p>}
         </div>
 
-        {error && <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
         <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="mb-2 text-sm font-semibold text-slate-900">Evidence manifest</h2>

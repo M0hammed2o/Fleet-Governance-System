@@ -37,7 +37,7 @@ export default function ExternalAuditorPortalPage() {
         <h1 className="text-lg font-semibold text-slate-900">External auditor portal</h1>
         <p className="text-sm text-slate-500">Read-only access to exactly the cases you have been granted, for exactly the time you were granted them.</p>
 
-        {error && <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {loading && <p className="text-sm text-slate-400">Loading…</p>}
         {!loading && cases.length === 0 && !error && <p className="text-sm text-slate-400">No cases are currently accessible to you.</p>}
 

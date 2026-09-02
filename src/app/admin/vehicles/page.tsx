@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface VehicleRow {
   id: string;
@@ -102,7 +103,7 @@ export default function VehiclesPage() {
               {creating ? "Adding…" : "Add vehicle"}
             </button>
           </form>
-          {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
@@ -140,7 +141,7 @@ export default function VehiclesPage() {
                       <td className="py-2">{[v.make, v.model].filter(Boolean).join(" ") || "—"}</td>
                       <td className="py-2">
                         <span className={v.operationalStatus === "OPERATIONAL" ? "text-emerald-700" : "text-red-700"}>
-                          {v.operationalStatus}
+                          {humanizeStatus(v.operationalStatus)}
                         </span>
                       </td>
                     </tr>

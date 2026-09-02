@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface DriverRow {
   id: string;
@@ -101,7 +102,7 @@ export default function DriversPage() {
               {creating ? "Adding…" : "Add driver"}
             </button>
           </form>
-          {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
@@ -146,7 +147,7 @@ export default function DriversPage() {
                                 : "text-red-700"
                           }
                         >
-                          {d.status}
+                          {humanizeStatus(d.status)}
                         </span>
                       </td>
                       <td className="py-2">{d.licenceExpiry ? new Date(d.licenceExpiry).toLocaleDateString() : "—"}</td>

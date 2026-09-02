@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 const CATEGORIES = [
   "DRIVER_PORTRAIT",
@@ -195,8 +196,8 @@ export default function RetentionManagementPage() {
           </p>
         </div>
 
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        {notice && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>}
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {notice && <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>}
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
 
         {/* Retention policies */}
@@ -313,7 +314,7 @@ export default function RetentionManagementPage() {
                   <td className="py-2">{formatBytes(item.fileSizeBytes)}</td>
                   <td className="py-2">{formatDate(item.scheduledDeletionAt)}</td>
                   <td className="py-2">
-                    {item.retentionStatus}
+                    {humanizeStatus(item.retentionStatus)}
                     {item.legalHold && <span className="ml-1 rounded bg-amber-100 px-1 text-amber-800">legal hold</span>}
                     {item.investigationHold && <span className="ml-1 rounded bg-amber-100 px-1 text-amber-800">investigation hold</span>}
                     {item.retentionExtendedAt && <span className="ml-1 rounded bg-blue-100 px-1 text-blue-800">extended</span>}
@@ -429,7 +430,7 @@ export default function RetentionManagementPage() {
                   <td className="py-2">{r.categories.map((c) => c.replaceAll("_", " ")).join(", ")}</td>
                   <td className="py-2">{r.assetCount ?? "—"}</td>
                   <td className="py-2">{formatBytes(r.totalBytes ?? 0)}</td>
-                  <td className="py-2">{r.status}</td>
+                  <td className="py-2">{humanizeStatus(r.status)}</td>
                   <td className="py-2">{formatDate(r.expiresAt)}</td>
                 </tr>
               ))}
@@ -463,7 +464,7 @@ export default function RetentionManagementPage() {
                 <tr key={r.id} className="border-b border-slate-100">
                   <td className="py-2">{r.categories.map((c) => c.replaceAll("_", " ")).join(", ")}</td>
                   <td className="py-2">{r.assetCount ?? "—"} ({formatBytes(r.totalBytes ?? 0)})</td>
-                  <td className="py-2">{r.status}</td>
+                  <td className="py-2">{humanizeStatus(r.status)}</td>
                   <td className="py-2">{formatDate(r.recoveryExpiresAt)}</td>
                   <td className="py-2">
                     {r.certificate ? `${r.certificate.assetCount} deleted · ${formatDate(r.certificate.issuedAt)}` : "—"}
@@ -498,7 +499,10 @@ export default function RetentionManagementPage() {
                     {r.status === "APPROVED" && (
                       <button
                         className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-50"
-                        onClick={() => run(() => postJson(`/api/retention/deletion-requests/${r.id}/complete`, undefined), "Deletion completed — certificate issued.")}
+                        onClick={() => {
+                          if (!window.confirm("Permanently delete this evidence now? This cannot be undone.")) return;
+                          run(() => postJson(`/api/retention/deletion-requests/${r.id}/complete`, undefined), "Deletion completed — certificate issued.");
+                        }}
                       >
                         Complete now (if recovery period has elapsed)
                       </button>

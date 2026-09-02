@@ -95,6 +95,7 @@ export default function OrganisationPage() {
   }
 
   async function archiveSite(siteId: string) {
+    if (!window.confirm("Archive this site? Its gates will no longer be usable for new gate activity.")) return;
     setError(null);
     const res = await fetch(`/api/admin/sites/${siteId}/archive`, { method: "POST" });
     const data = await res.json();
@@ -106,6 +107,7 @@ export default function OrganisationPage() {
   }
 
   async function archiveGate(gateId: string) {
+    if (!window.confirm("Archive this gate? It will no longer be usable for new gate activity.")) return;
     setError(null);
     const res = await fetch(`/api/admin/gates/${gateId}/archive`, { method: "POST" });
     const data = await res.json();
@@ -121,7 +123,7 @@ export default function OrganisationPage() {
       <div className="mx-auto max-w-3xl space-y-6">
         <h1 className="text-lg font-semibold text-slate-900">Sites &amp; gates</h1>
 
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-sm font-semibold text-slate-900">Add a site</h2>

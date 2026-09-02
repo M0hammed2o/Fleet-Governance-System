@@ -17,6 +17,7 @@ type DropdownItem = { label: string; href: string };
 export function NavDropdown({ label, items }: { label: string; items: DropdownItem[] }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -24,7 +25,13 @@ export function NavDropdown({ label, items }: { label: string; items: DropdownIt
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        // Native <details>/<summary> keeps focus on the trigger when
+        // dismissed with Escape; a keyboard user closing this dropdown
+        // should land back there too, not lose their place to <body>.
+        triggerRef.current?.focus();
+      }
     }
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -37,6 +44,7 @@ export function NavDropdown({ label, items }: { label: string; items: DropdownIt
   return (
     <div ref={rootRef} className="relative shrink-0">
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="true"
         aria-expanded={open}

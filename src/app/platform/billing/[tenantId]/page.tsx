@@ -180,7 +180,7 @@ export default function PlatformBillingCustomerDetailPage({ params }: { params: 
           Open in platform support access (read-only customer view)
         </Link>
 
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-3 text-sm font-semibold text-slate-900">Subscription</h2>

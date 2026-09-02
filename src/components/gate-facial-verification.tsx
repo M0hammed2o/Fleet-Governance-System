@@ -272,7 +272,7 @@ export function GateFacialVerification({ gateEventId, onVerified }: { gateEventI
       )}
 
       {phase === "result" && resultLabel && (
-        <div className="space-y-3">
+        <div role="status" aria-live="polite" className="space-y-3">
           {resultLabel === "MATCH" ? (
             <p className="text-2xl font-bold text-emerald-700">Verified</p>
           ) : resultLabel === "PROVIDER_UNAVAILABLE" ? (
@@ -311,7 +311,7 @@ export function GateFacialVerification({ gateEventId, onVerified }: { gateEventI
       )}
 
       {phase === "error" && (
-        <div className="space-y-2">
+        <div role="alert" className="space-y-2">
           <p className="text-sm text-red-700">{error}</p>
           <button type="button" onClick={retry} className="rounded-md border border-slate-300 px-4 py-2 text-sm">
             Try again

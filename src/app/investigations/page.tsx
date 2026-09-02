@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface DashboardCounts {
   byStatus: Record<string, number>;
@@ -137,8 +138,8 @@ export default function InvestigationsDashboardPage() {
           </div>
         </div>
 
-        {error && <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {notice && <p className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+        {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {notice && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
 
         {showCreate && (
           <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
@@ -285,8 +286,8 @@ export default function InvestigationsDashboardPage() {
                     </td>
                     <td className="py-2">{c.title}</td>
                     <td className="py-2">{c.status.replaceAll("_", " ")}</td>
-                    <td className="py-2">{c.priority}</td>
-                    <td className="py-2">{c.confidentiality !== "STANDARD" && <span className="rounded bg-amber-100 px-1 text-amber-800">{c.confidentiality}</span>}</td>
+                    <td className="py-2">{humanizeStatus(c.priority)}</td>
+                    <td className="py-2">{c.confidentiality !== "STANDARD" && <span className="rounded bg-amber-100 px-1 text-amber-800">{humanizeStatus(c.confidentiality)}</span>}</td>
                     <td className="py-2">{new Date(c.updatedAt).toLocaleString()}</td>
                   </tr>
                 ))}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 export interface ComplianceDocument {
   id: string;
@@ -108,6 +109,7 @@ export function ComplianceDocumentsPanel({
   }
 
   async function deleteAttachment(mediaAssetId: string) {
+    if (!window.confirm("Delete this file? This cannot be undone.")) return;
     const response = await fetch(`/api/media/${mediaAssetId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "Compliance-document attachment removed from the master-data record" }) });
     const result = await response.json();
     if (!response.ok) { setError(result.error ?? "Document could not be deleted"); return; }
@@ -148,7 +150,7 @@ export function ComplianceDocumentsPanel({
         </button>
       </form>
 
-      {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       {documents.length > 0 && (
         <ul className="mt-4 space-y-2 text-sm">
@@ -174,7 +176,7 @@ export function ComplianceDocumentsPanel({
                           : "text-slate-400"
                     }
                   >
-                    {doc.verificationStatus}
+                    {humanizeStatus(doc.verificationStatus)}
                   </span>
                   {doc.verificationStatus === "UNVERIFIED" && (
                     <>

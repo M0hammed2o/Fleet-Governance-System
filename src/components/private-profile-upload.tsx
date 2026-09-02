@@ -47,6 +47,7 @@ export function PrivateProfileUpload({ ownerType, ownerId, currentMediaAssetId, 
 
   async function remove() {
     if (!currentMediaAssetId) return;
+    if (!window.confirm("Delete this image? This cannot be undone.")) return;
     setBusy(true);
     const response = await fetch(`/api/media/${currentMediaAssetId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: `${label} removed from the master-data profile` }) });
     const result = await response.json();

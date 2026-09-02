@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, use } from "react";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface Policy {
   id: string;
@@ -69,7 +70,7 @@ export default function VehicleUsePolicyDetailPage({ params }: { params: Promise
         <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <h1 className="text-lg font-semibold text-slate-900">{policy.name}</h1>
-            <span className="text-sm font-medium text-slate-700">{policy.status}</span>
+            <span className="text-sm font-medium text-slate-700">{humanizeStatus(policy.status)}</span>
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             <dt className="text-slate-500">Driver</dt>
@@ -96,7 +97,7 @@ export default function VehicleUsePolicyDetailPage({ params }: { params: Promise
             <dd>{policy.approvingManager?.name ?? "—"}</dd>
           </dl>
 
-          {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
           {policy.status === "DRAFT" && (
             <button onClick={approve} className="mt-4 rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800">

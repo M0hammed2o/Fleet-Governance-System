@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useCallback, use } from "react";
 import { extractionStatusLabel, documentClassLabel } from "@/lib/documents/status-labels";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface Movement {
   id: string;
@@ -114,6 +115,7 @@ export default function MovementDetailPage({ params }: { params: Promise<{ id: s
   }
 
   async function callAction(action: "submit" | "approve" | "reject" | "cancel", body?: object) {
+    if (action === "cancel" && !window.confirm("Cancel this movement? This cannot be undone.")) return;
     setError(null);
     const res = await fetch(`/api/movements/${id}/${action}`, {
       method: "POST",
@@ -138,12 +140,12 @@ export default function MovementDetailPage({ params }: { params: Promise<{ id: s
         <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <h1 className="font-mono text-lg font-semibold text-slate-900">{movement.referenceCode}</h1>
-            <span className="text-sm font-medium text-slate-700">{movement.status}</span>
+            <span className="text-sm font-medium text-slate-700">{humanizeStatus(movement.status)}</span>
           </div>
 
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             <dt className="text-slate-500">Type</dt>
-            <dd>{movement.movementType}</dd>
+            <dd>{humanizeStatus(movement.movementType)}</dd>
             <dt className="text-slate-500">Site</dt>
             <dd>{movement.site.name}</dd>
             <dt className="text-slate-500">Vehicle</dt>
@@ -185,7 +187,7 @@ export default function MovementDetailPage({ params }: { params: Promise<{ id: s
             </p>
           )}
 
-          {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
           <div className="mt-4 space-y-2">
             {movement.status === "DRAFT" && (

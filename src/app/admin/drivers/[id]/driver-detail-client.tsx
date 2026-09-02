@@ -5,6 +5,7 @@ import { ComplianceDocumentsPanel, type ComplianceDocument } from "@/components/
 import { DriverFacialEnrolmentCapture } from "@/components/driver-facial-enrolment";
 import { PrivateProfileUpload } from "@/components/private-profile-upload";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface Driver {
   id: string;
@@ -162,6 +163,7 @@ export function DriverDetailClient({ id }: { id: string }) {
   }
 
   async function setStatus(status: "ACTIVE" | "SUSPENDED" | "BLACKLISTED") {
+    if (status === "BLACKLISTED" && !window.confirm("Blacklist this driver? They will be blocked from all future gate activity until reactivated.")) return;
     setError(null);
     const res = await fetch(`/api/drivers/${id}/status`, {
       method: "POST",
@@ -257,7 +259,7 @@ export function DriverDetailClient({ id }: { id: string }) {
                     : "text-red-700"
               }
             >
-              {driver.status}
+              {humanizeStatus(driver.status)}
             </span>
           </div>
 
@@ -306,11 +308,11 @@ export function DriverDetailClient({ id }: { id: string }) {
 
         <div className="grid gap-6 lg:grid-cols-2"><PrivateProfileUpload ownerType="DRIVER_PORTRAIT" ownerId={driver.id} currentMediaAssetId={driver.portraitMediaAssetId} linkEndpoint={`/api/drivers/${driver.id}`} linkField="portraitMediaAssetId" label={`Driver profile image for ${driver.name}`} onChanged={load} />{rating && <section className={`rounded-2xl border p-5 shadow-sm ${rating.status === "GOOD_STANDING" ? "border-emerald-200 bg-emerald-50" : rating.status === "REVIEW_REQUIRED" ? "border-amber-200 bg-amber-50" : "border-red-200 bg-red-50"}`}><h2 className="text-sm font-semibold">Operational governance rating</h2><p className="mt-2 text-2xl font-semibold">{rating.status === "GOOD_STANDING" ? "✓" : rating.status === "REVIEW_REQUIRED" ? "!" : "×"} {rating.label} · {rating.score}/100</p><p className="mt-2 text-xs text-slate-600">{rating.disclaimer}</p><ul className="mt-3 space-y-2 text-sm">{rating.factors.map((factor) => <li key={factor.code}><strong>{factor.impact < 0 ? `${factor.impact}: ` : "✓ "}</strong>{factor.label}{factor.action && <span className="block text-xs text-slate-600">Action: {factor.action}</span>}</li>)}</ul><p className="mt-3 text-xs text-slate-500">Rule {rating.ruleVersion} · calculated {new Date(rating.calculatedAt).toLocaleString()}</p></section>}</div>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Vehicle assignment history</h2><Link href="/admin/assignments" className="text-xs font-medium text-cyan-800">Manage assignments</Link></div><ul className="mt-3 space-y-2 text-sm">{assignments.map((assignment) => <li key={assignment.id} className="rounded-xl bg-slate-50 p-3"><Link href={`/admin/vehicles/${assignment.vehicle.id}`} className="font-medium hover:underline">{assignment.vehicle.registrationNumber}</Link> · {assignment.vehicle.category.replaceAll("_", " ")} · <strong>{assignment.status}</strong><span className="block text-xs text-slate-500">{new Date(assignment.effectiveFrom).toLocaleString()} — {assignment.effectiveTo ? new Date(assignment.effectiveTo).toLocaleString() : "current"} · {assignment.assignedBy.name} · {assignment.reason}</span></li>)}{assignments.length === 0 && <li className="text-slate-500">No assignment history.</li>}</ul></section>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Vehicle assignment history</h2><Link href="/admin/assignments" className="text-xs font-medium text-cyan-800">Manage assignments</Link></div><ul className="mt-3 space-y-2 text-sm">{assignments.map((assignment) => <li key={assignment.id} className="rounded-xl bg-slate-50 p-3"><Link href={`/admin/vehicles/${assignment.vehicle.id}`} className="font-medium hover:underline">{assignment.vehicle.registrationNumber}</Link> · {assignment.vehicle.category.replaceAll("_", " ")} · <strong>{humanizeStatus(assignment.status)}</strong><span className="block text-xs text-slate-500">{new Date(assignment.effectiveFrom).toLocaleString()} — {assignment.effectiveTo ? new Date(assignment.effectiveTo).toLocaleString() : "current"} · {assignment.assignedBy.name} · {assignment.reason}</span></li>)}{assignments.length === 0 && <li className="text-slate-500">No assignment history.</li>}</ul></section>
 
         <ComplianceDocumentsPanel ownerType="DRIVER" ownerId={driver.id} documents={documents} onChanged={load} />
 
-        <section className="grid gap-6 lg:grid-cols-2"><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-sm font-semibold">Recent gate activity and exceptions</h2><ul className="mt-3 space-y-2 text-sm">{gateActivity.map((event) => <li key={event.id} className="border-b border-slate-100 pb-2"><Link href={`/gate/events/${event.id}`} className="font-medium hover:underline">{event.direction} · {event.vehicle.registrationNumber}</Link><span className="block text-xs text-slate-500">{event.gate.name} · {event.status} · {new Date(event.createdAt).toLocaleString()}</span>{event.exceptions.map((exception) => <span key={exception.id} className="block text-xs text-red-700">{exception.severity}: {exception.description} · {exception.resolvedAt ? "resolved" : "open"}</span>)}</li>)}{gateActivity.length === 0 && <li className="text-slate-500">No gate activity.</li>}</ul></div><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-sm font-semibold">Audit chronology</h2><ul className="mt-3 space-y-2 text-sm">{auditHistory.map((entry) => <li key={entry.id} className="border-b border-slate-100 pb-2"><strong>{entry.action}</strong><span className="block text-xs text-slate-500">{new Date(entry.timestamp).toLocaleString()} · {entry.user?.name ?? "System"}{entry.reason ? ` · ${entry.reason}` : ""}</span></li>)}{auditHistory.length === 0 && <li className="text-slate-500">No matching audit events.</li>}</ul></div></section>
+        <section className="grid gap-6 lg:grid-cols-2"><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-sm font-semibold">Recent gate activity and exceptions</h2><ul className="mt-3 space-y-2 text-sm">{gateActivity.map((event) => <li key={event.id} className="border-b border-slate-100 pb-2"><Link href={`/gate/events/${event.id}`} className="font-medium hover:underline">{event.direction} · {event.vehicle.registrationNumber}</Link><span className="block text-xs text-slate-500">{event.gate.name} · {humanizeStatus(event.status)} · {new Date(event.createdAt).toLocaleString()}</span>{event.exceptions.map((exception) => <span key={exception.id} className="block text-xs text-red-700">{humanizeStatus(exception.severity)}: {exception.description} · {exception.resolvedAt ? "resolved" : "open"}</span>)}</li>)}{gateActivity.length === 0 && <li className="text-slate-500">No gate activity.</li>}</ul></div><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-sm font-semibold">Audit chronology</h2><ul className="mt-3 space-y-2 text-sm">{auditHistory.map((entry) => <li key={entry.id} className="border-b border-slate-100 pb-2"><strong>{entry.action}</strong><span className="block text-xs text-slate-500">{new Date(entry.timestamp).toLocaleString()} · {entry.user?.name ?? "System"}{entry.reason ? ` · ${entry.reason}` : ""}</span></li>)}{auditHistory.length === 0 && <li className="text-slate-500">No matching audit events.</li>}</ul></div></section>
 
         {enrolmentStatus && (
           <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
@@ -353,7 +355,7 @@ export function DriverDetailClient({ id }: { id: string }) {
               <ul className="mt-4 space-y-1 text-xs text-slate-600">
                 {enrolmentHistory.map((h) => (
                   <li key={h.id} className="border-b border-slate-100 pb-1">
-                    {h.status} — enrolled {new Date(h.enrolledAt).toLocaleString()}
+                    {humanizeStatus(h.status)} — enrolled {new Date(h.enrolledAt).toLocaleString()}
                     {h.revokedAt && ` · revoked ${new Date(h.revokedAt).toLocaleString()}${h.revokedReason ? ` (${h.revokedReason})` : ""}`}
                   </li>
                 ))}
@@ -375,7 +377,7 @@ export function DriverDetailClient({ id }: { id: string }) {
               <div className="mt-4 space-y-2" aria-label="Biometric deletion requests">
                 {deletionRequests.map((request) => (
                   <div key={request.id} className="rounded-md border border-slate-200 p-3 text-xs text-slate-700">
-                    <p><span className="font-semibold">{request.status}</span> — {request.reason}</p>
+                    <p><span className="font-semibold">{humanizeStatus(request.status)}</span> — {request.reason}</p>
                     <p>Requested {new Date(request.initiatedAt).toLocaleString()}{request.recoveryExpiresAt ? ` · deletion eligible after ${new Date(request.recoveryExpiresAt).toLocaleString()}` : ""}</p>
                     {request.status === "PENDING_APPROVAL" && <button type="button" onClick={() => decideTemplateDeletion(request.id, "APPROVE")} className="mt-2 min-h-11 rounded-md border border-amber-300 px-3 py-2 font-medium text-amber-900">Approve as independent reviewer</button>}
                     {request.status === "APPROVED" && <button type="button" onClick={() => decideTemplateDeletion(request.id, "COMPLETE")} className="mt-2 min-h-11 rounded-md border border-red-300 px-3 py-2 font-medium text-red-800">Complete after recovery window</button>}
@@ -432,7 +434,7 @@ export function DriverDetailClient({ id }: { id: string }) {
                         f.status === "APPROVED" ? "text-emerald-700" : f.status === "DENIED" ? "text-red-700" : "text-amber-700"
                       }
                     >
-                      {f.status}
+                      {humanizeStatus(f.status)}
                     </span>
                   </div>
                   {f.status === "PENDING" && (

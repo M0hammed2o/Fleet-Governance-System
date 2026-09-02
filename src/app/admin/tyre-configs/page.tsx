@@ -137,7 +137,7 @@ export default function TyreConfigsPage() {
               {creating ? "Creating…" : "Create layout"}
             </button>
           </form>
-          {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         </section>
 
         <section className="space-y-4">

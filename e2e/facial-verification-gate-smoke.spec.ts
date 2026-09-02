@@ -71,7 +71,7 @@ test("P9F-001: a provider-unavailable browser reports a safe, audited, never-suc
   // fleeting local "result" phase: the outcome is shown safely (no raw
   // confidence value or technical detail), never as a success, and a
   // retry/manual-fallback route remains available.
-  await expect(roles.officerPage.getByText(/Last result:\s*PROVIDER_UNAVAILABLE/)).toBeVisible({ timeout: 15_000 });
+  await expect(roles.officerPage.getByText(/Last result:\s*Provider unavailable/)).toBeVisible({ timeout: 15_000 });
   await expect(roles.officerPage.getByText("Verified", { exact: true })).toHaveCount(0);
   await expect(roles.officerPage.getByRole("button", { name: "Start local one-to-one verification" })).toBeVisible(); // retry route
   await expect(roles.officerPage.getByRole("button", { name: "Request manual fallback" })).toBeVisible(); // manual-fallback route

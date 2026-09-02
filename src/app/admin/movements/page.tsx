@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface MovementRow {
   id: string;
@@ -144,7 +145,7 @@ export default function MovementsPage() {
             </select>
             <select value={form.movementType} onChange={(e) => setForm((f) => ({ ...f, movementType: e.target.value }))} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
               {MOVEMENT_TYPES.map((t) => (
-                <option key={t} value={t}>{t}</option>
+                <option key={t} value={t}>{humanizeStatus(t)}</option>
               ))}
             </select>
             <select value={form.vehicleId} onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
@@ -189,7 +190,7 @@ export default function MovementsPage() {
               {creating ? "Creating…" : "Create draft"}
             </button>
           </form>
-          {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
@@ -223,10 +224,10 @@ export default function MovementsPage() {
                           {m.referenceCode}
                         </Link>
                       </td>
-                      <td className="py-2">{m.movementType}</td>
+                      <td className="py-2">{humanizeStatus(m.movementType)}</td>
                       <td className="py-2">{m.vehicle.registrationNumber}</td>
                       <td className="py-2">{m.driver.name}</td>
-                      <td className="py-2">{m.status}</td>
+                      <td className="py-2">{humanizeStatus(m.status)}</td>
                     </tr>
                   ))}
                   {movements.length === 0 && (

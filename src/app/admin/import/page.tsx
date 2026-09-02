@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 const TYPES = ["departments", "sites", "gates", "vehicles", "drivers", "tracker_vehicle_mappings", "tracker_driver_mappings", "governance_settings"] as const;
 type ImportType = (typeof TYPES)[number];
@@ -102,7 +103,7 @@ export default function TenantImportPage() {
                 <tbody>{preview.previews.map((p) => (
                   <tr key={p.row} className="border-t border-slate-100">
                     <td className="p-2">{p.row}</td>
-                    <td className="p-2"><span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_STYLE[p.status]}`}>{p.status}</span></td>
+                    <td className="p-2"><span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_STYLE[p.status]}`}>{humanizeStatus(p.status)}</span></td>
                     <td className="p-2">{p.summary}</td>
                     <td className="p-2 text-red-800">{p.issues.map((issue) => issue.message).join("; ")}</td>
                   </tr>
