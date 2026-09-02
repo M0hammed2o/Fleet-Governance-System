@@ -25,7 +25,21 @@ export async function getOnboardingSummary(tenantId: string) {
     prisma.driverVehicleAssignment.count({ where: { tenantId, status: "ACTIVE", effectiveTo: null } }),
   ]);
   if (!tenant) return null;
-  const onboarding = progress ?? await prisma.tenantOnboarding.create({ data: { tenantId } });
+  // Deliberately never persisted here: a bare read (viewing the onboarding
+  // page, or any GET /api/onboarding call) must never have a lasting side
+  // effect. It previously called tenantOnboarding.create() on first read,
+  // which — for a tenant that had gone its whole life without ever having
+  // a TenantOnboarding row (e.g. seeded directly, never through this
+  // wizard) — silently flipped POST /api/auth/login's onboardingRequired
+  // check from false to true forever after, the moment *anyone* merely
+  // viewed the page once. The real row is only ever created by an actual
+  // write (updateOnboarding()'s own upsert() below) — this in-memory
+  // default has the identical shape so the summary response is unchanged.
+  const onboarding = progress ?? {
+    id: "", tenantId, currentStep: 1, completedSections: [] as string[],
+    declaredFleetSize: null, fleetComposition: null, completedAt: null,
+    createdAt: new Date(0), updatedAt: new Date(0),
+  };
   const declaredFleetSize = onboarding.declaredFleetSize ?? 0;
   const readiness = {
     company: Boolean(tenant.name && tenant.industry),

@@ -98,3 +98,40 @@ describe("Pilot V1 — Vehicle.fuelConsumptionLper100km and Driver.identityRefer
     expect(driver.identityReference).toBe("8001015009087");
   });
 });
+
+describe("Pilot V1 — reading onboarding progress must never have a persistent side effect", () => {
+  it("calling getOnboardingSummary() on a tenant with no TenantOnboarding row never creates one — a bare read must never flip login's onboardingRequired for good", async () => {
+    // A tenant that has been operational for a long time without ever
+    // going through the onboarding wizard (e.g. seeded directly) has no
+    // TenantOnboarding row at all — exactly the state a merely-viewed
+    // onboarding page must never persistently change.
+    const tenant = await createTenant();
+    expect(await prisma.tenantOnboarding.findUnique({ where: { tenantId: tenant.id } })).toBeNull();
+
+    const summary = await getOnboardingSummary(tenant.id);
+    expect(summary?.onboarding.currentStep).toBe(1);
+    expect(summary?.onboarding.completedAt).toBeNull();
+
+    // The read must not have persisted anything — this is the exact
+    // regression that once silently flipped POST /api/auth/login's
+    // onboardingRequired from false to true forever, the moment anyone
+    // merely viewed an already-operational tenant's onboarding page once.
+    expect(await prisma.tenantOnboarding.findUnique({ where: { tenantId: tenant.id } })).toBeNull();
+
+    // Calling it again is equally side-effect-free and returns the same shape.
+    const secondSummary = await getOnboardingSummary(tenant.id);
+    expect(secondSummary?.onboarding.currentStep).toBe(1);
+    expect(await prisma.tenantOnboarding.findUnique({ where: { tenantId: tenant.id } })).toBeNull();
+  });
+
+  it("an actual write (updateOnboarding) still correctly creates the row, unlike a bare read", async () => {
+    const tenant = await createTenant();
+    const role = await createRole(tenant.id);
+    const user = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
+
+    await updateOnboarding(tenant.id, user.id, { currentStep: 2, completedSections: ["company"] });
+    const row = await prisma.tenantOnboarding.findUnique({ where: { tenantId: tenant.id } });
+    expect(row).not.toBeNull();
+    expect(row?.currentStep).toBe(2);
+  });
+});

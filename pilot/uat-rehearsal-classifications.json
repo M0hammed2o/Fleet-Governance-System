@@ -442,5 +442,68 @@
     "automatedEvidence": [
       "tests/pilot-v1-platform-readiness.test.ts"
     ]
+  },
+  {
+    "testCaseId": "UAT-OCR-001",
+    "classifications": [
+      "PARTIALLY_AUTOMATED",
+      "MANUAL_VERIFICATION_REQUIRED"
+    ],
+    "automatedEvidence": [
+      "tests/document-extraction-repository.test.ts",
+      "e2e/document-centre-workflow.spec.ts"
+    ]
+  },
+  {
+    "testCaseId": "UAT-OCR-002",
+    "classifications": [
+      "PARTIALLY_AUTOMATED",
+      "MANUAL_VERIFICATION_REQUIRED"
+    ],
+    "automatedEvidence": [
+      "tests/document-extraction-repository.test.ts"
+    ]
+  },
+  {
+    "testCaseId": "UAT-OCR-003",
+    "classifications": [
+      "PARTIALLY_AUTOMATED",
+      "MANUAL_VERIFICATION_REQUIRED"
+    ],
+    "automatedEvidence": [
+      "tests/document-extraction-repository.test.ts"
+    ]
+  },
+  {
+    "testCaseId": "UAT-OCR-004",
+    "classifications": [
+      "PARTIALLY_AUTOMATED",
+      "MANUAL_VERIFICATION_REQUIRED"
+    ],
+    "automatedEvidence": [
+      "tests/document-extraction-repository.test.ts"
+    ]
+  },
+  {
+    "testCaseId": "UAT-DASH-001",
+    "classifications": [
+      "PARTIALLY_AUTOMATED",
+      "MANUAL_VERIFICATION_REQUIRED"
+    ],
+    "automatedEvidence": [
+      "tests/pilot-v1-dashboard-tiles.test.ts",
+      "e2e/phase18a-demo-workflow.spec.ts",
+      "e2e/responsive-and-accessibility-qa.spec.ts"
+    ]
+  },
+  {
+    "testCaseId": "UAT-NAV-001",
+    "classifications": [
+      "PARTIALLY_AUTOMATED",
+      "MANUAL_VERIFICATION_REQUIRED"
+    ],
+    "automatedEvidence": [
+      "e2e/navigation.spec.ts"
+    ]
   }
 ]

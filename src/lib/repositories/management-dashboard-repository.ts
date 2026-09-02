@@ -33,6 +33,7 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
     vehiclesOut, dispatchesAwaitingApproval, overdueMovements, departuresToday, returnsToday,
     trackerMismatchCount, odometerFuelDiscrepancyCount, unresolvedInvestigations,
     highRiskVehicleIndicators, highRiskDriverIndicators, recentSevereExceptions,
+    documentsNeedingReview,
   ] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, demoWorkspace: true, onboardingProgress: { select: { declaredFleetSize: true, completedAt: true } } } }),
     prisma.vehicle.count({ where: { tenantId, archivedAt: null } }),
@@ -61,6 +62,7 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
     prisma.analyticsIndicator.findMany({ where: { tenantId, subjectType: "VEHICLE", severity: { in: ["HIGH", "CRITICAL"] }, status: { in: ["OPEN", "ESCALATED"] } }, distinct: ["subjectId"], select: { subjectId: true, subjectLabel: true } }),
     prisma.analyticsIndicator.findMany({ where: { tenantId, subjectType: "DRIVER", severity: { in: ["HIGH", "CRITICAL"] }, status: { in: ["OPEN", "ESCALATED"] } }, distinct: ["subjectId"], select: { subjectId: true, subjectLabel: true } }),
     prisma.exception.findMany({ where: { tenantId, resolvedAt: null, severity: { in: ["HIGH", "CRITICAL"] } }, orderBy: { raisedAt: "desc" }, take: 5, select: { id: true, severity: true, description: true, raisedAt: true, vehicle: { select: { registrationNumber: true } }, gateEvent: { select: { vehicle: { select: { registrationNumber: true } } } } } }),
+    prisma.documentExtraction.count({ where: { tenantId, status: { in: ["NEEDS_REVIEW", "EXTRACTED"] } } }),
   ]);
   if (!tenant) return null;
   const declared = tenant.onboardingProgress?.declaredFleetSize ?? totalVehicles;
@@ -86,6 +88,7 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
       trackerMismatchCount,
       odometerFuelDiscrepancyCount,
       unresolvedInvestigations,
+      documentsNeedingReview,
     },
     trackerConfiguration,
     highRiskVehicles: highRiskVehicleIndicators.map((i) => ({ id: i.subjectId, label: i.subjectLabel })),
