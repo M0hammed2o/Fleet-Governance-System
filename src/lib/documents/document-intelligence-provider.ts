@@ -1,4 +1,5 @@
 import "server-only";
+import { isProductionDeployment } from "@/lib/config/runtime-config";
 
 /**
  * WS3 — provider-neutral document intelligence (OCR / document
@@ -18,7 +19,7 @@ import "server-only";
  * interface is what a real adapter would be written against.
  */
 
-export type DocumentIntelligenceClass = "DRIVER_LICENCE" | "PDP" | "VEHICLE_LICENCE" | "ROADWORTHY_CERTIFICATE" | "DELIVERY_NOTE" | "UNKNOWN";
+export type DocumentIntelligenceClass = "DRIVER_LICENCE" | "PDP" | "VEHICLE_LICENCE" | "ROADWORTHY_CERTIFICATE" | "DELIVERY_NOTE" | "SERVICE_INVOICE" | "FUEL_RECEIPT" | "UNKNOWN";
 
 export interface ExtractedField {
   key: string;
@@ -28,6 +29,12 @@ export interface ExtractedField {
   confidence: number | null;
 }
 
+export interface ExtractedLineItem {
+  description: string;
+  quantity: string;
+  unit: string;
+}
+
 export interface ClassificationResult {
   documentClass: DocumentIntelligenceClass;
   confidence: number | null;
@@ -35,6 +42,8 @@ export interface ClassificationResult {
 
 export interface ExtractionResult {
   fields: ExtractedField[];
+  /** Delivery-note only — kept separate so multiple lines are never flattened into one text field. */
+  lineItems?: ExtractedLineItem[];
 }
 
 export interface DocumentIntelligenceHealthResult {
@@ -77,7 +86,18 @@ const CLASS_KEYWORDS: Array<{ documentClass: DocumentIntelligenceClass; keywords
   { documentClass: "VEHICLE_LICENCE", keywords: ["vehicle licence", "licence disc", "vehicle-licence", "licencedisc"] },
   { documentClass: "ROADWORTHY_CERTIFICATE", keywords: ["roadworthy", "certificate of roadworthiness"] },
   { documentClass: "DELIVERY_NOTE", keywords: ["delivery note", "delivery-note", "deliverynote", "waybill"] },
+  { documentClass: "SERVICE_INVOICE", keywords: ["service invoice", "service-invoice", "serviceinvoice", "workshop invoice", "service record"] },
+  { documentClass: "FUEL_RECEIPT", keywords: ["fuel receipt", "fuel-receipt", "fuelreceipt", "fuel invoice", "petrol receipt", "diesel receipt"] },
 ];
+
+/** A South African-style plate ("JHB100GP") or any plausible 5-10 char uppercase-alnum registration token embedded in a filename. */
+const REGISTRATION_PATTERN = /\b[A-Z]{2,4}\d{2,4}[A-Z]{0,3}\b/;
+/** A reference-like token, e.g. "PO-12345", "DN12345", "REF1234". */
+function referenceToken(haystack: string, prefixes: string[]): string | null {
+  const pattern = new RegExp(`\\b(?:${prefixes.join("|")})[-_ ]?([A-Z0-9]{3,10})\\b`, "i");
+  const match = haystack.match(pattern);
+  return match ? `${match[0].toUpperCase().replace(/[-_ ]/g, "")}` : null;
+}
 
 /**
  * Deterministic, filename-driven classification/extraction for
@@ -143,14 +163,57 @@ export class SyntheticDocumentIntelligenceProvider implements DocumentIntelligen
             { key: "expiryDate", label: "Expiry date", value: futureDate(30 + (seed % 200)), confidence: 0.68 },
           ],
         };
-      case "DELIVERY_NOTE":
+      case "DELIVERY_NOTE": {
+        const upperName = input.fileName.toUpperCase();
+        const registrationMatch = upperName.match(REGISTRATION_PATTERN);
+        const poReference = referenceToken(upperName, ["PO"]);
+        const deliveryReference = referenceToken(upperName, ["DN", "DEL"]);
+        const projectJobReference = referenceToken(upperName, ["JOB", "PROJ"]);
         return {
           fields: [
-            { key: "deliveryNoteNumber", label: "Delivery note number", value: `DN${seed.toString().slice(0, 8)}`, confidence: 0.7 },
-            { key: "vehicleRegistration", label: "Vehicle registration", value: "", confidence: null },
+            { key: "deliveryNoteNumber", label: "Delivery note number", value: deliveryReference ?? `DN${seed.toString().slice(0, 8)}`, confidence: 0.7 },
+            { key: "vehicleRegistration", label: "Vehicle registration", value: registrationMatch?.[0] ?? "", confidence: registrationMatch ? 0.72 : null },
+            { key: "purchaseOrderReference", label: "PO / order reference", value: poReference ?? "", confidence: poReference ? 0.68 : null },
+            { key: "projectJobReference", label: "Project / job reference", value: projectJobReference ?? "", confidence: projectJobReference ? 0.65 : null },
+            { key: "customer", label: "Customer", value: "", confidence: null },
             { key: "date", label: "Date", value: today.toISOString().slice(0, 10), confidence: 0.6 },
           ],
+          lineItems: [
+            { description: "Synthetic cargo item A", quantity: String(1 + (seed % 9)), unit: "pallets" },
+            { description: "Synthetic cargo item B", quantity: String(1 + (seed % 4)), unit: "boxes" },
+          ],
         };
+      }
+      case "SERVICE_INVOICE": {
+        const upperName = input.fileName.toUpperCase();
+        const registrationMatch = upperName.match(REGISTRATION_PATTERN);
+        return {
+          fields: [
+            { key: "workshop", label: "Workshop / vendor", value: "", confidence: null },
+            { key: "invoiceReference", label: "Invoice reference", value: `SI${seed.toString().slice(0, 8)}`, confidence: 0.7 },
+            { key: "vehicleRegistration", label: "Vehicle registration", value: registrationMatch?.[0] ?? "", confidence: registrationMatch ? 0.72 : null },
+            { key: "date", label: "Date", value: today.toISOString().slice(0, 10), confidence: 0.65 },
+            { key: "odometer", label: "Odometer at service", value: String(10_000 + (seed % 190_000)), confidence: 0.6 },
+            { key: "nextServiceDate", label: "Next service date", value: futureDate(90 + (seed % 180)), confidence: 0.55 },
+            { key: "description", label: "Work performed", value: "", confidence: null },
+          ],
+        };
+      }
+      case "FUEL_RECEIPT": {
+        const upperName = input.fileName.toUpperCase();
+        const registrationMatch = upperName.match(REGISTRATION_PATTERN);
+        return {
+          fields: [
+            { key: "supplier", label: "Supplier", value: "", confidence: null },
+            { key: "receiptReference", label: "Receipt / invoice number", value: `FR${seed.toString().slice(0, 8)}`, confidence: 0.68 },
+            { key: "date", label: "Date", value: today.toISOString().slice(0, 10), confidence: 0.62 },
+            { key: "litres", label: "Litres", value: (20 + (seed % 180)).toFixed(1), confidence: 0.6 },
+            { key: "amount", label: "Amount", value: (400 + (seed % 3000)).toFixed(2), confidence: 0.6 },
+            { key: "vehicleRegistration", label: "Vehicle registration", value: registrationMatch?.[0] ?? "", confidence: registrationMatch ? 0.7 : null },
+            { key: "odometer", label: "Odometer", value: "", confidence: null },
+          ],
+        };
+      }
       default:
         return { fields: [] };
     }
@@ -165,7 +228,27 @@ function seededHash(input: string): number {
   return hash;
 }
 
-/** No real vendor is selected/configured — always returns the synthetic adapter. See module doc comment. */
+/**
+ * No real vendor is selected/configured yet. Fails closed in production:
+ * SyntheticDocumentIntelligenceProvider *fabricates* plausible-looking
+ * field values, which would be actively misleading (not merely "not
+ * implemented") if it ever ran against a real customer's real document —
+ * same fail-closed principle already used for object storage
+ * (createDefaultProvider() in media-asset-repository.ts). Production
+ * without a real provider configured gets NoOpDocumentIntelligenceProvider
+ * instead: it honestly reports "not configured" and extracts nothing,
+ * never a fabricated value. A future real adapter is selected here by
+ * DOCUMENT_INTELLIGENCE_PROVIDER, the same env-driven pattern
+ * STORAGE_PROVIDER already uses.
+ */
 export function getDefaultDocumentIntelligenceProvider(): DocumentIntelligenceProvider {
+  const configured = process.env.DOCUMENT_INTELLIGENCE_PROVIDER;
+  if (configured && configured !== "synthetic") {
+    // No real adapter exists yet — see OCR_PROVIDER_READINESS.md for what
+    // one must implement. Anything other than "synthetic" is treated the
+    // same as unconfigured rather than silently falling back to synthetic.
+    return new NoOpDocumentIntelligenceProvider();
+  }
+  if (isProductionDeployment()) return new NoOpDocumentIntelligenceProvider();
   return new SyntheticDocumentIntelligenceProvider();
 }

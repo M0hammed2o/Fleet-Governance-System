@@ -1,6 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
+import { requirePermission } from "@/lib/auth/authorize";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
+import type { AuthenticatedSession } from "@/lib/auth/session";
 import type { ComplianceDocumentType } from "@/generated/prisma/client";
 
 export class InvalidDocumentOwnerError extends Error {
@@ -121,6 +124,26 @@ export async function updateComplianceDocumentExtractedFields(
     data: fields,
   });
   return result.count > 0;
+}
+
+/**
+ * WS6 (Document Centre) — documents already expired or expiring within the
+ * tenant's own configured DOCUMENT_EXPIRY_WARNING_DAYS window. The exact
+ * same window/field the dashboard's "Expiry warnings" tile and the
+ * governance expiry-rule engine already use — this is a list view of the
+ * same underlying signal, not a second expiry system.
+ */
+export async function listExpiringComplianceDocuments(session: AuthenticatedSession, now = new Date()) {
+  await requirePermission(session, "complianceDocument", "VIEW");
+  const warningDays = await getGovernanceSettingValue(session.tenantId, GOVERNANCE_SETTING_KEYS.DOCUMENT_EXPIRY_WARNING_DAYS);
+  const warningDate = new Date(now.getTime() + warningDays * 86_400_000);
+
+  return prisma.complianceDocument.findMany({
+    where: tenantWhere(session.tenantId, { archivedAt: null, expiryDate: { lte: warningDate, not: null } }),
+    include: { driver: { select: { name: true } }, vehicle: { select: { registrationNumber: true } } },
+    orderBy: { expiryDate: "asc" },
+    take: 100,
+  });
 }
 
 export async function archiveComplianceDocument(tenantId: string, documentId: string) {

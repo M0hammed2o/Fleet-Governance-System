@@ -11,6 +11,7 @@ import {
   UnsupportedMediaOwnerTypeError,
   ExtractionNotReviewableError,
 } from "@/lib/repositories/document-extraction-repository";
+import { findCandidateMovementsForDeliveryNote } from "@/lib/repositories/delivery-note-repository";
 import { createTenant, createRole, createUser, grantPermission, createDriver, createVehicle, createSite, fakeImageBytes } from "./helpers/fixtures";
 
 async function makeSession(tenantId: string, roleId: string, userId: string): Promise<AuthenticatedSession> {
@@ -51,7 +52,7 @@ describe("document extraction — synthetic OCR pipeline (WS3-9)", () => {
     expect(fields.find((f) => f.key === "licenceNumber")?.value).toBeTruthy();
     expect(fields.find((f) => f.key === "expiryDate")?.value).toBeTruthy();
 
-    const confirmed = await reviewDocumentExtraction(session, extraction.id, {
+    const { extraction: confirmed } = await reviewDocumentExtraction(session, extraction.id, {
       licenceNumber: { decision: "CONFIRM" },
       licenceClass: { decision: "IGNORE" },
       expiryDate: { decision: "CONFIRM" },
@@ -224,5 +225,165 @@ describe("document extraction — synthetic OCR pipeline (WS3-9)", () => {
     await expect(getDocumentExtractionInTenant(complianceOnlySession, extraction.id)).rejects.toThrow();
     const list = await listDocumentExtractions(complianceOnlySession);
     expect(list.find((e) => e.id === extraction.id)).toBeUndefined();
+  });
+
+  it("a delivery note whose extracted vehicle registration matches its movement passes the match check and can be confirmed", async () => {
+    const tenant = await createTenant();
+    const site = await createSite(tenant.id);
+    const driver = await createDriver(tenant.id);
+    const vehicle = await createVehicle(tenant.id, { registrationNumber: "JHB100GP" });
+    const role = await createRole(tenant.id, "Movement Uploader");
+    await grantPermission(role.id, "movement", "EDIT");
+    await grantPermission(role.id, "movement", "VIEW");
+    const user = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
+    const session = await makeSession(tenant.id, role.id, user.id);
+    const movement = await prisma.movementAuthorisation.create({
+      data: { tenantId: tenant.id, referenceCode: `MOV-${crypto.randomUUID()}`, movementType: "DELIVERY", status: "SUBMITTED", vehicleId: vehicle.id, driverId: driver.id, siteId: site.id, requesterUserId: user.id, purpose: "Test delivery" },
+    });
+
+    const mediaAsset = await uploadMediaAsset({
+      tenantId: tenant.id,
+      actorUserId: user.id,
+      ownerType: "MOVEMENT_DOCUMENT",
+      ownerId: movement.id,
+      fileName: "delivery-note-JHB100GP.jpg",
+      contentType: "image/jpeg",
+      data: await fakeImageBytes(8),
+      idempotencyKey: crypto.randomUUID(),
+    });
+    const extraction = await queueDocumentExtraction(session, mediaAsset.id);
+    expect(extraction.documentClass).toBe("DELIVERY_NOTE");
+    const matchCheck = extraction.movementMatchCheck as unknown as { matches: boolean; reasons: string[] };
+    expect(matchCheck.matches).toBe(true);
+    expect(extraction.lineItems).not.toBeNull();
+
+    const decisions = Object.fromEntries((extraction.extractedFields as unknown as { key: string }[]).map((f) => [f.key, { decision: "CONFIRM" as const }]));
+    const { extraction: confirmed } = await reviewDocumentExtraction(session, extraction.id, decisions);
+    expect(confirmed.status).toBe("CONFIRMED");
+  });
+
+  it("a delivery note whose extracted vehicle registration does not match its movement fails the match check but can still be reviewed (override, never auto-reassigned)", async () => {
+    const tenant = await createTenant();
+    const site = await createSite(tenant.id);
+    const driver = await createDriver(tenant.id);
+    const vehicle = await createVehicle(tenant.id, { registrationNumber: "CPT200WC" });
+    const role = await createRole(tenant.id, "Movement Uploader");
+    await grantPermission(role.id, "movement", "EDIT");
+    await grantPermission(role.id, "movement", "VIEW");
+    const user = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
+    const session = await makeSession(tenant.id, role.id, user.id);
+    const movement = await prisma.movementAuthorisation.create({
+      data: { tenantId: tenant.id, referenceCode: `MOV-${crypto.randomUUID()}`, movementType: "DELIVERY", status: "SUBMITTED", vehicleId: vehicle.id, driverId: driver.id, siteId: site.id, requesterUserId: user.id, purpose: "Test delivery" },
+    });
+
+    // Filename mentions a completely different registration than the movement's own vehicle.
+    const mediaAsset = await uploadMediaAsset({
+      tenantId: tenant.id,
+      actorUserId: user.id,
+      ownerType: "MOVEMENT_DOCUMENT",
+      ownerId: movement.id,
+      fileName: "delivery-note-DBN999KZ.jpg",
+      contentType: "image/jpeg",
+      data: await fakeImageBytes(9),
+      idempotencyKey: crypto.randomUUID(),
+    });
+    const extraction = await queueDocumentExtraction(session, mediaAsset.id);
+    const matchCheck = extraction.movementMatchCheck as unknown as { matches: boolean; reasons: string[] };
+    expect(matchCheck.matches).toBe(false);
+    expect(matchCheck.reasons.some((r) => r.includes("CPT200WC"))).toBe(true);
+
+    // Never auto-reassigned to a different movement — the document stays
+    // exactly where it was uploaded; the human can still confirm it (an
+    // explicit, audited override) or leave it unreviewed.
+    const decisions = Object.fromEntries((extraction.extractedFields as unknown as { key: string }[]).map((f) => [f.key, { decision: "CONFIRM" as const }]));
+    const { extraction: confirmed } = await reviewDocumentExtraction(session, extraction.id, decisions);
+    expect(confirmed.status).toBe("CONFIRMED");
+  });
+
+  it("findCandidateMovementsForDeliveryNote ranks a vehicle-registration match above an unrelated movement", async () => {
+    const tenant = await createTenant();
+    const site = await createSite(tenant.id);
+    const driver = await createDriver(tenant.id);
+    const matchingVehicle = await createVehicle(tenant.id, { registrationNumber: "PTA555LP" });
+    const otherVehicle = await createVehicle(tenant.id, { registrationNumber: "BFN777FS" });
+    const role = await createRole(tenant.id, "Movement Viewer");
+    await grantPermission(role.id, "movement", "VIEW");
+    const user = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
+    const session = await makeSession(tenant.id, role.id, user.id);
+    await prisma.movementAuthorisation.create({ data: { tenantId: tenant.id, referenceCode: `MOV-${crypto.randomUUID()}`, movementType: "DELIVERY", status: "SUBMITTED", vehicleId: matchingVehicle.id, driverId: driver.id, siteId: site.id, requesterUserId: user.id, purpose: "Match" } });
+    await prisma.movementAuthorisation.create({ data: { tenantId: tenant.id, referenceCode: `MOV-${crypto.randomUUID()}`, movementType: "DELIVERY", status: "SUBMITTED", vehicleId: otherVehicle.id, driverId: driver.id, siteId: site.id, requesterUserId: user.id, purpose: "No match" } });
+
+    const candidates = await findCandidateMovementsForDeliveryNote(session, { vehicleRegistration: "PTA555LP" });
+    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates[0].vehicleRegistration).toBe("PTA555LP");
+    expect(candidates[0].score).toBeGreaterThan(0);
+  });
+
+  it("a service invoice's confirmed odometer/next-service-date write to the vehicle record, and require vehicle:EDIT separately from complianceDocument:EDIT", async () => {
+    const tenant = await createTenant();
+    const vehicle = await createVehicle(tenant.id);
+    const complianceOnlyRole = await createRole(tenant.id, "Compliance Only Editor");
+    await grantPermission(complianceOnlyRole.id, "complianceDocument", "VIEW");
+    await grantPermission(complianceOnlyRole.id, "complianceDocument", "EDIT");
+    const complianceOnlyUser = await createUser({ tenantId: tenant.id, roleId: complianceOnlyRole.id, email: `${crypto.randomUUID()}@example.test` });
+    const complianceOnlySession = await makeSession(tenant.id, complianceOnlyRole.id, complianceOnlyUser.id);
+
+    const document = await createComplianceDocument({ tenantId: tenant.id, ownerType: "VEHICLE", vehicleId: vehicle.id, documentType: "SERVICE_INVOICE" });
+    const mediaAsset = await uploadMediaAsset({
+      tenantId: tenant.id,
+      actorUserId: complianceOnlySession.userId,
+      ownerType: "COMPLIANCE_DOCUMENT",
+      ownerId: document.id,
+      fileName: "service-invoice.jpg",
+      contentType: "image/jpeg",
+      data: await fakeImageBytes(10),
+      idempotencyKey: crypto.randomUUID(),
+    });
+    const extraction = await queueDocumentExtraction(complianceOnlySession, mediaAsset.id);
+    expect(extraction.documentClass).toBe("SERVICE_INVOICE");
+
+    const decisions = { invoiceReference: { decision: "CONFIRM" as const }, odometer: { decision: "CONFIRM" as const }, nextServiceDate: { decision: "CONFIRM" as const } };
+    // complianceDocument:EDIT alone is not enough to write to Vehicle.
+    await expect(reviewDocumentExtraction(complianceOnlySession, extraction.id, decisions)).rejects.toThrow();
+
+    const fullRole = await createRole(tenant.id, "Fleet Editor");
+    await grantPermission(fullRole.id, "complianceDocument", "VIEW");
+    await grantPermission(fullRole.id, "complianceDocument", "EDIT");
+    await grantPermission(fullRole.id, "vehicle", "EDIT");
+    const fullUser = await createUser({ tenantId: tenant.id, roleId: fullRole.id, email: `${crypto.randomUUID()}@example.test` });
+    const fullSession = await makeSession(tenant.id, fullRole.id, fullUser.id);
+
+    const { extraction: confirmed } = await reviewDocumentExtraction(fullSession, extraction.id, decisions);
+    expect(confirmed.status).toBe("CONFIRMED");
+    const updatedVehicle = await prisma.vehicle.findUniqueOrThrow({ where: { id: vehicle.id } });
+    expect(updatedVehicle.nextServiceDate).not.toBeNull();
+    expect(updatedVehicle.odometerReading).not.toBeNull();
+  });
+
+  it("a fuel receipt is stored and reviewable with no forced vehicle field write-back", async () => {
+    const tenant = await createTenant();
+    const vehicle = await createVehicle(tenant.id);
+    const session = await sessionWithComplianceEdit(tenant.id);
+    const document = await createComplianceDocument({ tenantId: tenant.id, ownerType: "VEHICLE", vehicleId: vehicle.id, documentType: "FUEL_RECEIPT" });
+    const mediaAsset = await uploadMediaAsset({
+      tenantId: tenant.id,
+      actorUserId: session.userId,
+      ownerType: "COMPLIANCE_DOCUMENT",
+      ownerId: document.id,
+      fileName: "fuel-receipt.jpg",
+      contentType: "image/jpeg",
+      data: await fakeImageBytes(11),
+      idempotencyKey: crypto.randomUUID(),
+    });
+    const extraction = await queueDocumentExtraction(session, mediaAsset.id);
+    expect(extraction.documentClass).toBe("FUEL_RECEIPT");
+
+    const decisions = Object.fromEntries((extraction.extractedFields as unknown as { key: string }[]).map((f) => [f.key, { decision: "CONFIRM" as const }]));
+    const { extraction: confirmed, authoritativeChanges } = await reviewDocumentExtraction(session, extraction.id, decisions);
+    expect(confirmed.status).toBe("CONFIRMED");
+    expect(authoritativeChanges).toEqual({ receiptReference: expect.any(String) });
+
+    const unchangedVehicle = await prisma.vehicle.findUniqueOrThrow({ where: { id: vehicle.id } });
+    expect(unchangedVehicle.odometerReading).toBeNull();
   });
 });

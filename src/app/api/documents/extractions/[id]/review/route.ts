@@ -15,8 +15,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const parsed = reviewDocumentExtractionSchema.safeParse(body);
     if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Invalid input");
 
-    const extraction = await reviewDocumentExtraction(session, id, parsed.data.decisions);
-    return NextResponse.json({ extraction });
+    const { extraction, authoritativeChanges } = await reviewDocumentExtraction(session, id, parsed.data.decisions);
+    return NextResponse.json({ extraction, authoritativeChanges });
   } catch (err) {
     if (err instanceof ExtractionNotFoundError) return apiErrorResponse(new ApiError(404, err.message));
     if (err instanceof ExtractionNotReviewableError) return apiErrorResponse(new ApiError(409, err.message));

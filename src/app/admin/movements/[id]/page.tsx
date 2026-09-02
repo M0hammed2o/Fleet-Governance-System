@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useCallback, use } from "react";
+import { extractionStatusLabel, documentClassLabel } from "@/lib/documents/status-labels";
 
 interface Movement {
   id: string;
@@ -33,6 +35,9 @@ interface MovementDocument {
   fileName: string;
   contentType: string;
   capturedAt: string;
+  extractionId: string | null;
+  extractionStatus: string | null;
+  documentClass: string | null;
 }
 
 export default function MovementDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -82,6 +87,15 @@ export default function MovementDetailPage({ params }: { params: Promise<{ id: s
         setError(data.error ?? "Document upload failed");
         return;
       }
+      // Delivery notes and other movement documents can be read
+      // automatically — queue it, but a failure here never affects the
+      // upload that already succeeded (the original document is what
+      // matters; OCR is derived and optional).
+      await fetch("/api/documents/extractions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mediaAssetId: data.mediaAsset.id }),
+      }).catch(() => {});
       await load();
     } finally {
       setUploading(false);
@@ -214,17 +228,28 @@ export default function MovementDetailPage({ params }: { params: Promise<{ id: s
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900">Documents (delivery notes, supporting files)</h2>
-          <ul className="mb-3 space-y-1 text-sm">
-            {documents.map((doc) => (
-              <li key={doc.id} className="flex items-center justify-between border-b border-slate-100 py-1">
-                <span className="text-slate-700">{doc.fileName}</span>
-                <button onClick={() => viewDocument(doc.id)} className="text-xs text-slate-900 underline">
-                  View
-                </button>
-              </li>
-            ))}
-            {documents.length === 0 && <li className="text-slate-400">No documents uploaded yet</li>}
+          <h2 className="mb-1 text-sm font-semibold text-slate-900">Delivery notes &amp; documents</h2>
+          <p className="mb-3 text-xs text-slate-500">Upload the delivery note or any other supporting document for this movement. Supported documents are read automatically and sent to you for review.</p>
+          <ul className="mb-3 space-y-2 text-sm">
+            {documents.map((doc) => {
+              const status = extractionStatusLabel(doc.extractionStatus);
+              return (
+                <li key={doc.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-slate-800">{doc.fileName}</p>
+                    <p className="text-xs text-slate-500">{documentClassLabel(doc.documentClass)}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${status.className}`}>{status.label}</span>
+                    {(doc.extractionStatus === "NEEDS_REVIEW" || doc.extractionStatus === "EXTRACTED") && (
+                      <Link href="/admin/documents" className="text-xs font-medium text-cyan-800 underline-offset-4 hover:underline">Review</Link>
+                    )}
+                    <button onClick={() => viewDocument(doc.id)} className="text-xs text-slate-900 underline">View</button>
+                  </div>
+                </li>
+              );
+            })}
+            {documents.length === 0 && <li className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">No documents uploaded yet. Add the delivery note or any supporting file below.</li>}
           </ul>
           <input
             type="file"

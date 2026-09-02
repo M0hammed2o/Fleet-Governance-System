@@ -8,6 +8,8 @@ import type { DocumentExtractionStatus, DocumentIntelligenceClass as PrismaDocum
 import { getDefaultObjectStorageProvider } from "@/lib/repositories/media-asset-repository";
 import { updateComplianceDocumentExtractedFields } from "@/lib/repositories/compliance-document-repository";
 import { updateDriver } from "@/lib/repositories/driver-repository";
+import { updateVehicle } from "@/lib/repositories/vehicle-repository";
+import { computeMovementMatchCheck } from "@/lib/repositories/delivery-note-repository";
 import {
   getDefaultDocumentIntelligenceProvider,
   type DocumentIntelligenceClass,
@@ -111,6 +113,15 @@ export async function processDocumentExtraction(extractionId: string) {
 
     const status: DocumentExtractionStatus = classification.documentClass === "UNKNOWN" ? "UNSUPPORTED" : extractionResult.fields.length > 0 ? "NEEDS_REVIEW" : "EXTRACTED";
 
+    let movementMatchCheck: object | undefined;
+    if (classification.documentClass === "DELIVERY_NOTE" && extraction.mediaAsset.ownerType === "MOVEMENT_DOCUMENT") {
+      const movement = await prisma.movementAuthorisation.findUnique({
+        where: { id: extraction.mediaAsset.ownerId },
+        select: { vehicle: { select: { registrationNumber: true } }, purchaseOrderReference: true, deliveryOrCollectionReference: true },
+      });
+      if (movement) movementMatchCheck = computeMovementMatchCheck(movement, extractionResult.fields) as unknown as object;
+    }
+
     return await prisma.documentExtraction.update({
       where: { id: extractionId },
       data: {
@@ -118,6 +129,8 @@ export async function processDocumentExtraction(extractionId: string) {
         documentClass: classification.documentClass as PrismaDocumentClass,
         classificationConfidence: classification.confidence,
         extractedFields: extractionResult.fields as unknown as object,
+        lineItems: (extractionResult.lineItems as unknown as object) ?? undefined,
+        movementMatchCheck,
       },
     });
   } catch (err) {
@@ -154,7 +167,7 @@ export async function listDocumentExtractions(session: AuthenticatedSession, opt
       ...(options.status ? { status: options.status } : {}),
       mediaAsset: { ownerType: { in: ownerTypes } },
     }),
-    include: { mediaAsset: { select: { fileName: true, contentType: true, ownerType: true, ownerId: true, createdAt: true } } },
+    include: { mediaAsset: { select: { id: true, fileName: true, contentType: true, ownerType: true, ownerId: true, createdAt: true } } },
     orderBy: { createdAt: "desc" },
     take: 200,
   });
@@ -215,7 +228,7 @@ export async function reviewDocumentExtraction(
     afterValue: { decisions, authoritativeChanges },
   });
 
-  return updated;
+  return { extraction: updated, authoritativeChanges };
 }
 
 async function applyConfirmedFieldsToAuthoritativeRecord(
@@ -237,6 +250,10 @@ async function applyConfirmedFieldsToAuthoritativeRecord(
     const expiryDate = parseDate(finalValues.get("expiryDate"));
     await updateComplianceDocumentExtractedFields(session.tenantId, documentId, { documentNumber: licenceNumber ?? undefined, expiryDate: expiryDate ?? undefined });
     if (complianceDocument.driverId) {
+      // complianceDocument:EDIT alone (already required to reach this
+      // point) does not imply driver:EDIT — they are independent grants —
+      // so this is checked separately before ever writing to Driver.
+      await requirePermission(session, "driver", "EDIT");
       await updateDriver(session.tenantId, complianceDocument.driverId, {
         ...(licenceNumber ? { licenceNumber } : {}),
         ...(licenceClass ? { licenceClass } : {}),
@@ -251,6 +268,7 @@ async function applyConfirmedFieldsToAuthoritativeRecord(
     const expiryDate = parseDate(finalValues.get("expiryDate"));
     await updateComplianceDocumentExtractedFields(session.tenantId, documentId, { documentNumber: pdpNumber ?? undefined, expiryDate: expiryDate ?? undefined });
     if (complianceDocument.driverId) {
+      await requirePermission(session, "driver", "EDIT");
       await updateDriver(session.tenantId, complianceDocument.driverId, {
         ...(pdpNumber ? { pdpNumber } : {}),
         ...(expiryDate ? { pdpExpiry: expiryDate, pdpStatus: "VALID" } : {}),
@@ -264,6 +282,36 @@ async function applyConfirmedFieldsToAuthoritativeRecord(
     const expiryDate = parseDate(finalValues.get("expiryDate"));
     await updateComplianceDocumentExtractedFields(session.tenantId, documentId, { documentNumber: documentNumber ?? undefined, expiryDate: expiryDate ?? undefined });
     return { documentNumber, expiryDate };
+  }
+
+  if (extraction.documentClass === "SERVICE_INVOICE") {
+    const invoiceReference = finalValues.get("invoiceReference");
+    const nextServiceDate = parseDate(finalValues.get("nextServiceDate"));
+    const odometerRaw = finalValues.get("odometer");
+    const odometer = odometerRaw ? Number.parseInt(odometerRaw, 10) : undefined;
+    await updateComplianceDocumentExtractedFields(session.tenantId, documentId, { documentNumber: invoiceReference ?? undefined });
+    // Only ever writes to fields that already have a clear existing home
+    // on Vehicle (nextServiceDate, odometerReading) — deliberately no new
+    // service-history model (see the ComplianceDocumentType enum comment).
+    if (complianceDocument.vehicleId && (nextServiceDate || (odometer && Number.isFinite(odometer)))) {
+      // Same defense-in-depth principle as the driver write-backs above —
+      // complianceDocument:EDIT does not imply vehicle:EDIT.
+      await requirePermission(session, "vehicle", "EDIT");
+      await updateVehicle(session.tenantId, complianceDocument.vehicleId, {
+        ...(nextServiceDate ? { nextServiceDate } : {}),
+        ...(odometer && Number.isFinite(odometer) ? { odometerReading: odometer } : {}),
+      });
+    }
+    return { invoiceReference, nextServiceDate, odometer };
+  }
+
+  if (extraction.documentClass === "FUEL_RECEIPT") {
+    // Deliberately no accounting/Vehicle write-back (the brief: "do not
+    // build accounting") — only the document's own searchable reference is
+    // stored, exactly like every other confirmed document.
+    const receiptReference = finalValues.get("receiptReference");
+    if (receiptReference) await updateComplianceDocumentExtractedFields(session.tenantId, documentId, { documentNumber: receiptReference });
+    return { receiptReference };
   }
 
   return null;

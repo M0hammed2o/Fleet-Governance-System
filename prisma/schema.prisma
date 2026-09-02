@@ -1295,6 +1295,13 @@ enum ComplianceDocumentType {
   VEHICLE_LICENCE
   ROADWORTHY_CERTIFICATE
   INSURANCE
+  // WS2 (V1 follow-up) — not "compliance" in the regulatory sense, but
+  // reuses this exact model deliberately: a vehicle/driver-owned document
+  // with metadata, an attachment, and a review/verification trail is
+  // exactly what a service or fuel record needs, and duplicating that
+  // model would be exactly the "oversized module" the brief warns against.
+  SERVICE_INVOICE
+  FUEL_RECEIPT
   OTHER
 }
 
@@ -4275,6 +4282,8 @@ enum DocumentIntelligenceClass {
   VEHICLE_LICENCE
   ROADWORTHY_CERTIFICATE
   DELIVERY_NOTE
+  SERVICE_INVOICE
+  FUEL_RECEIPT
   UNKNOWN
 }
 
@@ -4305,7 +4314,17 @@ model DocumentExtraction {
   // Provider output: an array of { key, label, value, confidence } objects.
   // Untrusted text end to end — never rendered as HTML, never trusted to
   // update an authoritative record without a human review step (WS6/WS10).
-  extractedFields Json?
+  extractedFields    Json?
+  // Delivery-note only: an array of { description, quantity, unit }
+  // objects — kept separate from extractedFields so multiple lines never
+  // get flattened into one text blob. Same untrusted-text handling.
+  lineItems          Json?
+  // Delivery-note only: the result of comparing extracted fields (vehicle
+  // registration, PO/delivery references) against the MediaAsset's
+  // already-associated movement — { matches: boolean, reasons: string[] }.
+  // Computed once at extraction time; never used to auto-reassign the
+  // document, only to warn the reviewer before they confirm.
+  movementMatchCheck Json?
 
   reviewedByUserId String?
   reviewedBy       User?     @relation(fields: [reviewedByUserId], references: [id], onDelete: SetNull)
