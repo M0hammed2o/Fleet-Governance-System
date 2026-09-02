@@ -180,16 +180,16 @@ export function ComplianceDocumentsPanel({
                   </span>
                   {doc.verificationStatus === "UNVERIFIED" && (
                     <>
-                      <button onClick={() => verify(doc.id, "VERIFIED")} className="rounded-md border border-emerald-200 px-2 py-0.5 text-xs text-emerald-700 hover:bg-emerald-50">
+                      <button onClick={() => verify(doc.id, "VERIFIED")} className="rounded-md border border-emerald-200 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50">
                         Verify
                       </button>
-                      <button onClick={() => verify(doc.id, "REJECTED")} className="rounded-md border border-red-200 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50">
+                      <button onClick={() => verify(doc.id, "REJECTED")} className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50">
                         Reject
                       </button>
                     </>
                   )}
-                  {doc.attachmentMediaAssetId && <button type="button" onClick={() => viewAttachment(doc.attachmentMediaAssetId!)} aria-label={`View ${doc.documentType.replace(/_/g, " ")} attachment`} className="rounded-md border border-cyan-200 px-2 py-0.5 text-xs text-cyan-800">View</button>}
-                  {doc.attachmentMediaAssetId && <button type="button" onClick={() => deleteAttachment(doc.attachmentMediaAssetId!)} aria-label={`Delete ${doc.documentType.replace(/_/g, " ")} attachment`} className="rounded-md border border-red-200 px-2 py-0.5 text-xs text-red-700">Delete file</button>}
+                  {doc.attachmentMediaAssetId && <button type="button" onClick={() => viewAttachment(doc.attachmentMediaAssetId!)} aria-label={`View ${doc.documentType.replace(/_/g, " ")} attachment`} className="rounded-md border border-cyan-200 px-2 py-1 text-xs text-cyan-800">View</button>}
+                  {doc.attachmentMediaAssetId && <button type="button" onClick={() => deleteAttachment(doc.attachmentMediaAssetId!)} aria-label={`Delete ${doc.documentType.replace(/_/g, " ")} attachment`} className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-700">Delete file</button>}
                 </div>
                 <label className="text-xs font-medium text-slate-600 sm:ml-3">{doc.attachmentMediaAssetId ? "Replace file" : "Attach file"}<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(doc, file); }} className="mt-1 block w-full max-w-48 text-xs file:rounded file:border-0 file:bg-slate-100 file:px-2 file:py-1" /></label>
               </li>

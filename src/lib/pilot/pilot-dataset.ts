@@ -125,6 +125,41 @@ async function createSyntheticProfileImage(
   } });
 }
 
+/**
+ * WS13 — a plain-text placeholder, same "no real binary content, a tiny
+ * fictional blob is enough to exercise the real upload/serve/extraction
+ * path" convention as createSyntheticMedia/createSyntheticProfileImage
+ * above. Backs the document/OCR review demo scenarios below.
+ */
+async function createSyntheticDocumentMedia(
+  prisma: PrismaClient,
+  ownerType: "COMPLIANCE_DOCUMENT" | "MOVEMENT_DOCUMENT",
+  ownerId: string,
+  userId: string,
+  suffix: string,
+  category: "OTHER_DOCUMENT" | "DELIVERY_DOCUMENT",
+) {
+  const contents = Buffer.from(
+    `SYNTHETIC DOCUMENT — GENERATED TEST FIXTURE ONLY\nFixture: ${suffix}\nThis is not a real document and contains no real business, personal or vehicle data.\n`,
+    "utf8",
+  );
+  const storageKey = `${PILOT_TENANT_ID}/synthetic-${suffix}.txt`;
+  const root = path.resolve(process.cwd(), STORAGE_LOCAL_PATH);
+  const target = path.resolve(root, storageKey);
+  if (!target.startsWith(`${root}${path.sep}`)) throw new Error("Invalid pilot storage path.");
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, contents);
+  await fs.writeFile(`${target}.meta.json`, JSON.stringify({ contentType: "text/plain" }));
+  return prisma.mediaAsset.create({
+    data: {
+      id: id("media", suffix), tenantId: PILOT_TENANT_ID, ownerType, ownerId, capturedByUserId: userId,
+      capturedAt: FIXED_NOW, fileName: `synthetic-${suffix}.txt`, contentType: "text/plain", fileSizeBytes: contents.byteLength,
+      storageKey, checksumSha256: crypto.createHash("sha256").update(contents).digest("hex"), idempotencyKey: `pilot:${suffix}`,
+      category, captureMetadata: { synthetic: true, source: "phase-14a-pilot-generator" }, uploadStatus: "READY",
+    },
+  });
+}
+
 export async function seedPilotTenant(prisma: PrismaClient): Promise<void> {
   const configuredPassword = process.env.DEMO_SEED_PASSWORD;
   if (configuredPassword && configuredPassword.length < 12) {
@@ -455,6 +490,159 @@ export async function seedPilotTenant(prisma: PrismaClient): Promise<void> {
   ] });
   await prisma.externalAuditorAccessGrant.create({ data: { id: id("auditor-grant", 1), tenantId: PILOT_TENANT_ID, externalAuditorUserId: auditor.id, grantedByUserId: admin.id, reason: "Synthetic time-limited UAT access", canDownloadReport: true, canDownloadEvidence: true, startAt: new Date("2026-08-01T00:00:00.000Z"), expiresAt: new Date("2030-01-01T00:00:00.000Z"), cases: { create: { id: id("auditor-grant-case", 1), caseId: closedCase.id } } } });
 
+  // --- WS13: Document Centre / OCR review demo scenarios ------------------
+  // Deterministic fixtures covering every extraction status and document
+  // class the review UI needs to demonstrate, all clearly SYNTHETIC. Reuses
+  // the two ComplianceDocument rows already created above for drivers[0]
+  // (DRIVER_LICENCE) and vehicles[0] (VEHICLE_LICENCE) where a scenario
+  // wants an *existing* document with a fresh extraction attached, and
+  // creates new ones where a distinct document (PDP, ROADWORTHY_CERTIFICATE,
+  // SERVICE_INVOICE, FUEL_RECEIPT, OTHER) is the point of the scenario.
+  const fleetManager = userFor("Fleet and GPS Manager");
+  const soon = new Date(FIXED_NOW.getTime() + 20 * 86_400_000);
+
+  // A. Driver licence — confirmed field (reuses the driver's existing licence document).
+  const driverLicenceMedia = await createSyntheticDocumentMedia(prisma, "COMPLIANCE_DOCUMENT", id("document", `driver-${drivers[0].id}`), admin.id, "doc-driver-licence-confirmed", "OTHER_DOCUMENT");
+  await prisma.complianceDocument.update({ where: { id: id("document", `driver-${drivers[0].id}`) }, data: { attachmentMediaAssetId: driverLicenceMedia.id } });
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "driver-licence-confirmed"), tenantId: PILOT_TENANT_ID, mediaAssetId: driverLicenceMedia.id, providerId: "synthetic", status: "CONFIRMED",
+    documentClass: "DRIVER_LICENCE", classificationConfidence: 0.9,
+    extractedFields: [
+      { key: "licenceNumber", label: "Licence number", value: `SYN-${drivers[0].employeeNumber}`, confidence: 0.82 },
+      { key: "licenceClass", label: "Licence class", value: "C1", confidence: 0.7 },
+      { key: "expiryDate", label: "Expiry date", value: "2028-12-31", confidence: 0.75 },
+    ],
+    reviewDecisions: { licenceNumber: { decision: "CONFIRM" }, licenceClass: { decision: "CONFIRM" }, expiryDate: { decision: "CONFIRM" } },
+    reviewedByUserId: fleetManager.id, reviewedAt: FIXED_NOW,
+  } });
+
+  // B. PDP — needs review (a distinct document, not yet reviewed by anyone).
+  const pdpDocument = await prisma.complianceDocument.create({ data: { id: id("document", "pdp-needs-review"), tenantId: PILOT_TENANT_ID, ownerType: "DRIVER", driverId: drivers[1].id, documentType: "PDP", issuer: "Synthetic Licensing Authority", verificationStatus: "UNVERIFIED", notes: "Synthetic UAT document; awaiting OCR review." } });
+  const pdpMedia = await createSyntheticDocumentMedia(prisma, "COMPLIANCE_DOCUMENT", pdpDocument.id, admin.id, "doc-pdp-needs-review", "OTHER_DOCUMENT");
+  await prisma.complianceDocument.update({ where: { id: pdpDocument.id }, data: { attachmentMediaAssetId: pdpMedia.id } });
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "pdp-needs-review"), tenantId: PILOT_TENANT_ID, mediaAssetId: pdpMedia.id, providerId: "synthetic", status: "NEEDS_REVIEW",
+    documentClass: "PDP", classificationConfidence: 0.9,
+    extractedFields: [
+      { key: "pdpNumber", label: "PDP number", value: `SYN-PDP-${drivers[1].employeeNumber}`, confidence: 0.8 },
+      { key: "expiryDate", label: "Expiry date", value: "2027-05-15", confidence: 0.73 },
+    ],
+  } });
+
+  // C. Vehicle licence — confirmed with a corrected field (reuses the vehicle's existing licence document).
+  const vehicleLicenceMedia = await createSyntheticDocumentMedia(prisma, "COMPLIANCE_DOCUMENT", id("document", `vehicle-${vehicles[0].id}`), fleetManager.id, "doc-vehicle-licence-corrected", "OTHER_DOCUMENT");
+  await prisma.complianceDocument.update({ where: { id: id("document", `vehicle-${vehicles[0].id}`) }, data: { attachmentMediaAssetId: vehicleLicenceMedia.id, documentNumber: `SYN-${vehicles[0].registrationNumber}-CORRECTED` } });
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "vehicle-licence-corrected"), tenantId: PILOT_TENANT_ID, mediaAssetId: vehicleLicenceMedia.id, providerId: "synthetic", status: "CONFIRMED",
+    documentClass: "VEHICLE_LICENCE", classificationConfidence: 0.9,
+    extractedFields: [
+      { key: "documentNumber", label: "Licence disc number", value: `SYN-${vehicles[0].registrationNumber}`, confidence: 0.78 },
+      { key: "expiryDate", label: "Expiry date", value: "2028-06-30", confidence: 0.71 },
+    ],
+    reviewDecisions: { documentNumber: { decision: "CORRECT", value: `SYN-${vehicles[0].registrationNumber}-CORRECTED` }, expiryDate: { decision: "CONFIRM" } },
+    reviewedByUserId: fleetManager.id, reviewedAt: FIXED_NOW,
+  } });
+
+  // D. Roadworthy certificate — confirmed, deliberately expiring soon (exercises the expiring-document view).
+  const roadworthyDocument = await prisma.complianceDocument.create({ data: { id: id("document", "roadworthy-expiring"), tenantId: PILOT_TENANT_ID, ownerType: "VEHICLE", vehicleId: vehicles[1].id, documentType: "ROADWORTHY_CERTIFICATE", documentNumber: `SYN-RW-${vehicles[1].registrationNumber}`, issuer: "Synthetic Testing Station", expiryDate: soon, verificationStatus: "VERIFIED", verifiedById: fleetManager.id, verifiedAt: FIXED_NOW, notes: "Synthetic UAT document; confirmed via OCR review." } });
+  const roadworthyMedia = await createSyntheticDocumentMedia(prisma, "COMPLIANCE_DOCUMENT", roadworthyDocument.id, fleetManager.id, "doc-roadworthy-expiring", "OTHER_DOCUMENT");
+  await prisma.complianceDocument.update({ where: { id: roadworthyDocument.id }, data: { attachmentMediaAssetId: roadworthyMedia.id } });
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "roadworthy-expiring"), tenantId: PILOT_TENANT_ID, mediaAssetId: roadworthyMedia.id, providerId: "synthetic", status: "CONFIRMED",
+    documentClass: "ROADWORTHY_CERTIFICATE", classificationConfidence: 0.9,
+    extractedFields: [
+      { key: "documentNumber", label: "Certificate number", value: `SYN-RW-${vehicles[1].registrationNumber}`, confidence: 0.76 },
+      { key: "expiryDate", label: "Expiry date", value: soon.toISOString().slice(0, 10), confidence: 0.68 },
+    ],
+    reviewDecisions: { documentNumber: { decision: "CONFIRM" }, expiryDate: { decision: "CONFIRM" } },
+    reviewedByUserId: fleetManager.id, reviewedAt: FIXED_NOW,
+  } });
+
+  // E. Delivery note — matched to its movement (vehicle registration agrees with the movement it's attached to).
+  const deliveryNoteMatchedMedia = await createSyntheticDocumentMedia(prisma, "MOVEMENT_DOCUMENT", movements[0].id, dispatch.id, "doc-delivery-note-matched", "DELIVERY_DOCUMENT");
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "delivery-note-matched"), tenantId: PILOT_TENANT_ID, mediaAssetId: deliveryNoteMatchedMedia.id, providerId: "synthetic", status: "NEEDS_REVIEW",
+    documentClass: "DELIVERY_NOTE", classificationConfidence: 0.85,
+    extractedFields: [
+      { key: "deliveryNoteNumber", label: "Delivery note number", value: "SYN-DN-000101", confidence: 0.7 },
+      { key: "vehicleRegistration", label: "Vehicle registration", value: vehicles[0].registrationNumber, confidence: 0.72 },
+      { key: "purchaseOrderReference", label: "PO / order reference", value: "SYN-PO-4501", confidence: 0.68 },
+      { key: "date", label: "Date", value: FIXED_NOW.toISOString().slice(0, 10), confidence: 0.6 },
+    ],
+    lineItems: [{ description: "Synthetic cargo item A", quantity: "4", unit: "pallets" }],
+    movementMatchCheck: { matches: true, reasons: [`Extracted vehicle registration ${vehicles[0].registrationNumber} matches this movement's vehicle.`] },
+  } });
+
+  // F. Delivery note — ambiguous (extracted vehicle registration disagrees with the movement it's attached to; never auto-reassigned).
+  const deliveryNoteMismatchMedia = await createSyntheticDocumentMedia(prisma, "MOVEMENT_DOCUMENT", movements[1].id, dispatch.id, "doc-delivery-note-mismatch", "DELIVERY_DOCUMENT");
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "delivery-note-mismatch"), tenantId: PILOT_TENANT_ID, mediaAssetId: deliveryNoteMismatchMedia.id, providerId: "synthetic", status: "NEEDS_REVIEW",
+    documentClass: "DELIVERY_NOTE", classificationConfidence: 0.85,
+    extractedFields: [
+      { key: "deliveryNoteNumber", label: "Delivery note number", value: "SYN-DN-000102", confidence: 0.7 },
+      { key: "vehicleRegistration", label: "Vehicle registration", value: vehicles[9].registrationNumber, confidence: 0.72 },
+      { key: "purchaseOrderReference", label: "PO / order reference", value: "SYN-PO-4502", confidence: 0.68 },
+      { key: "date", label: "Date", value: FIXED_NOW.toISOString().slice(0, 10), confidence: 0.6 },
+    ],
+    lineItems: [{ description: "Synthetic cargo item B", quantity: "2", unit: "boxes" }],
+    movementMatchCheck: { matches: false, reasons: [`Extracted vehicle registration ${vehicles[9].registrationNumber} does not match this movement's vehicle ${vehicles[1].registrationNumber}.`] },
+  } });
+
+  // G. Service invoice — confirmed, with the authoritative Vehicle write-back reflected (nextServiceDate/odometerReading).
+  const serviceInvoiceDocument = await prisma.complianceDocument.create({ data: { id: id("document", "service-invoice-confirmed"), tenantId: PILOT_TENANT_ID, ownerType: "VEHICLE", vehicleId: vehicles[2].id, documentType: "SERVICE_INVOICE", documentNumber: "SYN-SI-90031", issuer: "Synthetic Workshop", verificationStatus: "VERIFIED", verifiedById: fleetManager.id, verifiedAt: FIXED_NOW, notes: "Synthetic UAT document; confirmed via OCR review." } });
+  const serviceInvoiceMedia = await createSyntheticDocumentMedia(prisma, "COMPLIANCE_DOCUMENT", serviceInvoiceDocument.id, fleetManager.id, "doc-service-invoice-confirmed", "OTHER_DOCUMENT");
+  await prisma.complianceDocument.update({ where: { id: serviceInvoiceDocument.id }, data: { attachmentMediaAssetId: serviceInvoiceMedia.id } });
+  await prisma.vehicle.update({ where: { id: vehicles[2].id }, data: { nextServiceDate: new Date("2027-01-15T00:00:00.000Z"), odometerReading: 12500 } });
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "service-invoice-confirmed"), tenantId: PILOT_TENANT_ID, mediaAssetId: serviceInvoiceMedia.id, providerId: "synthetic", status: "CONFIRMED",
+    documentClass: "SERVICE_INVOICE", classificationConfidence: 0.88,
+    extractedFields: [
+      { key: "workshop", label: "Workshop / vendor", value: "Synthetic Workshop", confidence: 0.6 },
+      { key: "invoiceReference", label: "Invoice reference", value: "SYN-SI-90031", confidence: 0.7 },
+      { key: "vehicleRegistration", label: "Vehicle registration", value: vehicles[2].registrationNumber, confidence: 0.72 },
+      { key: "odometer", label: "Odometer at service", value: "12500", confidence: 0.6 },
+      { key: "nextServiceDate", label: "Next service date", value: "2027-01-15", confidence: 0.55 },
+    ],
+    reviewDecisions: { workshop: { decision: "CONFIRM" }, invoiceReference: { decision: "CONFIRM" }, odometer: { decision: "CONFIRM" }, nextServiceDate: { decision: "CONFIRM" } },
+    reviewedByUserId: fleetManager.id, reviewedAt: FIXED_NOW,
+  } });
+
+  // H. Fuel receipt — confirmed (deliberately no accounting/Vehicle write-back — only the document's own reference is stored).
+  const fuelReceiptDocument = await prisma.complianceDocument.create({ data: { id: id("document", "fuel-receipt-confirmed"), tenantId: PILOT_TENANT_ID, ownerType: "VEHICLE", vehicleId: vehicles[3].id, documentType: "FUEL_RECEIPT", documentNumber: "SYN-FR-70021", issuer: "Synthetic Fuel Station", verificationStatus: "VERIFIED", verifiedById: fleetManager.id, verifiedAt: FIXED_NOW, notes: "Synthetic UAT document; confirmed via OCR review." } });
+  const fuelReceiptMedia = await createSyntheticDocumentMedia(prisma, "COMPLIANCE_DOCUMENT", fuelReceiptDocument.id, fleetManager.id, "doc-fuel-receipt-confirmed", "OTHER_DOCUMENT");
+  await prisma.complianceDocument.update({ where: { id: fuelReceiptDocument.id }, data: { attachmentMediaAssetId: fuelReceiptMedia.id } });
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "fuel-receipt-confirmed"), tenantId: PILOT_TENANT_ID, mediaAssetId: fuelReceiptMedia.id, providerId: "synthetic", status: "CONFIRMED",
+    documentClass: "FUEL_RECEIPT", classificationConfidence: 0.85,
+    extractedFields: [
+      { key: "supplier", label: "Supplier", value: "Synthetic Fuel Station", confidence: 0.6 },
+      { key: "receiptReference", label: "Receipt / invoice number", value: "SYN-FR-70021", confidence: 0.68 },
+      { key: "litres", label: "Litres", value: "62.4", confidence: 0.6 },
+      { key: "amount", label: "Amount", value: "1240.50", confidence: 0.6 },
+      { key: "vehicleRegistration", label: "Vehicle registration", value: vehicles[3].registrationNumber, confidence: 0.7 },
+    ],
+    reviewDecisions: { supplier: { decision: "CONFIRM" }, receiptReference: { decision: "CONFIRM" } },
+    reviewedByUserId: fleetManager.id, reviewedAt: FIXED_NOW,
+  } });
+
+  // I. Unknown / unsupported document — never lost, just uncategorised, kept searchable for manual filing.
+  const unknownDocument = await prisma.complianceDocument.create({ data: { id: id("document", "unknown-unsupported"), tenantId: PILOT_TENANT_ID, ownerType: "DRIVER", driverId: drivers[2].id, documentType: "OTHER", verificationStatus: "UNVERIFIED", notes: "Synthetic UAT document; OCR could not classify it, filed for manual review." } });
+  const unknownMedia = await createSyntheticDocumentMedia(prisma, "COMPLIANCE_DOCUMENT", unknownDocument.id, admin.id, "doc-unknown-unsupported", "OTHER_DOCUMENT");
+  await prisma.complianceDocument.update({ where: { id: unknownDocument.id }, data: { attachmentMediaAssetId: unknownMedia.id } });
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "unknown-unsupported"), tenantId: PILOT_TENANT_ID, mediaAssetId: unknownMedia.id, providerId: "synthetic", status: "UNSUPPORTED",
+    documentClass: "UNKNOWN", classificationConfidence: null, extractedFields: [],
+  } });
+
+  // J. Extraction failure — the document exists and is safely stored; only automated reading failed.
+  const failedDocument = await prisma.complianceDocument.create({ data: { id: id("document", "extraction-failed"), tenantId: PILOT_TENANT_ID, ownerType: "VEHICLE", vehicleId: vehicles[4].id, documentType: "OTHER", verificationStatus: "UNVERIFIED", notes: "Synthetic UAT document; automated extraction failed, filed for manual review." } });
+  const failedMedia = await createSyntheticDocumentMedia(prisma, "COMPLIANCE_DOCUMENT", failedDocument.id, admin.id, "doc-extraction-failed", "OTHER_DOCUMENT");
+  await prisma.complianceDocument.update({ where: { id: failedDocument.id }, data: { attachmentMediaAssetId: failedMedia.id } });
+  await prisma.documentExtraction.create({ data: {
+    id: id("document-extraction", "extraction-failed"), tenantId: PILOT_TENANT_ID, mediaAssetId: failedMedia.id, providerId: "synthetic", status: "FAILED",
+    failureReason: "Synthetic failure: the document image was unreadable (deterministic UAT fixture).",
+  } });
+
   const analyticsRule = await prisma.analyticsRule.create({ data: { id: id("analytics-rule", 1), tenantId: PILOT_TENANT_ID, code: "SYNTHETIC_PILOT_REVIEW", label: "Synthetic pilot review signals", description: "Deterministic UAT-only rule; never an accusation.", evaluationPeriodDays: 30, minimumOccurrenceCount: 2, severity: "MEDIUM", operatingHourStart: "06:00", operatingHourEnd: "20:00", configuredByUserId: admin.id, configuredAt: FIXED_NOW } });
   const indicatorSpecs = [
     ["late", "Late return requires explanation", "MOCK", "REVIEWED", movements[1].id, null],
@@ -483,7 +671,7 @@ export async function verifyPilotTenant(prisma: PrismaClient) {
   const tenant = await prisma.tenant.findUnique({ where: { slug: PILOT_TENANT_SLUG }, select: { id: true, slug: true, name: true, status: true, subscriptionStatus: true } });
   if (!tenant) throw new Error("Synthetic pilot tenant is not seeded.");
   assertPilotTenantIdentity(tenant);
-  const [sites, gates, users, drivers, vehicles, complianceDocuments, movements, gateEvents, reconciliations, exceptions, investigations, analyticsIndicators, trackerVehicleMappings, telematicsEvents, manualGpsConfirmations, driverVehicleAssignments, biometrics, syntheticBiometrics, activeBiometrics, revokedBiometrics, biometricAttempts, syntheticBiometricAttempts, manualFallbacks, deliverableEmails, heldEvidence, externalGrants, approvedGuards, pendingGuards, expiringDocuments, resolvedExceptions, onboarding, truckCapacities, distinctCategories] = await Promise.all([
+  const [sites, gates, users, drivers, vehicles, complianceDocuments, movements, gateEvents, reconciliations, exceptions, investigations, analyticsIndicators, trackerVehicleMappings, telematicsEvents, manualGpsConfirmations, driverVehicleAssignments, biometrics, syntheticBiometrics, activeBiometrics, revokedBiometrics, biometricAttempts, syntheticBiometricAttempts, manualFallbacks, deliverableEmails, heldEvidence, externalGrants, approvedGuards, pendingGuards, expiringDocuments, resolvedExceptions, onboarding, truckCapacities, distinctCategories, documentExtractions, confirmedDocumentExtractions, needsReviewDocumentExtractions] = await Promise.all([
     prisma.site.count({ where: { tenantId: tenant.id } }), prisma.gate.count({ where: { tenantId: tenant.id } }), prisma.user.count({ where: { tenantId: tenant.id } }),
     prisma.driver.count({ where: { tenantId: tenant.id } }), prisma.vehicle.count({ where: { tenantId: tenant.id } }), prisma.complianceDocument.count({ where: { tenantId: tenant.id } }),
     prisma.movementAuthorisation.count({ where: { tenantId: tenant.id } }), prisma.gateEvent.count({ where: { tenantId: tenant.id } }), prisma.reconciliation.count({ where: { tenantId: tenant.id } }), prisma.exception.count({ where: { tenantId: tenant.id } }),
@@ -505,6 +693,9 @@ export async function verifyPilotTenant(prisma: PrismaClient) {
     prisma.tenantOnboarding.findUnique({ where: { tenantId: tenant.id } }),
     prisma.vehicle.findMany({ where: { tenantId: tenant.id, category: "TRUCK" }, select: { carryingCapacityTonnes: true }, orderBy: { carryingCapacityTonnes: "asc" } }),
     prisma.vehicle.groupBy({ by: ["category"], where: { tenantId: tenant.id }, _count: { _all: true } }),
+    prisma.documentExtraction.count({ where: { tenantId: tenant.id } }),
+    prisma.documentExtraction.count({ where: { tenantId: tenant.id, status: "CONFIRMED" } }),
+    prisma.documentExtraction.count({ where: { tenantId: tenant.id, status: "NEEDS_REVIEW" } }),
   ]);
   const counts = { sites, gates, users, drivers, vehicles, complianceDocuments, movements, gateEvents, reconciliations, exceptions, investigations, analyticsIndicators, trackerVehicleMappings, telematicsEvents, manualGpsConfirmations, driverVehicleAssignments };
   for (const [key, expected] of Object.entries(PILOT_EXPECTED_COUNTS)) {
@@ -515,7 +706,8 @@ export async function verifyPilotTenant(prisma: PrismaClient) {
     biometricAttempts !== 4 || syntheticBiometricAttempts !== biometricAttempts || manualFallbacks !== 1 ||
     deliverableEmails !== 0 || heldEvidence < 1 || externalGrants !== 1 || approvedGuards !== 1 || pendingGuards !== 1 ||
     expiringDocuments < 3 || resolvedExceptions < 1 || !onboarding?.completedAt || onboarding.declaredFleetSize !== 18 ||
-    !truckCapacities.some((vehicle) => vehicle.carryingCapacityTonnes === 8) || !truckCapacities.some((vehicle) => vehicle.carryingCapacityTonnes === 18) || distinctCategories.length < 8
+    !truckCapacities.some((vehicle) => vehicle.carryingCapacityTonnes === 8) || !truckCapacities.some((vehicle) => vehicle.carryingCapacityTonnes === 18) || distinctCategories.length < 8 ||
+    documentExtractions !== 10 || confirmedDocumentExtractions !== 5 || needsReviewDocumentExtractions !== 3
   ) throw new Error("Pilot privacy/access invariants failed.");
   return {
     tenant: { ...tenant, synthetic: true },
@@ -535,6 +727,9 @@ export async function verifyPilotTenant(prisma: PrismaClient) {
       completedOnboarding: true,
       distinctVehicleCategories: distinctCategories.length,
       truckCapacitiesTonnes: truckCapacities.map((vehicle) => vehicle.carryingCapacityTonnes),
+      documentExtractions,
+      confirmedDocumentExtractions,
+      needsReviewDocumentExtractions,
       providers: "synthetic/mock/no-op/disabled",
     },
   };

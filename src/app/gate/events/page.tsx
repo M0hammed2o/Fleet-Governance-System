@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 type GateEventStatus =
   | "EXPECTED"
@@ -52,7 +53,7 @@ const STATUS_FILTERS: Array<GateEventStatus | "ALL"> = [
 interface GateEventRow {
   id: string;
   status: GateEventStatus;
-  direction: "IN" | "OUT";
+  direction: "ENTRY" | "EXIT";
   createdAt: string;
   vehicle: { registrationNumber: string };
   driver: { name: string };
@@ -146,7 +147,7 @@ export default function GateEventsPage() {
                       <td className="py-2">{event.vehicle?.registrationNumber ?? "—"}</td>
                       <td className="py-2">{event.driver?.name ?? "—"}</td>
                       <td className="py-2">{event.gate?.name ?? "—"}</td>
-                      <td className="py-2">{event.direction === "IN" ? "Entry" : "Exit"}</td>
+                      <td className="py-2">{humanizeStatus(event.direction)}</td>
                       <td className="py-2">
                         <span className={STATUS_STYLE[event.status]}>{STATUS_LABEL[event.status] ?? event.status}</span>
                       </td>

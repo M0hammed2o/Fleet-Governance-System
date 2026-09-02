@@ -41,7 +41,11 @@ export const PILOT_EXPECTED_COUNTS = {
   users: 11,
   drivers: 15,
   vehicles: 15,
-  complianceDocuments: 30,
+  // 30 auto-generated (one DRIVER_LICENCE per driver, one VEHICLE_LICENCE
+  // per vehicle) + 6 from the WS13 document/OCR demo scenarios (PDP,
+  // ROADWORTHY_CERTIFICATE, SERVICE_INVOICE, FUEL_RECEIPT, and two OTHER
+  // documents for the unknown/extraction-failure scenarios).
+  complianceDocuments: 36,
   movements: 9,
   gateEvents: 14,
   reconciliations: 5,
