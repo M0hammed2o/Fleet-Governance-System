@@ -58,6 +58,7 @@ export default function DocumentsPage() {
   const [movementQuery, setMovementQuery] = useState("");
   const [movementCandidates, setMovementCandidates] = useState<MovementCandidate[]>([]);
   const [selectedMovement, setSelectedMovement] = useState<MovementCandidate | null>(null);
+  const [ownerSearch, setOwnerSearch] = useState("");
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => { queueMicrotask(() => setNow(Date.now())); }, []);
 
@@ -113,6 +114,24 @@ export default function DocumentsPage() {
     }, 300);
     return () => clearTimeout(handle);
   }, [uploadKind, movementQuery]);
+
+  // The initial load() only fetches the first 100 drivers/vehicles (by
+  // name) to populate this dropdown cheaply on page load — a tenant with
+  // more than that can have a driver/vehicle whose name sorts past that
+  // page and never appear. Typing a search re-fetches a matching page from
+  // the same search-capable endpoint the list pages already use, so any
+  // driver/vehicle can be found regardless of total fleet size.
+  useEffect(() => {
+    if (uploadKind === "DELIVERY_NOTE" || ownerSearch.trim().length < 2) return;
+    const handle = setTimeout(() => {
+      const endpoint = uploadKind === "DRIVER" ? "/api/drivers" : "/api/vehicles";
+      fetch(`${endpoint}?search=${encodeURIComponent(ownerSearch)}&pageSize=50`)
+        .then((r) => (r.ok ? r.json() : { items: [] }))
+        .then((data) => (uploadKind === "DRIVER" ? setDrivers(data.items ?? []) : setVehicles(data.items ?? [])))
+        .catch(() => {});
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [uploadKind, ownerSearch]);
 
   async function handleUpload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -221,6 +240,12 @@ export default function DocumentsPage() {
             {uploadKind !== "DELIVERY_NOTE" ? (
               <>
                 <label className="text-sm font-medium">{uploadKind === "DRIVER" ? "Driver" : "Vehicle"}
+                  <input
+                    value={ownerSearch}
+                    onChange={(e) => setOwnerSearch(e.target.value)}
+                    placeholder={`Search by name to narrow the list below…`}
+                    className={`${field} mb-1`}
+                  />
                   <select name="ownerId" required className={field}>
                     <option value="">Select {uploadKind === "DRIVER" ? "a driver" : "a vehicle"}</option>
                     {(uploadKind === "DRIVER" ? drivers : vehicles).map((item) => (

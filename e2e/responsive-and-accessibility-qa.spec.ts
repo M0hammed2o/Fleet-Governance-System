@@ -75,6 +75,11 @@ test("Document Centre and OCR review are usable at phone and tablet width", asyn
 
   await page.setViewportSize(QA_VIEWPORTS[0]);
   // "A driver document" is the default selected upload type — no tab click needed.
+  // The owner dropdown only loads the first 100 drivers by name on page
+  // load; searching re-fetches a matching page so this driver is findable
+  // regardless of how many others already exist in this shared tenant.
+  await page.getByPlaceholder("Search by name to narrow the list below…").fill(`QA Responsive Driver ${suffix}`);
+  await expect(page.locator('select[name="ownerId"] option', { hasText: `QA Responsive Driver ${suffix}` })).toBeAttached({ timeout: 10_000 });
   await page.locator('select[name="ownerId"]').selectOption({ label: `QA Responsive Driver ${suffix}` });
   await page.locator('select[name="documentType"]').selectOption("DRIVER_LICENCE");
   const jpegBytes = Buffer.from(
