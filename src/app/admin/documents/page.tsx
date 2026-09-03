@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { extractionStatusLabel, documentClassLabel } from "@/lib/documents/status-labels";
 
 type Option = { id: string; name?: string; registrationNumber?: string };
@@ -61,24 +61,43 @@ export default function DocumentsPage() {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => { queueMicrotask(() => setNow(Date.now())); }, []);
 
+  // Guards against an out-of-order response overwriting fresher state — two
+  // overlapping load() calls (e.g. React StrictMode's dev-only double-invoke
+  // of this mount effect, or a quick re-trigger via onReviewed/onChanged
+  // while a prior call is still in flight) can resolve in either order;
+  // without this, a slower *earlier* call finishing last would silently
+  // revert the list to what it looked like before a just-confirmed upload.
+  const latestLoadId = useRef(0);
+
   const load = useCallback(async () => {
+    const loadId = ++latestLoadId.current;
     setLoading(true);
     setError(null);
     try {
+      // A visitor arriving here from a movement's "Review" link (e.g.
+      // Dispatch and Logistics Officer) may hold movement:VIEW without
+      // complianceDocument:VIEW — a real, permission-correct combination.
+      // /api/compliance-documents/expiring-soon is compliance-only and
+      // legitimately 403s for them; that must never take down the rest of
+      // this shared page (their movement-document extractions included), so
+      // it degrades to an empty list on failure exactly like drivers/
+      // vehicles already do, instead of throwing inside the same Promise.all.
       const [extractionsRes, expiringRes, driversRes, vehiclesRes] = await Promise.all([
         requestJson("/api/documents/extractions"),
-        requestJson("/api/compliance-documents/expiring-soon"),
+        fetch("/api/compliance-documents/expiring-soon").then((r) => (r.ok ? r.json() : { documents: [] })),
         fetch("/api/drivers?pageSize=100").then((r) => (r.ok ? r.json() : { items: [] })),
         fetch("/api/vehicles?pageSize=100").then((r) => (r.ok ? r.json() : { items: [] })),
       ]);
+      if (loadId !== latestLoadId.current) return;
       setExtractions(extractionsRes.extractions);
       setExpiring(expiringRes.documents ?? []);
       setDrivers(driversRes.items ?? []);
       setVehicles(vehiclesRes.items ?? []);
     } catch (cause) {
+      if (loadId !== latestLoadId.current) return;
       setError(cause instanceof Error ? cause.message : "Documents could not be loaded.");
     } finally {
-      setLoading(false);
+      if (loadId === latestLoadId.current) setLoading(false);
     }
   }, []);
 
