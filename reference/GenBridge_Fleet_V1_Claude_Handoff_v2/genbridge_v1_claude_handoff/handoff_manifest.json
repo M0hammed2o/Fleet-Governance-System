@@ -1,0 +1,25 @@
+{
+  "package": "GenBridge Fleet Governance V1 Claude Handoff",
+  "contents": [
+    "START_HERE.md",
+    "CLAUDE_AUTONOMOUS_IMPLEMENTATION_PROMPT.md",
+    "V1_PRODUCT_REQUIREMENTS.md",
+    "design_handoff_genbridge_design_system/",
+    "reference_images/control_room_design_system_reference.png"
+  ],
+  "notes": "Approved design-system handoff + autonomous Pilot V1 implementation brief. No production credentials included.",
+  "pricing": {
+    "base_monthly_zar": 3999,
+    "included_users": 5,
+    "active_vehicle_monthly_zar": 129,
+    "additional_user_monthly_zar": 79
+  },
+  "usage_defaults": {
+    "active_storage_gb": 25,
+    "monthly_transfer_gb": 100
+  },
+  "mobile": [
+    "Owner experience",
+    "Staff role-aware experience"
+  ]
+}

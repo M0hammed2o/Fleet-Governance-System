@@ -1,0 +1,146 @@
+/* GenBridge Fleet Governance — design tokens
+ * Target: Tailwind CSS v4 (the repo already uses `@import "tailwindcss"` + `@theme inline`)
+ * Drop this into src/app/globals.css, replacing the current :root/@theme block.
+ * Light mode is primary. Dark counterparts are reserved but not yet defined.
+ */
+
+:root {
+  /* ── Surface ─────────────────────────────────────────────── */
+  --gb-canvas:        #F4F5F4; /* page behind every panel */
+  --gb-panel:         #FFFFFF; /* cards, tables, drawers */
+  --gb-sunken:        #FAFAF9; /* table headers, group rows, footers */
+  --gb-raised:        #EFF1F1; /* inline notes, disabled fills, chart tracks */
+
+  /* Dark chrome — nav rail, gate terminal ground */
+  --gb-chrome-900:    #14181B;
+  --gb-chrome-800:    #1F252A;
+  --gb-chrome-700:    #262D34;
+  --gb-chrome-600:    #3B444C;
+
+  /* ── Ink ─────────────────────────────────────────────────── */
+  --gb-ink:           #14181B; /* primary text and figures */
+  --gb-ink-2:         #4A5157; /* body detail, secondary rows */
+  --gb-ink-3:         #63696D; /* labels, meta, placeholders — 5.30:1 on white, 4.62:1 on canvas */
+  --gb-ink-inv:       #FFFFFF;
+  --gb-ink-inv-2:     #C9CDCF; /* body text on charcoal */
+  --gb-ink-inv-3:     #868C91; /* meta on charcoal — 5.4:1 on chrome-900 */
+
+  /* ── Brand & accent ─────────────────────────────────────── */
+  --gb-brand:         #0E4A4F; /* petrol teal · identity, active nav, print */
+  --gb-brand-hi:      #14636A; /* hover on brand surfaces */
+  --gb-brand-line:    #17747A; /* borders on brand fills */
+  --gb-accent:        #0F7178; /* THE primary action colour · 4.9:1 with white text */
+  --gb-accent-hover:  #0B5B61;
+  --gb-accent-tint:   #E4F0F1; /* selected row, active tab ground */
+  --gb-accent-tint-line: #B6D4D6;
+  --gb-accent-on-tint:#0B4F55; /* text on accent-tint */
+  --gb-accent-bright: #35A0A6; /* active-nav rule on charcoal only */
+  --gb-accent-mid:    #4E8A8E; /* chart series */
+  --gb-row-selected:  #F1F7F7;
+
+  /* ── Line ────────────────────────────────────────────────── */
+  --gb-line:          #E3E5E5; /* default border, every panel */
+  --gb-line-soft:     #EDEEEE; /* row dividers inside a panel */
+  --gb-line-strong:   #CDD1D1; /* section rules, input border, dashed drops */
+  --gb-line-dark:     #333A40; /* borders on charcoal chrome */
+
+  /* ── Status ──────────────────────────────────────────────── */
+  /* Each status has: tint (bg), dark (text on tint), strong (dot / solid fill / rule) */
+  --gb-ok-tint:       #E6F4EF;
+  --gb-ok-dark:       #06664A;
+  --gb-ok-strong:     #0A7D5C;
+  --gb-ok-line:       #A7DCC8;
+
+  --gb-warn-tint:     #FDF2E3;
+  --gb-warn-dark:     #8A4B00;
+  --gb-warn-strong:   #B26A00;
+  --gb-warn-line:     #EAC98F;
+
+  --gb-crit-tint:     #FBEAE8;
+  --gb-crit-dark:     #A81E12;
+  --gb-crit-strong:   #C22A1C;
+  --gb-crit-line:     #F0B6AE;
+
+  --gb-pending-tint:  #E8F0FB;
+  --gb-pending-dark:  #1B4E8A;
+  --gb-pending-strong:#1B63B5;
+
+  --gb-review-tint:   #EEEAFB;
+  --gb-review-dark:   #4B31A8;
+  --gb-review-strong: #5B3FC4;
+  --gb-review-line:   #C9BEEF;
+
+  --gb-out-tint:      #E9EDF4;
+  --gb-out-dark:      #24406B;
+  --gb-out-strong:    #2F4B6E;
+
+  --gb-neutral-tint:  #EFF1F4;
+  --gb-neutral-dark:  #5A6065;
+  --gb-neutral-strong:#6E7478;
+
+  /* ── Space (4px base, six steps, nothing between) ───────── */
+  --gb-space-xs:  4px;   /* icon to label */
+  --gb-space-sm:  8px;   /* inside a badge, chip gap */
+  --gb-space-md:  12px;  /* between cards, form rows */
+  --gb-space-lg:  16px;  /* card padding */
+  --gb-space-xl:  24px;  /* page gutter, section gap */
+  --gb-space-2xl: 32px;  /* between major sections */
+
+  /* ── Radius ─────────────────────────────────────────────── */
+  --gb-radius-badge:   3px;
+  --gb-radius-control: 6px;
+  --gb-radius-panel:   8px;
+  --gb-radius-overlay: 10px;
+  --gb-radius-pill:    999px;
+
+  /* ── Elevation ──────────────────────────────────────────── */
+  --gb-e0: none;
+  --gb-e1: 0 1px 2px rgba(20,24,27,.07);            /* raised card */
+  --gb-e2: 0 6px 18px -4px rgba(20,24,27,.16);      /* popover, toast, command palette */
+  --gb-e3: 0 22px 48px -12px rgba(20,24,27,.30);    /* modal, drawer */
+
+  /* ── Control heights ────────────────────────────────────── */
+  --gb-h-sm:   28px; /* inside table rows */
+  --gb-h-md:   34px; /* default */
+  --gb-h-input:36px;
+  --gb-h-lg:   44px; /* mobile primary — absolute minimum touch target */
+  --gb-h-gate: 60px; /* gatehouse primary action */
+
+  /* ── Focus ──────────────────────────────────────────────── */
+  --gb-focus-ring:  0 0 0 2px #0F7178;
+  --gb-focus-inset: rgba(15,113,120,.22);
+
+  /* ── Type ───────────────────────────────────────────────── */
+  --gb-font-sans: Archivo, Helvetica, Arial, sans-serif;
+  --gb-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* Tailwind v4 bridge — exposes the tokens as utilities (bg-canvas, text-ink-3, etc.) */
+@theme inline {
+  --color-canvas:      var(--gb-canvas);
+  --color-panel:       var(--gb-panel);
+  --color-sunken:      var(--gb-sunken);
+  --color-raised:      var(--gb-raised);
+  --color-chrome-900:  var(--gb-chrome-900);
+  --color-chrome-800:  var(--gb-chrome-800);
+  --color-chrome-700:  var(--gb-chrome-700);
+  --color-ink:         var(--gb-ink);
+  --color-ink-2:       var(--gb-ink-2);
+  --color-ink-3:       var(--gb-ink-3);
+  --color-ink-inv-2:   var(--gb-ink-inv-2);
+  --color-ink-inv-3:   var(--gb-ink-inv-3);
+  --color-brand:       var(--gb-brand);
+  --color-accent:      var(--gb-accent);
+  --color-accent-hover:var(--gb-accent-hover);
+  --color-accent-tint: var(--gb-accent-tint);
+  --color-line:        var(--gb-line);
+  --color-line-soft:   var(--gb-line-soft);
+  --color-line-strong: var(--gb-line-strong);
+  --color-line-dark:   var(--gb-line-dark);
+  --font-sans:         var(--gb-font-sans);
+  --font-mono:         var(--gb-font-mono);
+  --radius-panel:      var(--gb-radius-panel);
+  --shadow-e1:         var(--gb-e1);
+  --shadow-e2:         var(--gb-e2);
+  --shadow-e3:         var(--gb-e3);
+}

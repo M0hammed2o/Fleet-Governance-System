@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F4F5F4;color:#14181B;font-family:Archivo,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:#0F7178;text-decoration:none}
+  a:hover{color:#0B5B61;text-decoration:underline}
+  h1,h2,h3,p{margin:0}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:#CDD1D1;border-radius:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  @keyframes gbShimmer{0%{background-position:-320px 0}100%{background-position:320px 0}}
+  @keyframes gbSpin{to{transform:rotate(360deg)}}
+  @keyframes gbPulse{0%,100%{opacity:1}50%{opacity:.35}}
+</style>
+</helmet>
+
+<div style="display:flex;align-items:flex-start;min-height:100vh;background:#F4F5F4">
+
+  <aside style="position:sticky;top:0;flex:none;width:214px;height:100vh;overflow-y:auto;background:#14181B;border-right:1px solid #333A40;display:flex;flex-direction:column">
+    <div style="flex:none;padding:16px 16px 14px;border-bottom:1px solid #262D34">
+      <div style="display:flex;align-items:center;gap:9px">
+        <div style="width:24px;height:24px;flex:none;border-radius:3px;background:#0E4A4F;border:1px solid #17747A;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600">G</div>
+        <div>
+          <div style="font-size:11px;font-weight:700;letter-spacing:.11em;color:#fff;line-height:1.1">GENBRIDGE</div>
+          <div style="font-size:9.5px;color:#868C91;line-height:1.3;margin-top:2px">Fleet Governance</div>
+        </div>
+      </div>
+      <div style="margin-top:12px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.08em;color:#868C91">DESIGN SYSTEM v0.1</div>
+    </div>
+    <nav style="flex:1;min-height:0;padding:10px 8px 20px">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:#868C91;padding:6px 9px 5px">FOUNDATIONS</div>
+      <a href="#s01" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">01</span>Colour</a>
+      <a href="#s02" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">02</span>Typography</a>
+      <a href="#s03" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">03</span>Space &amp; grid</a>
+      <a href="#s04" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">04</span>Status system</a>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:#868C91;padding:14px 9px 5px">CONTROLS</div>
+      <a href="#s05" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">05</span>Buttons</a>
+      <a href="#s06" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">06</span>Inputs &amp; forms</a>
+      <a href="#s07" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">07</span>Search &amp; filters</a>
+      <a href="#s08" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">08</span>Tabs</a>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:#868C91;padding:14px 9px 5px">DATA</div>
+      <a href="#s09" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">09</span>Tables</a>
+      <a href="#s10" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">10</span>Cards &amp; signals</a>
+      <a href="#s11" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">11</span>Charts</a>
+      <a href="#s12" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">12</span>Timeline &amp; audit</a>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:#868C91;padding:14px 9px 5px">FEEDBACK</div>
+      <a href="#s13" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">13</span>Alerts</a>
+      <a href="#s14" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">14</span>Overlays</a>
+      <a href="#s15" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">15</span>Toasts</a>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:#868C91;padding:14px 9px 5px">DOMAIN</div>
+      <a href="#s16" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">16</span>Approvals</a>
+      <a href="#s17" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">17</span>Gate verdict</a>
+      <a href="#s18" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">18</span>Documents</a>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:#868C91;padding:14px 9px 5px">SHELL &amp; STATES</div>
+      <a href="#s19" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">19</span>Navigation</a>
+      <a href="#s20" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">20</span>Empty &amp; error</a>
+      <a href="#s21" style="display:flex;gap:8px;padding:5px 9px;border-radius:4px;font-size:12px;color:#C9CDCF"><span style="font-family:'IBM Plex Mono',monospace;color:#868C91">21</span>Offline &amp; sync</a>
+    </nav>
+  </aside>
+
+  <main style="flex:1;min-width:0;padding:0 0 80px">
+
+    <div style="background:#1F252A;color:#fff;padding:34px 34px 30px;border-bottom:1px solid #333A40">
+      <div style="max-width:1120px">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#93B7B9">FOUNDATION · STAGE 3</div>
+        <h1 style="font-size:30px;font-weight:600;letter-spacing:-.02em;margin-top:10px;line-height:1.15">The GenBridge Fleet Governance design system</h1>
+        <p style="font-size:14.5px;line-height:1.55;color:#C2CFD0;margin-top:12px;max-width:720px;text-wrap:pretty">One vocabulary shared by three products — the owner command centre, the staff operations workspace, and the gatehouse terminal. Everything below is the raw material those screens are assembled from. Light mode is primary; every token has a dark counterpart reserved so gate terminals can run inverted at night.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:20px">
+          <div style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:8px 12px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#93B7B9">TYPE</div>
+            <div style="font-size:12.5px;font-weight:500;margin-top:3px">Archivo · IBM Plex Mono</div>
+          </div>
+          <div style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:8px 12px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#93B7B9">BRAND</div>
+            <div style="font-size:12.5px;font-weight:500;margin-top:3px">#0E4A4F</div>
+          </div>
+          <div style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:8px 12px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#93B7B9">ACCENT</div>
+            <div style="font-size:12.5px;font-weight:500;margin-top:3px">#0F7178</div>
+          </div>
+          <div style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:8px 12px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#93B7B9">LOCALE</div>
+            <div style="font-size:12.5px;font-weight:500;margin-top:3px">ZA · km · litres · R</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:26px 34px 0;max-width:1240px">
+
+      <section id="s01" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">01</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Colour</h2>
+          <span style="font-size:12.5px;color:#63696D">Structure is grey. Meaning is coloured. Nothing else gets a hue.</span>
+        </div>
+        <sc-for list="{{ colourGroups }}" as="grp" hint-placeholder-count="4">
+          <div style="margin-bottom:14px">
+            <div style="display:flex;align-items:baseline;gap:9px;margin-bottom:8px">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.1em;color:#4A5157">{{ grp.name }}</span>
+              <span style="font-size:12px;color:#63696D">{{ grp.note }}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:9px">
+              <sc-for list="{{ grp.tokens }}" as="t" hint-placeholder-count="5">
+                <div style="background:#fff;border:1px solid #E3E5E5;border-radius:7px;overflow:hidden">
+                  <div style="height:46px;display:flex;align-items:flex-end;padding:7px 9px;background:{{ t.hex }};border-bottom:1px solid #E3E5E5">
+                    <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;color:{{ t.on }}">{{ t.hex }}</span>
+                  </div>
+                  <div style="padding:8px 9px 9px">
+                    <div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:500;color:#14181B">{{ t.name }}</div>
+                    <div style="font-size:11px;color:#63696D;line-height:1.35;margin-top:3px">{{ t.use }}</div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <sc-if value="{{ showNotes }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:10px;background:#EFF1F1;border:1px solid #E3E5E5;border-left:3px solid #0E4A4F;border-radius:7px;padding:12px 14px;margin-top:4px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#0E4A4F;flex:none;padding-top:2px">RULE</div>
+            <p style="font-size:12.5px;line-height:1.55;color:#4A5157;text-wrap:pretty">Charcoal is the frame — the nav rail, the gate terminal ground, page chrome. Petrol teal is the only colour a button may be filled with, and the only colour an active nav item takes. Red, amber, green, navy and violet belong exclusively to the status system in section <a href="#s04">04</a>, so a red pixel on any screen always means the same thing, on every one of the three products.</p>
+          </div>
+        </sc-if>
+      </section>
+
+      <section id="s02" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">02</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Typography</h2>
+          <span style="font-size:12.5px;color:#63696D">Archivo for language. IBM Plex Mono for anything a person reads out loud or matches against a document.</span>
+        </div>
+        <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden">
+          <div style="display:flex;align-items:baseline;gap:16px;padding:16px 18px;border-bottom:1px solid #EDEEEE">
+            <div style="flex:1;min-width:0;font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.15">Fleet overview</div>
+            <div style="flex:none;width:200px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;line-height:1.5">display / 30 · 600 · -2%<br>page titles, one per screen</div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:16px;padding:14px 18px;border-bottom:1px solid #EDEEEE">
+            <div style="flex:1;min-width:0;font-size:21px;font-weight:600;letter-spacing:-.01em">Vehicles currently out</div>
+            <div style="flex:none;width:200px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;line-height:1.5">title / 21 · 600<br>section and drawer headings</div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:16px;padding:13px 18px;border-bottom:1px solid #EDEEEE">
+            <div style="flex:1;min-width:0;font-size:15px;font-weight:600">Return inspection outstanding</div>
+            <div style="flex:none;width:200px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;line-height:1.5">subtitle / 15 · 600<br>card headers, list item titles</div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:16px;padding:13px 18px;border-bottom:1px solid #EDEEEE">
+            <div style="flex:1;min-width:0;font-size:13px;line-height:1.55;color:#14181B">Body copy. Used for the sentence that explains a problem in plain language — the one a guard or an owner actually reads.</div>
+            <div style="flex:none;width:200px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;line-height:1.5">body / 13 · 400 · 1.55<br>default text</div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:16px;padding:13px 18px;border-bottom:1px solid #EDEEEE">
+            <div style="flex:1;min-width:0;font-size:11.5px;color:#4A5157;line-height:1.5">Secondary detail, timestamps in prose, helper text under a field.</div>
+            <div style="flex:none;width:200px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;line-height:1.5">small / 11.5 · 400<br>supporting text</div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:16px;padding:13px 18px;border-bottom:1px solid #EDEEEE">
+            <div style="flex:1;min-width:0;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157">Vehicles currently out</div>
+            <div style="flex:none;width:200px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;line-height:1.5">label / 10.5 · 600 · 8%<br>KPI labels, table headers</div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:16px;padding:14px 18px;border-bottom:1px solid #EDEEEE">
+            <div style="flex:1;min-width:0;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500">CA 419-762</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500">82 327 km</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500">AHTFR22G50 4 021 187</span>
+            </div>
+            <div style="flex:none;width:200px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;line-height:1.5">data / mono 15 · 500<br>registrations, VIN, odometer</div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:16px;padding:14px 18px">
+            <div style="flex:1;min-width:0;display:flex;align-items:baseline;gap:6px">
+              <span style="font-size:34px;font-weight:600;letter-spacing:-.025em;line-height:1">23</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#63696D">of 148</span>
+            </div>
+            <div style="flex:none;width:200px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;line-height:1.5">metric / 34 · 600<br>KPI figures, always with a denominator</div>
+          </div>
+        </div>
+        <sc-if value="{{ showNotes }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:10px;background:#EFF1F1;border:1px solid #E3E5E5;border-left:3px solid #0E4A4F;border-radius:7px;padding:12px 14px;margin-top:12px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#0E4A4F;flex:none;padding-top:2px">RULE</div>
+            <p style="font-size:12.5px;line-height:1.55;color:#4A5157;text-wrap:pretty">Registrations, VIN, odometer, litres, seal and container numbers, delivery note and PO references are always mono. They get compared against a physical object or a piece of paper, and mono makes a transposed character visible. Money and dates are proportional — nobody matches those character by character. On the gate terminal every mono value steps up to 19px minimum.</p>
+          </div>
+        </sc-if>
+      </section>
+
+      <section id="s03" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">03</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Space, grid, radius, elevation</h2>
+          <span style="font-size:12.5px;color:#63696D">A 4px base. Six steps. Nothing in between.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 16px 16px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:11px">Spacing scale</div>
+            <div style="display:flex;flex-direction:column;gap:7px">
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;width:52px;flex:none">4 · xs</span><div style="height:12px;width:4px;background:#0F7178;border-radius:1px"></div><span style="font-size:11.5px;color:#63696D">icon to label</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;width:52px;flex:none">8 · sm</span><div style="height:12px;width:8px;background:#0F7178;border-radius:1px"></div><span style="font-size:11.5px;color:#63696D">inside a badge, chip gap</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;width:52px;flex:none">12 · md</span><div style="height:12px;width:12px;background:#0F7178;border-radius:1px"></div><span style="font-size:11.5px;color:#63696D">between cards, form rows</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;width:52px;flex:none">16 · lg</span><div style="height:12px;width:16px;background:#0F7178;border-radius:1px"></div><span style="font-size:11.5px;color:#63696D">card padding</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;width:52px;flex:none">24 · xl</span><div style="height:12px;width:24px;background:#0F7178;border-radius:1px"></div><span style="font-size:11.5px;color:#63696D">page gutter, section gap</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;width:52px;flex:none">32 · 2xl</span><div style="height:12px;width:32px;background:#0F7178;border-radius:1px"></div><span style="font-size:11.5px;color:#63696D">between major sections</span></div>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 16px 16px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:11px">Radius &amp; elevation</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+              <div style="text-align:center"><div style="width:52px;height:38px;background:#EFF1F1;border:1px solid #E3E5E5;border-radius:3px"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;margin-top:5px">3 badge</div></div>
+              <div style="text-align:center"><div style="width:52px;height:38px;background:#EFF1F1;border:1px solid #E3E5E5;border-radius:6px"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;margin-top:5px">6 control</div></div>
+              <div style="text-align:center"><div style="width:52px;height:38px;background:#EFF1F1;border:1px solid #E3E5E5;border-radius:8px"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;margin-top:5px">8 panel</div></div>
+              <div style="text-align:center"><div style="width:52px;height:38px;background:#EFF1F1;border:1px solid #E3E5E5;border-radius:999px"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;margin-top:5px">pill chip</div></div>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap">
+              <div style="text-align:center"><div style="width:74px;height:40px;background:#fff;border:1px solid #E3E5E5;border-radius:7px"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;margin-top:6px">e0 flat</div></div>
+              <div style="text-align:center"><div style="width:74px;height:40px;background:#fff;border:1px solid #E3E5E5;border-radius:7px;box-shadow:0 1px 2px rgba(20,24,27,.07)"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;margin-top:6px">e1 raised</div></div>
+              <div style="text-align:center"><div style="width:74px;height:40px;background:#fff;border:1px solid #E3E5E5;border-radius:7px;box-shadow:0 6px 18px -4px rgba(20,24,27,.16)"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;margin-top:6px">e2 popover</div></div>
+              <div style="text-align:center"><div style="width:74px;height:40px;background:#fff;border:1px solid #E3E5E5;border-radius:7px;box-shadow:0 22px 48px -12px rgba(20,24,27,.3)"></div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;margin-top:6px">e3 overlay</div></div>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 16px 16px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:5px">Layout &amp; breakpoints</div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:11px">12 columns, 24px gutter, content capped at 1440px. The rail collapses before the content does.</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#4A5157;width:96px;flex:none">&lt; 640</span><span style="font-size:11.5px;color:#4A5157">mobile · 1 col · bottom nav</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#4A5157;width:96px;flex:none">640–1023</span><span style="font-size:11.5px;color:#4A5157">tablet · 8 col · icon rail — gate default</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#4A5157;width:96px;flex:none">1024–1439</span><span style="font-size:11.5px;color:#4A5157">laptop · 12 col · collapsed rail</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#4A5157;width:96px;flex:none">≥ 1440</span><span style="font-size:11.5px;color:#4A5157">desktop · 12 col · full rail + detail pane</span></div>
+            </div>
+            <div style="border-top:1px solid #EDEEEE;margin-top:12px;padding-top:11px">
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:7px">TOUCH TARGETS</div>
+              <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+                <div style="height:32px;display:flex;align-items:center;padding:0 11px;border:1px solid #E3E5E5;border-radius:6px;font-size:11.5px;color:#4A5157">32 desktop</div>
+                <div style="height:44px;display:flex;align-items:center;padding:0 13px;border:1px solid #E3E5E5;border-radius:6px;font-size:12px;color:#4A5157">44 mobile min</div>
+                <div style="height:56px;display:flex;align-items:center;padding:0 15px;border:1px solid #CDD1D1;border-radius:6px;font-size:13px;font-weight:500;color:#14181B">56 gate</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s04" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:8px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">04</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Status system</h2>
+          <span style="font-size:12.5px;color:#63696D">Sixteen statuses. Every one has a colour, a word, and a shape — never colour alone.</span>
+        </div>
+        <p style="font-size:12.5px;color:#4A5157;line-height:1.55;max-width:760px;margin-bottom:14px;text-wrap:pretty">Statuses are grouped by the question they answer, because the same amber can mean two very different things depending on whether you are looking at a document or a request. Grouping keeps the writing honest.</p>
+        <sc-for list="{{ statusGroups }}" as="sg" hint-placeholder-count="4">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;margin-bottom:10px;overflow:hidden">
+            <div style="display:flex;align-items:baseline;gap:9px;padding:11px 15px 10px;background:#FAFAF9;border-bottom:1px solid #EDEEEE">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.1em;color:#14181B">{{ sg.name }}</span>
+              <span style="font-size:11.5px;color:#63696D">{{ sg.question }}</span>
+            </div>
+            <sc-for list="{{ sg.items }}" as="st" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:14px;padding:10px 15px;border-bottom:1px solid #EDEEEE;flex-wrap:wrap">
+                <div style="flex:none;width:176px;display:flex;align-items:center">
+                  <span style="display:inline-flex;align-items:center;gap:6px;border-radius:3px;padding:3px 8px 3px 7px;background:{{ st.bg }};color:{{ st.fg }};border:1px solid {{ st.bd }}">
+                    <span style="width:6px;height:6px;flex:none;border-radius:{{ st.shapeRadius }};background:{{ st.dot }};transform:rotate({{ st.shapeRotate }})"></span>
+                    <span style="font-size:11px;font-weight:600;letter-spacing:.02em">{{ st.label }}</span>
+                  </span>
+                </div>
+                <div style="flex:1;min-width:200px;font-size:12.2px;color:#4A5157;line-height:1.45">{{ st.meaning }}</div>
+                <div style="flex:none;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D">{{ st.token }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-for>
+        <sc-if value="{{ showNotes }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:10px;background:#EFF1F1;border:1px solid #E3E5E5;border-left:3px solid #0E4A4F;border-radius:7px;padding:12px 14px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#0E4A4F;flex:none;padding-top:2px">RULE</div>
+            <p style="font-size:12.5px;line-height:1.55;color:#4A5157;text-wrap:pretty">The dot carries a second channel for colour-blind users and for photocopied audit packs: circle for a healthy or neutral state, diamond for something that needs a decision, square for a failure. Solid-filled badges are reserved for states that block an action — Expired, Critical, Incident, Blocked. Use the Tweaks panel to compare tinted, solid and outline treatments across all sixteen at once.</p>
+          </div>
+        </sc-if>
+      </section>
+
+      <section id="s05" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">05</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Buttons &amp; actions</h2>
+          <span style="font-size:12.5px;color:#63696D">One filled button per screen region. Everything else is quieter.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px">Hierarchy</div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:13px">Left to right is loudest to quietest. Destructive sits outside the ladder.</p>
+            <div style="display:flex;flex-wrap:wrap;gap:9px;align-items:center">
+              <button style-hover="background:#0B5B61" style-focus="outline:2px solid #0F7178;outline-offset:2px" style="height:34px;padding:0 15px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">Approve departure</button>
+              <button style-hover="background:#EFF1F1;border-color:#CDD1D1" style="height:34px;padding:0 14px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:pointer">Request change</button>
+              <button style-hover="background:#EFF1F1" style="height:34px;padding:0 11px;border:0;border-radius:6px;background:transparent;color:#4A5157;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:pointer">Cancel</button>
+              <button style-hover="text-decoration:underline" style="height:34px;padding:0 4px;border:0;background:transparent;color:#0F7178;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">View record →</button>
+            </div>
+            <div style="border-top:1px solid #EDEEEE;margin-top:14px;padding-top:13px;display:flex;flex-wrap:wrap;gap:9px;align-items:center">
+              <button style-hover="background:#FBEAE8" style="height:34px;padding:0 14px;border:1px solid #F0B6AE;border-radius:6px;background:#fff;color:#A81E12;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">Reject</button>
+              <button onClick="{{ openConfirm }}" style-hover="background:#A81E12" style="height:34px;padding:0 14px;border:0;border-radius:6px;background:#C22A1C;color:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">Block vehicle</button>
+              <button disabled="{{ true }}" style="height:34px;padding:0 14px;border:1px solid #E3E5E5;border-radius:6px;background:#EFF1F1;color:#63696D;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:not-allowed">Release load</button>
+              <span style="font-size:11px;color:#63696D">disabled always pairs with a reason nearby</span>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px">Sizes</div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:13px">The gate size exists because it gets pressed with a thumb, in sunlight, sometimes with gloves on.</p>
+            <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+              <button style="height:28px;padding:0 11px;border:1px solid #E3E5E5;border-radius:5px;background:#fff;font-family:Archivo,sans-serif;font-size:11.5px;font-weight:500;cursor:pointer;color:#14181B">sm · 28 · inside table rows</button>
+              <button style="height:34px;padding:0 14px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:pointer;color:#14181B">md · 34 · default</button>
+              <button style="height:44px;padding:0 18px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:14px;font-weight:600;cursor:pointer;color:#14181B">lg · 44 · mobile primary</button>
+              <button style-hover="background:#0B5B61" style="height:60px;width:100%;padding:0 20px;border:0;border-radius:8px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:17px;font-weight:600;letter-spacing:.01em;cursor:pointer">gate · 60 · VEHICLE OUT</button>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px">Loading &amp; split</div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:13px">A button that has been pressed says what it is doing, and stays pressed until the server answers.</p>
+            <div style="display:flex;flex-wrap:wrap;gap:9px;align-items:center">
+              <button style="height:34px;padding:0 15px;border:0;border-radius:6px;background:#0B5B61;color:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:wait;display:flex;align-items:center;gap:8px">
+                <span style="width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:gbSpin .7s linear infinite;display:block"></span>Submitting…
+              </button>
+              <div style="display:flex;height:34px;border-radius:6px;overflow:hidden">
+                <button style-hover="background:#0B5B61" style="padding:0 14px;border:0;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">Approve</button>
+                <span style="width:1px;background:rgba(255,255,255,.28)"></span>
+                <button style-hover="background:#0B5B61" style="padding:0 10px;border:0;background:#0F7178;color:#fff;font-size:9px;cursor:pointer">▾</button>
+              </div>
+              <button style-hover="background:#EFF1F1" style="width:34px;height:34px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#4A5157;font-size:13px;cursor:pointer">⋯</button>
+            </div>
+            <div style="border-top:1px solid #EDEEEE;margin-top:14px;padding-top:13px">
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:8px">FOCUS</div>
+              <p style="font-size:11.5px;color:#63696D;line-height:1.5">Every interactive element takes a 2px petrol ring at 2px offset. Tab through this page to check it — the gatehouse is often operated by keyboard.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s06" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">06</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Inputs &amp; forms</h2>
+          <span style="font-size:12.5px;color:#63696D">Labels above, units inside, errors in plain language.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:13px">Text, mono &amp; measured fields</div>
+            <div style="display:flex;flex-direction:column;gap:13px">
+              <label style="display:block">
+                <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">Vehicle display name</span>
+                <input value="Hilux — Epping delivery 03" style-focus="border-color:#0F7178;outline:2px solid rgba(15,113,120,.22);outline-offset:0" style="width:100%;height:36px;padding:0 11px;border:1px solid #CDD1D1;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:13px;color:#14181B">
+              </label>
+              <label style="display:block">
+                <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">Registration</span>
+                <input value="CA 419-762" style-focus="border-color:#0F7178;outline:2px solid rgba(15,113,120,.22)" style="width:100%;height:36px;padding:0 11px;border:1px solid #CDD1D1;border-radius:6px;background:#fff;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:500;letter-spacing:.02em;color:#14181B;text-transform:uppercase">
+                <span style="display:block;font-size:11px;color:#63696D;margin-top:5px">Mono, uppercased on entry. Matched against the licence disc.</span>
+              </label>
+              <label style="display:block">
+                <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">Return odometer</span>
+                <span style="display:flex;align-items:stretch;border:1px solid #CDD1D1;border-radius:6px;overflow:hidden;background:#fff">
+                  <input value="82 327" style="flex:1;min-width:0;height:36px;padding:0 11px;border:0;background:transparent;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:500;color:#14181B;outline:none">
+                  <span style="flex:none;display:flex;align-items:center;padding:0 11px;background:#EFF1F1;border-left:1px solid #E3E5E5;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#4A5157">km</span>
+                </span>
+                <span style="display:block;font-size:11px;color:#63696D;margin-top:5px">Departure was 82 140 km · 187 km this trip</span>
+              </label>
+              <label style="display:block">
+                <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">Assigned driver</span>
+                <span style="display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid #CDD1D1;border-radius:6px;background:#fff">
+                  <span style="width:20px;height:20px;flex:none;border-radius:50%;background:#0E4A4F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:600">SM</span>
+                  <span style="flex:1;min-width:0;font-size:13px;color:#14181B">S. Mokoena · Code EC · PDP valid</span>
+                  <span style="flex:none;font-size:9px;color:#63696D">▾</span>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:13px">States</div>
+            <div style="display:flex;flex-direction:column;gap:13px">
+              <label style="display:block">
+                <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">Expected return</span>
+                <input value="" placeholder="Select date and time" style="width:100%;height:36px;padding:0 11px;border:1px solid #CDD1D1;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:13px;color:#14181B">
+              </label>
+              <label style="display:block">
+                <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">Licence disc expiry</span>
+                <input value="2026-02-28" style="width:100%;height:36px;padding:0 11px;border:1.5px solid #C22A1C;border-radius:6px;background:#fff;font-family:'IBM Plex Mono',monospace;font-size:14px;color:#14181B">
+                <span style="display:flex;align-items:center;gap:6px;margin-top:6px">
+                  <span style="width:6px;height:6px;flex:none;background:#C22A1C;border-radius:1px"></span>
+                  <span style="font-size:11.5px;font-weight:500;color:#A81E12">This date has passed. The vehicle cannot depart until a new disc is uploaded.</span>
+                </span>
+              </label>
+              <label style="display:block">
+                <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">VIN <span style="font-weight:400;color:#63696D">· read from licence disc</span></span>
+                <span style="display:flex;align-items:center;gap:8px;height:36px;padding:0 11px;border:1px solid #E3E5E5;border-radius:6px;background:#EFF1F1">
+                  <span style="flex:1;font-family:'IBM Plex Mono',monospace;font-size:14px;color:#4A5157">AHTFR22G504021187</span>
+                  <span style="flex:none;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.06em;background:#E4F0F1;color:#0B4F55;border-radius:3px;padding:2px 6px">SCANNED</span>
+                </span>
+                <span style="display:block;font-size:11px;color:#63696D;margin-top:5px">Locked fields show where the value came from, so nobody retypes it.</span>
+              </label>
+              <div>
+                <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:7px">Load secured</span>
+                <div style="display:flex;gap:8px">
+                  <button style="flex:1;height:38px;border:1.5px solid #0F7178;border-radius:6px;background:#E4F0F1;color:#0B4F55;font-family:Archivo,sans-serif;font-size:13px;font-weight:600;cursor:pointer">Yes, checked</button>
+                  <button style-hover="border-color:#CDD1D1" style="flex:1;height:38px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#4A5157;font-family:Archivo,sans-serif;font-size:13px;font-weight:500;cursor:pointer">No</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px">Progressive disclosure</div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:13px">A company car must never walk through a truck cargo form. Sections open only when the vehicle class asks for them.</p>
+            <div style="border:1px solid #E3E5E5;border-radius:7px;overflow:hidden">
+              <div style="display:flex;align-items:center;gap:9px;padding:11px 12px;background:#FAFAF9;border-bottom:1px solid #E3E5E5">
+                <span style="width:16px;height:16px;flex:none;border-radius:4px;background:#0A7D5C;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center">✓</span>
+                <span style="flex:1;font-size:12.5px;font-weight:600">Driver &amp; vehicle</span>
+                <span style="font-size:11px;color:#63696D">4 fields</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:9px;padding:11px 12px;background:#FAFAF9;border-bottom:1px solid #E3E5E5">
+                <span style="width:16px;height:16px;flex:none;border-radius:4px;background:#0A7D5C;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center">✓</span>
+                <span style="flex:1;font-size:12.5px;font-weight:600">Odometer &amp; fuel</span>
+                <span style="font-size:11px;color:#63696D">2 fields</span>
+              </div>
+              <div style="padding:11px 12px;background:#fff;border-bottom:1px solid #E3E5E5">
+                <div style="display:flex;align-items:center;gap:9px">
+                  <span style="width:16px;height:16px;flex:none;border-radius:4px;border:1.5px solid #0F7178"></span>
+                  <span style="flex:1;font-size:12.5px;font-weight:600;color:#0B4F55">Cargo &amp; load</span>
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;background:#E4F0F1;color:#0B4F55;border-radius:3px;padding:2px 6px">TRUCK ONLY</span>
+                </div>
+                <div style="font-size:11.5px;color:#63696D;line-height:1.5;margin-top:7px;padding-left:25px">Opened because the vehicle class is <strong style="color:#4A5157;font-weight:600">Truck · Trailer</strong>. Adds delivery note, seal, container, weight and load photos.</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:9px;padding:11px 12px;background:#fff;opacity:.55">
+                <span style="width:16px;height:16px;flex:none;border-radius:4px;border:1.5px solid #CDD1D1"></span>
+                <span style="flex:1;font-size:12.5px;color:#4A5157">Dangerous goods</span>
+                <span style="font-size:11px;color:#63696D">not applicable</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:9px;padding:11px 12px;background:#fff;opacity:.55">
+                <span style="width:16px;height:16px;flex:none;border-radius:4px;border:1.5px solid #CDD1D1"></span>
+                <span style="flex:1;font-size:12.5px;color:#4A5157">Passengers</span>
+                <span style="font-size:11px;color:#63696D">not applicable</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s07" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">07</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Search, filters &amp; saved views</h2>
+          <span style="font-size:12.5px;color:#63696D">Global search is permission-aware and categorised. Filters persist as named views.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px -4px rgba(20,24,27,.1)">
+            <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #E3E5E5">
+              <span style="width:13px;height:13px;flex:none;border:1.5px solid #63696D;border-radius:50%"></span>
+              <span style="flex:1;font-family:'IBM Plex Mono',monospace;font-size:14px;color:#14181B">419</span>
+              <span style="width:1.5px;height:16px;background:#0F7178;animation:gbPulse 1.1s ease-in-out infinite"></span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#63696D;border:1px solid #E3E5E5;border-radius:4px;padding:2px 5px">ESC</span>
+            </div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#63696D;padding:10px 14px 6px;background:#FAFAF9">VEHICLES · 2</div>
+            <div style="display:flex;align-items:center;gap:11px;padding:9px 14px;background:#F1F7F7;border-left:2px solid #0F7178">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:500;color:#14181B">CA <mark style="background:#FFE9A8;color:#14181B;padding:0 1px">419</mark>-762</span>
+              <span style="flex:1;min-width:0;font-size:12px;color:#4A5157;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Toyota Hilux 2.8 GD-6 · Epping DC</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;flex:none;background:#E9EDF4;color:#24406B;border-radius:3px;padding:2px 7px"><span style="width:5px;height:5px;border-radius:50%;background:#2F4B6E"></span><span style="font-size:10.5px;font-weight:600">Vehicle Out</span></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:11px;padding:9px 14px;border-top:1px solid #EDEEEE">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:500;color:#14181B">CY 220-9<mark style="background:#FFE9A8;color:#14181B;padding:0 1px">01</mark></span>
+              <span style="flex:1;min-width:0;font-size:12px;color:#4A5157;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">VW Polo Vivo 1.4 · Head office</span>
+            </div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#63696D;padding:10px 14px 6px;background:#FAFAF9;border-top:1px solid #EDEEEE">DELIVERY NOTES · 1</div>
+            <div style="display:flex;align-items:center;gap:11px;padding:9px 14px">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:500;color:#14181B">DN-88<mark style="background:#FFE9A8;color:#14181B;padding:0 1px">419</mark></span>
+              <span style="flex:1;min-width:0;font-size:12px;color:#4A5157;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Paarl Fruit Co · 12 pallets · 14 Feb</span>
+            </div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#63696D;padding:10px 14px 6px;background:#FAFAF9;border-top:1px solid #EDEEEE">RESTRICTED · 1</div>
+            <div style="display:flex;align-items:center;gap:11px;padding:9px 14px 11px">
+              <span style="flex:1;min-width:0;font-size:12px;color:#63696D;font-style:italic">1 result in Vehicle costs is hidden — your role cannot view financial records.</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;padding:9px 14px;background:#FAFAF9;border-top:1px solid #E3E5E5">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D">↑↓ move</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D">↵ open</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D">⌘↵ open in pane</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+            <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 16px">
+              <div style="font-size:13px;font-weight:600;margin-bottom:11px">Saved views</div>
+              <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px">
+                <button style="display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border:1.5px solid #0F7178;border-radius:20px;background:#E4F0F1;color:#0B4F55;font-family:Archivo,sans-serif;font-size:12px;font-weight:600;cursor:pointer">Out longer than expected <span style="font-family:'IBM Plex Mono',monospace;font-size:11px">3</span></button>
+                <button style-hover="border-color:#CDD1D1" style="display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border:1px solid #E3E5E5;border-radius:20px;background:#fff;color:#4A5157;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;cursor:pointer">Not compliant <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#A81E12">18</span></button>
+                <button style-hover="border-color:#CDD1D1" style="display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border:1px solid #E3E5E5;border-radius:20px;background:#fff;color:#4A5157;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;cursor:pointer">Trucks · Alrode</button>
+                <button style-hover="border-color:#CDD1D1;color:#14181B" style="display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px dashed #CDD1D1;border-radius:20px;background:#fff;color:#63696D;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;cursor:pointer">+ Save current</button>
+              </div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:8px">ACTIVE FILTERS</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <sc-for list="{{ chips }}" as="c" hint-placeholder-count="4">
+                  <span style="display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 6px 0 10px;border:1px solid #E3E5E5;border-radius:5px;background:#EFF1F1">
+                    <span style="font-size:11.5px;color:#14181B">{{ c.label }}</span>
+                    <button onClick="{{ c.remove }}" style-hover="background:#E3E5E5;color:#14181B" style="width:16px;height:16px;border:0;border-radius:3px;background:transparent;color:#63696D;font-size:11px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center">×</button>
+                  </span>
+                </sc-for>
+                <button style-hover="text-decoration:underline" style="height:26px;border:0;background:transparent;color:#0F7178;font-family:Archivo,sans-serif;font-size:11.5px;font-weight:600;cursor:pointer;padding:0 6px">Clear all</button>
+              </div>
+            </div>
+            <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 16px">
+              <div style="font-size:13px;font-weight:600;margin-bottom:4px">Filter drawer trigger</div>
+              <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:12px">Advanced filters live in a right-hand drawer, never a modal — the list must stay visible while you narrow it.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button onClick="{{ openDrawer }}" style-hover="background:#EFF1F1;border-color:#CDD1D1" style="height:34px;padding:0 13px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:8px">Filters <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;background:#14181B;color:#fff;border-radius:9px;padding:1.5px 6px">4</span></button>
+                <button onClick="{{ openModal }}" style-hover="background:#EFF1F1;border-color:#CDD1D1" style="height:34px;padding:0 13px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:pointer">Open detail overlay</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s08" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">08</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Tabs &amp; segmented controls</h2>
+          <span style="font-size:12.5px;color:#63696D">Tabs carry a record's sub-navigation. Counts appear only when something is wrong.</span>
+        </div>
+        <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden">
+          <div style="padding:14px 16px 0">
+            <div style="display:flex;align-items:baseline;gap:11px;flex-wrap:wrap">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:500">CA 419-762</span>
+              <span style="font-size:14px;color:#4A5157">Toyota Hilux 2.8 GD-6 · 2023</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;background:#E9EDF4;color:#24406B;border-radius:3px;padding:3px 8px"><span style="width:6px;height:6px;border-radius:50%;background:#2F4B6E"></span><span style="font-size:11px;font-weight:600">Vehicle Out</span></span>
+            </div>
+          </div>
+          <div style="display:flex;gap:2px;overflow-x:auto;padding:12px 16px 0;border-bottom:1px solid #E3E5E5;margin-top:10px">
+            <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="9">
+              <button onClick="{{ t.go }}" style-hover="color:#14181B" style="flex:none;display:flex;align-items:center;gap:7px;border:0;background:transparent;cursor:pointer;padding:0 3px 9px;margin-right:16px;font-family:Archivo,sans-serif;font-size:12.8px;border-bottom:2px solid {{ t.rule }};color:{{ t.fg }};font-weight:{{ t.fw }}">
+                <span>{{ t.label }}</span>
+                <sc-if value="{{ t.count }}" hint-placeholder-val="{{ false }}">
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;border-radius:9px;padding:1.5px 6px;background:{{ t.countBg }};color:{{ t.countFg }}">{{ t.count }}</span>
+                </sc-if>
+              </button>
+            </sc-for>
+          </div>
+          <div style="padding:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <span style="font-size:12.5px;color:#63696D">Panel for the selected tab renders here. Segmented control for time ranges:</span>
+            <div style="display:flex;border:1px solid #E3E5E5;border-radius:6px;overflow:hidden">
+              <sc-for list="{{ segments }}" as="s" hint-placeholder-count="3">
+                <button onClick="{{ s.go }}" style="border:0;cursor:pointer;padding:6px 13px;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;background:{{ s.bg }};color:{{ s.fg }}">{{ s.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s09" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">09</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Tables</h2>
+          <span style="font-size:12.5px;color:#63696D">Status first, identifier second, everything else on demand. Bulk actions replace the header when rows are selected.</span>
+        </div>
+        <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden">
+          <sc-if value="{{ hasSelection }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:#E4F0F1;border-bottom:1px solid #B6D4D6;flex-wrap:wrap">
+              <span style="font-size:12.5px;font-weight:600;color:#0B4F55">{{ selectedCount }} selected</span>
+              <span style="width:1px;height:16px;background:#B6D4D6"></span>
+              <button style-hover="background:#D5E8E9" style="height:28px;padding:0 10px;border:1px solid #B6D4D6;border-radius:5px;background:#fff;color:#0B4F55;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:500;cursor:pointer">Request documents</button>
+              <button style-hover="background:#D5E8E9" style="height:28px;padding:0 10px;border:1px solid #B6D4D6;border-radius:5px;background:#fff;color:#0B4F55;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:500;cursor:pointer">Reassign driver</button>
+              <button style-hover="background:#D5E8E9" style="height:28px;padding:0 10px;border:1px solid #B6D4D6;border-radius:5px;background:#fff;color:#0B4F55;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:500;cursor:pointer">Add to audit pack</button>
+              <div style="flex:1"></div>
+              <span style="font-size:11.5px;color:#0B4F55">Destructive bulk actions are never offered here — only on one record at a time.</span>
+            </div>
+          </sc-if>
+          <div style="overflow-x:auto">
+            <div style="min-width:940px">
+              <div style="display:grid;grid-template-columns:34px 132px minmax(0,1.5fr) 118px 66px 66px 108px 100px 128px;align-items:center;gap:0;background:#FAFAF9;border-bottom:1px solid #E3E5E5;padding:0 14px">
+                <div></div>
+                <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157;padding:9px 0">Registration</div>
+                <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157;padding:9px 0">Vehicle &amp; note</div>
+                <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157;padding:9px 0">Driver</div>
+                <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157;padding:9px 0">Out</div>
+                <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157;padding:9px 0">Due</div>
+                <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157;padding:9px 0">Site</div>
+                <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157;padding:9px 0;text-align:right">Odometer</div>
+                <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A5157;padding:9px 0;text-align:right">Status</div>
+              </div>
+              <sc-for list="{{ movementRows }}" as="r" hint-placeholder-count="5">
+                <div style="display:grid;grid-template-columns:34px 132px minmax(0,1.5fr) 118px 66px 66px 108px 100px 128px;align-items:center;border-bottom:1px solid #EDEEEE;padding:0 14px;background:{{ r.bg }}">
+                  <div style="padding:{{ rowPad }};padding-left:0;padding-right:0">
+                    <button onClick="{{ r.toggle }}" style="width:15px;height:15px;border:1.5px solid {{ r.boxBd }};border-radius:3px;background:{{ r.box }};cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0">
+                      <span style="font-size:9px;line-height:1;color:{{ r.tick }}">✓</span>
+                    </button>
+                  </div>
+                  <div style="padding:{{ rowPad }};padding-left:0"><span style="font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:500;color:#14181B">{{ r.reg }}</span></div>
+                  <div style="padding:{{ rowPad }};padding-left:0;min-width:0">
+                    <div style="font-size:12.5px;font-weight:500;color:#14181B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.veh }}</div>
+                    <div style="font-size:11.5px;color:#63696D;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.note }}</div>
+                  </div>
+                  <div style="padding:{{ rowPad }};padding-left:0;font-size:12.5px;color:#4A5157">{{ r.driver }}</div>
+                  <div style="padding:{{ rowPad }};padding-left:0;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#4A5157">{{ r.out }}</div>
+                  <div style="padding:{{ rowPad }};padding-left:0;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#4A5157">{{ r.due }}</div>
+                  <div style="padding:{{ rowPad }};padding-left:0;font-size:12px;color:#4A5157">{{ r.site }}</div>
+                  <div style="padding:{{ rowPad }};padding-left:0;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#4A5157;text-align:right">{{ r.km }}</div>
+                  <div style="padding:{{ rowPad }};padding-left:0;display:flex;justify-content:flex-end">
+                    <span style="display:inline-flex;align-items:center;gap:6px;border-radius:3px;padding:3px 8px 3px 7px;background:{{ r.status.bg }};color:{{ r.status.fg }};border:1px solid {{ r.status.bd }}">
+                      <span style="width:6px;height:6px;flex:none;border-radius:{{ r.status.shapeRadius }};background:{{ r.status.dot }};transform:rotate({{ r.status.shapeRotate }})"></span>
+                      <span style="font-size:11px;font-weight:600">{{ r.status.label }}</span>
+                    </span>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;padding:10px 14px;background:#FAFAF9;border-top:1px solid #E3E5E5;flex-wrap:wrap">
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#63696D">1–5 of 23</span>
+            <div style="flex:1"></div>
+            <button style-hover="background:#EFF1F1" style="height:28px;padding:0 10px;border:1px solid #E3E5E5;border-radius:5px;background:#fff;font-family:Archivo,sans-serif;font-size:11.8px;color:#4A5157;cursor:pointer">Previous</button>
+            <button style-hover="background:#EFF1F1" style="height:28px;padding:0 10px;border:1px solid #E3E5E5;border-radius:5px;background:#fff;font-family:Archivo,sans-serif;font-size:11.8px;color:#4A5157;cursor:pointer">Next</button>
+          </div>
+        </div>
+        <sc-if value="{{ showNotes }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:10px;background:#EFF1F1;border:1px solid #E3E5E5;border-left:3px solid #0E4A4F;border-radius:7px;padding:12px 14px;margin-top:12px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#0E4A4F;flex:none;padding-top:2px">RULE</div>
+            <p style="font-size:12.5px;line-height:1.55;color:#4A5157;text-wrap:pretty">Below 1024px the same data becomes a card list, not a horizontally scrolling table — registration and status on the first line, the plain-language note on the second, everything else behind a tap. The note column is doing real work: it is the sentence that tells you why the row matters, and it is always written in language a person would say out loud.</p>
+          </div>
+        </sc-if>
+      </section>
+
+      <section id="s10" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">10</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Cards &amp; signal tiles</h2>
+          <span style="font-size:12.5px;color:#63696D">Three weights, so fifteen numbers do not shout at once.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:12px">
+          <div style="background:#14181B;border:1px solid #333A40;border-radius:8px;padding:15px 16px 16px;color:#fff">
+            <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#A9AEB1">Vehicles currently out</div>
+            <div style="display:flex;align-items:baseline;gap:7px;margin-top:7px">
+              <span style="font-size:38px;font-weight:600;letter-spacing:-.025em;line-height:1">23</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#A9AEB1">of 148</span>
+            </div>
+            <div style="font-size:12px;color:#C9CDCF;margin-top:8px;line-height:1.4">3 are past their expected return</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#868C91;margin-top:12px;border-top:1px solid #262D34;padding-top:9px">PRIMARY · ONE PER SCREEN</div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-left:3px solid #C22A1C;border-radius:8px;padding:14px 15px 16px">
+            <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#63696D">Blocked departures</div>
+            <div style="display:flex;align-items:baseline;gap:7px;margin-top:5px">
+              <span style="font-size:33px;font-weight:600;letter-spacing:-.02em;line-height:1;color:#A81E12">2</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D">today</span>
+            </div>
+            <div style="font-size:11.8px;color:#4A5157;margin-top:7px;line-height:1.35">Both awaiting owner escalation</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#63696D;margin-top:11px;border-top:1px solid #EDEEEE;padding-top:9px">EXCEPTION · STATUS-BARRED</div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 16px">
+            <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#63696D">Documents expiring</div>
+            <div style="display:flex;align-items:baseline;gap:7px;margin-top:5px">
+              <span style="font-size:33px;font-weight:600;letter-spacing:-.02em;line-height:1">15</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D">in 30 days</span>
+            </div>
+            <div style="font-size:11.8px;color:#4A5157;margin-top:7px;line-height:1.35">4 need action this week</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#63696D;margin-top:11px;border-top:1px solid #EDEEEE;padding-top:9px">STANDARD · NEUTRAL</div>
+          </div>
+          <div style="background:#FAFAF9;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 16px">
+            <div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#63696D">Fleet utilisation</div>
+            <div style="display:flex;align-items:baseline;gap:7px;margin-top:5px">
+              <span style="font-size:25px;font-weight:600;letter-spacing:-.02em;line-height:1;color:#4A5157">79%</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#0A7D5C">+5 pts</span>
+            </div>
+            <div style="font-size:11.8px;color:#63696D;margin-top:7px;line-height:1.35">Rolling 30 days</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#63696D;margin-top:11px;border-top:1px solid #EDEEEE;padding-top:9px">QUIET · CONTEXT ONLY</div>
+          </div>
+        </div>
+        <sc-if value="{{ showNotes }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:10px;background:#EFF1F1;border:1px solid #E3E5E5;border-left:3px solid #0E4A4F;border-radius:7px;padding:12px 14px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#0E4A4F;flex:none;padding-top:2px">RULE</div>
+            <p style="font-size:12.5px;line-height:1.55;color:#4A5157;text-wrap:pretty">Never fifteen identical tiles. One dark primary tile owns the screen's headline number; exceptions get a status rule down their left edge and only when the count is non-zero; standard tiles are plain; context tiles sit on sunken grey and are the first thing to drop on mobile. Every figure carries its denominator or its period — a bare "23" is not information.</p>
+          </div>
+        </sc-if>
+      </section>
+
+      <section id="s11" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">11</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Charts</h2>
+          <span style="font-size:12.5px;color:#63696D">Every chart answers one question, written above it as a sentence.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 16px">
+            <div style="font-size:13px;font-weight:600">Is the fleet busier than last year?</div>
+            <p style="font-size:11.5px;color:#63696D;margin-top:3px;margin-bottom:14px">Utilisation by month · share of vehicles that moved at least once per working day</p>
+            <div style="display:flex;align-items:flex-end;gap:5px;height:104px">
+              <sc-for list="{{ chartBars }}" as="b" hint-placeholder-count="12">
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%">
+                  <div title="{{ b.value }}" style="width:100%;border-radius:2px 2px 0 0;background:{{ b.color }};height:{{ b.pct }}"></div>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:#63696D">{{ b.label }}</div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;border-top:1px solid #EDEEEE;margin-top:11px;padding-top:10px;flex-wrap:wrap">
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;background:#0E4A4F;border-radius:2px"></span><span style="font-size:11px;color:#4A5157">This month</span></span>
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;background:#4E8A8E;border-radius:2px"></span><span style="font-size:11px;color:#4A5157">At or above target</span></span>
+              <span style="display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;background:#CDD1D1;border-radius:2px"></span><span style="font-size:11px;color:#4A5157">Below 55%</span></span>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 16px">
+            <div style="font-size:13px;font-weight:600">What expires, and when?</div>
+            <p style="font-size:11.5px;color:#63696D;margin-top:3px;margin-bottom:14px">Vehicle and driver documents across the standard expiry windows · click a band to filter the compliance centre</p>
+            <div style="display:flex;flex-direction:column;gap:9px">
+              <sc-for list="{{ expiryBuckets }}" as="e" hint-placeholder-count="5">
+                <button style-hover="background:#FAFAF9" style="display:flex;align-items:center;gap:11px;border:0;background:transparent;cursor:pointer;padding:2px 4px;border-radius:4px;text-align:left">
+                  <span style="flex:none;width:76px;font-size:11.5px;font-weight:500;color:{{ e.fg }}">{{ e.label }}</span>
+                  <span style="flex:1;min-width:0;height:16px;background:#EFF1F1;border-radius:2px;display:block;overflow:hidden">
+                    <span style="display:block;height:16px;border-radius:2px;background:{{ e.color }};width:{{ e.pct }}"></span>
+                  </span>
+                  <span style="flex:none;width:24px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:#14181B">{{ e.count }}</span>
+                </button>
+              </sc-for>
+            </div>
+            <div style="border-top:1px solid #EDEEEE;margin-top:12px;padding-top:10px;font-size:11.5px;color:#63696D;line-height:1.45">Bands use the operational windows, not calendar months — the guard at the gate cares about "expired" and "this week", nobody cares about Q3.</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s12" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">12</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Timeline &amp; audit trail</h2>
+          <span style="font-size:12.5px;color:#63696D">Who, what, when, and what the value was before. Append-only.</span>
+        </div>
+        <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden">
+          <div style="display:flex;align-items:center;gap:11px;padding:13px 16px;border-bottom:1px solid #E3E5E5;flex-wrap:wrap">
+            <div style="flex:1;min-width:180px">
+              <div style="font-size:13px;font-weight:600">Movement MA-2026-0418 · CA 419-762</div>
+              <div style="font-size:11.5px;color:#63696D;margin-top:2px">14 entries · immutable · retained 7 years</div>
+            </div>
+            <button style-hover="background:#EFF1F1" style="height:30px;padding:0 11px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;color:#4A5157;cursor:pointer">Add to audit pack</button>
+          </div>
+          <div style="padding:4px 16px 12px">
+            <sc-for list="{{ timeline }}" as="e" hint-placeholder-count="6">
+              <div style="display:flex;gap:13px">
+                <div style="flex:none;width:60px;padding-top:13px;text-align:right">
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;color:#14181B">{{ e.time }}</div>
+                  <div style="font-size:10.5px;color:#63696D;margin-top:1px">{{ e.day }}</div>
+                </div>
+                <div style="flex:none;width:11px;display:flex;flex-direction:column;align-items:center;padding-top:16px">
+                  <span style="width:9px;height:9px;flex:none;border-radius:50%;background:{{ e.dot }};border:2px solid #fff;box-shadow:0 0 0 1.5px {{ e.dot }}"></span>
+                  <span style="flex:1;width:1.5px;background:{{ e.line }};margin-top:4px"></span>
+                </div>
+                <div style="flex:1;min-width:0;padding:13px 0 14px">
+                  <div style="font-size:12.8px;font-weight:600;color:#14181B">{{ e.act }}</div>
+                  <div style="font-size:12.2px;color:#4A5157;margin-top:3px;line-height:1.45">{{ e.det }}</div>
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D;margin-top:5px">{{ e.who }}</div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+
+      <section id="s13" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">13</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Alerts &amp; banners</h2>
+          <span style="font-size:12.5px;color:#63696D">Plain language, then the action. Never a code.</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:12px">
+          <div style="display:flex;gap:12px;background:#fff;border:1px solid #F0B6AE;border-left:3px solid #C22A1C;border-radius:7px;padding:13px 15px">
+            <span style="width:7px;height:7px;flex:none;background:#C22A1C;border-radius:1px;margin-top:6px"></span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:600;color:#14181B">Vehicle cannot depart — PDP expired 2 days ago</div>
+              <p style="font-size:12.2px;color:#4A5157;line-height:1.5;margin-top:4px">P. Dlamini's professional driving permit lapsed on 3 September. ND 512-338 is carrying a load, so the departure needs either a different driver or a written owner authorisation.</p>
+              <div style="display:flex;gap:8px;margin-top:11px;flex-wrap:wrap">
+                <button style-hover="background:#0B5B61" style="height:30px;padding:0 12px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12px;font-weight:600;cursor:pointer">Assign another driver</button>
+                <button style-hover="background:#EFF1F1" style="height:30px;padding:0 12px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;cursor:pointer">Request owner authorisation</button>
+              </div>
+            </div>
+            <span style="flex:none;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.06em;color:#A81E12;background:#FBEAE8;border-radius:3px;padding:2.5px 6px">BLOCKING</span>
+          </div>
+          <div style="display:flex;gap:12px;background:#fff;border:1px solid #EAC98F;border-left:3px solid #B26A00;border-radius:7px;padding:13px 15px">
+            <span style="width:7px;height:7px;flex:none;background:#B26A00;border-radius:1px;transform:rotate(45deg);margin-top:6px"></span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:600;color:#14181B">Licence disc expires in 7 days</div>
+              <p style="font-size:12.2px;color:#4A5157;line-height:1.5;margin-top:4px">CY 220-901 · expires 13 September. The vehicle can still operate. Upload the new disc to clear this.</p>
+            </div>
+            <button style-hover="background:#EFF1F1" style="flex:none;height:30px;padding:0 12px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;cursor:pointer;align-self:center">Upload disc</button>
+          </div>
+          <div style="display:flex;gap:12px;background:#fff;border:1px solid #E3E5E5;border-left:3px solid #0F7178;border-radius:7px;padding:13px 15px">
+            <span style="width:7px;height:7px;flex:none;background:#0F7178;border-radius:50%;margin-top:6px"></span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:600;color:#14181B">Tracker data is now available for 41 of 148 vehicles</div>
+              <p style="font-size:12.2px;color:#4A5157;line-height:1.5;margin-top:4px">Gate movements for those vehicles will be reconciled against tracker activity automatically from tomorrow.</p>
+            </div>
+            <button style-hover="text-decoration:underline" style="flex:none;border:0;background:transparent;color:#0F7178;font-family:Archivo,sans-serif;font-size:12px;font-weight:600;cursor:pointer;align-self:center">Review mapping</button>
+          </div>
+          <div style="display:flex;gap:12px;background:#fff;border:1px solid #A7DCC8;border-left:3px solid #0A7D5C;border-radius:7px;padding:13px 15px;align-items:center">
+            <span style="width:7px;height:7px;flex:none;background:#0A7D5C;border-radius:50%"></span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:600;color:#14181B">All 23 vehicles out today are within their expected return window</div>
+            </div>
+          </div>
+        </div>
+        <sc-if value="{{ showNotes }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:10px;background:#EFF1F1;border:1px solid #E3E5E5;border-left:3px solid #0E4A4F;border-radius:7px;padding:12px 14px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#0E4A4F;flex:none;padding-top:2px">RULE</div>
+            <p style="font-size:12.5px;line-height:1.55;color:#4A5157;text-wrap:pretty">Alert headlines state the consequence, not the rule that fired. "Vehicle cannot depart — PDP expired 2 days ago", never "Compliance validation exception #402". The body says what will fix it and who can do it. A blocking alert always offers the authorised escalation path, because the alternative is a guard letting the truck out anyway.</p>
+          </div>
+        </sc-if>
+      </section>
+
+      <section id="s14" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">14</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Overlays</h2>
+          <span style="font-size:12.5px;color:#63696D">Drawers for context beside a list. Modals only for a decision that must not be dodged.</span>
+        </div>
+        <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+          <div style="display:flex;gap:9px;flex-wrap:wrap;margin-bottom:13px">
+            <button onClick="{{ openDrawer }}" style-hover="background:#0B5B61" style="height:34px;padding:0 14px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">Open record drawer</button>
+            <button onClick="{{ openModal }}" style-hover="background:#EFF1F1" style="height:34px;padding:0 14px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:pointer">Open approval modal</button>
+            <button onClick="{{ openConfirm }}" style-hover="background:#FBEAE8" style="height:34px;padding:0 14px;border:1px solid #F0B6AE;border-radius:6px;background:#fff;color:#A81E12;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">Open destructive confirmation</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;border-top:1px solid #EDEEEE;padding-top:13px">
+            <div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:6px">DRAWER · 480px</div>
+              <p style="font-size:11.8px;color:#63696D;line-height:1.5">Right side, list stays visible and stays scrolled. Used for vehicle preview, driver preview, filters, evidence. Dismissed by Esc, backdrop or the close button.</p>
+            </div>
+            <div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:6px">MODAL · 560px</div>
+              <p style="font-size:11.8px;color:#63696D;line-height:1.5">Centred, one decision, two buttons maximum. Never contains a second modal, never contains a scrolling form longer than the viewport.</p>
+            </div>
+            <div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:6px">CONFIRMATION · 440px</div>
+              <p style="font-size:11.8px;color:#63696D;line-height:1.5">For destructive or legally significant actions. States what will happen, what cannot be undone, and requires the registration to be typed for the worst of them.</p>
+            </div>
+            <div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:6px">FULL SHEET · MOBILE</div>
+              <p style="font-size:11.8px;color:#63696D;line-height:1.5">Below 640px every drawer and modal becomes a bottom sheet with a 44px grab area and the primary action pinned above the safe-area inset.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s15" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">15</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Toasts</h2>
+          <span style="font-size:12.5px;color:#63696D">A toast never claims something synchronised when it has not.</span>
+        </div>
+        <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+          <div style="display:flex;gap:9px;flex-wrap:wrap">
+            <button onClick="{{ showSuccess }}" style-hover="background:#EFF1F1" style="height:32px;padding:0 12px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:12.2px;font-weight:500;color:#14181B;cursor:pointer">Show confirmed</button>
+            <button onClick="{{ showSync }}" style-hover="background:#EFF1F1" style="height:32px;padding:0 12px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:12.2px;font-weight:500;color:#14181B;cursor:pointer">Show sync pending</button>
+            <button onClick="{{ showError }}" style-hover="background:#EFF1F1" style="height:32px;padding:0 12px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:12.2px;font-weight:500;color:#14181B;cursor:pointer">Show failure</button>
+          </div>
+          <p style="font-size:11.8px;color:#63696D;line-height:1.5;margin-top:12px">Toasts stack bottom-right on desktop and bottom-centre on mobile, above the bottom navigation. Confirmations auto-dismiss after 6 seconds; sync-pending and failure toasts stay until the person deals with them.</p>
+        </div>
+      </section>
+
+      <section id="s16" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">16</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Approval component</h2>
+          <span style="font-size:12.5px;color:#63696D">Enough context to decide without opening another screen. Works identically on a phone.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden">
+            <div style="display:flex;align-items:center;gap:10px;padding:12px 15px;background:#FAFAF9;border-bottom:1px solid #E3E5E5;flex-wrap:wrap">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.08em;color:#4A5157">EXCEPTIONAL DEPARTURE</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;background:#FBEAE8;color:#A81E12;border-radius:3px;padding:2.5px 7px"><span style="width:6px;height:6px;background:#C22A1C;border-radius:1px"></span><span style="font-size:10.5px;font-weight:600">Compliance failure</span></span>
+              <div style="flex:1"></div>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#A81E12">waiting 1 h 34 m</span>
+            </div>
+            <div style="padding:14px 15px 15px">
+              <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:500">ND 512-338</span>
+                <span style="font-size:13px;color:#4A5157">Mercedes Actros 2645 · Durban yard</span>
+              </div>
+              <p style="font-size:12.8px;color:#14181B;line-height:1.5;margin-top:9px;font-weight:500">P. Dlamini's PDP expired 2 days ago. Dispatch is asking to release the vehicle for a booked delivery to Richards Bay.</p>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:11px;margin-top:13px;padding-top:12px;border-top:1px solid #EDEEEE">
+                <div>
+                  <div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Requested by</div>
+                  <div style="font-size:12.5px;color:#14181B;margin-top:3px">A. Botha · Fleet manager</div>
+                </div>
+                <div>
+                  <div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Load</div>
+                  <div style="font-size:12.5px;color:#14181B;margin-top:3px">28 pallets · DN-88419</div>
+                </div>
+                <div>
+                  <div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Renewal evidence</div>
+                  <div style="font-size:12.5px;color:#14181B;margin-top:3px">Receipt attached · 2 Sept</div>
+                </div>
+                <div>
+                  <div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Prior exceptions</div>
+                  <div style="font-size:12.5px;color:#14181B;margin-top:3px">1 in last 90 days</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:15px;flex-wrap:wrap">
+                <button style-hover="background:#0B5B61" style="flex:1;min-width:130px;height:40px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:13px;font-weight:600;cursor:pointer">Approve with conditions</button>
+                <button style-hover="background:#FBEAE8" style="flex:1;min-width:100px;height:40px;border:1px solid #F0B6AE;border-radius:6px;background:#fff;color:#A81E12;font-family:Archivo,sans-serif;font-size:13px;font-weight:600;cursor:pointer">Reject</button>
+                <button style-hover="background:#EFF1F1" style="height:40px;padding:0 13px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#4A5157;font-family:Archivo,sans-serif;font-size:13px;font-weight:500;cursor:pointer">Ask a question</button>
+              </div>
+              <p style="font-size:11px;color:#63696D;line-height:1.5;margin-top:9px">Approving records your name, the time, the reason you select, and the evidence you saw. Rejecting requires a reason, which the requester sees.</p>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+            <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 16px">
+              <div style="font-size:13px;font-weight:600;margin-bottom:4px">Queue, compact</div>
+              <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:12px">The owner's phone shows this list. One tap opens the full card above as a sheet.</p>
+              <div style="display:flex;flex-direction:column;gap:0">
+                <div style="display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid #EDEEEE">
+                  <span style="width:3px;height:30px;flex:none;border-radius:2px;background:#C22A1C"></span>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Exceptional departure · ND 512-338</div>
+                    <div style="font-size:11.5px;color:#63696D;margin-top:2px">PDP expired · 1 h 34 m</div>
+                  </div>
+                  <span style="flex:none;font-size:11.5px;font-weight:600;color:#0F7178">Review</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid #EDEEEE">
+                  <span style="width:3px;height:30px;flex:none;border-radius:2px;background:#B26A00"></span>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Fuel request · R 4 180</div>
+                    <div style="font-size:11.5px;color:#63696D;margin-top:2px">Above vehicle average · 42 m</div>
+                  </div>
+                  <span style="flex:none;font-size:11.5px;font-weight:600;color:#0F7178">Review</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:11px;padding:10px 0">
+                  <span style="width:3px;height:30px;flex:none;border-radius:2px;background:#CDD1D1"></span>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Maintenance · CA 118-447</div>
+                    <div style="font-size:11.5px;color:#63696D;margin-top:2px">Scheduled service · R 6 900 · 3 h</div>
+                  </div>
+                  <span style="flex:none;font-size:11.5px;font-weight:600;color:#0F7178">Review</span>
+                </div>
+              </div>
+            </div>
+            <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 16px">
+              <div style="font-size:13px;font-weight:600;margin-bottom:4px">Decided</div>
+              <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:11px">A decided approval never disappears. It keeps the decision, the person and the reason attached, because this is the record an auditor will ask for.</p>
+              <div style="display:flex;align-items:flex-start;gap:11px;background:#FAFAF9;border:1px solid #E3E5E5;border-radius:6px;padding:11px 12px">
+                <span style="display:inline-flex;align-items:center;gap:6px;flex:none;background:#E6F4EF;color:#06664A;border-radius:3px;padding:2.5px 7px;margin-top:1px"><span style="width:6px;height:6px;border-radius:50%;background:#0A7D5C"></span><span style="font-size:10.5px;font-weight:600">Approved</span></span>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:12.2px;color:#14181B;line-height:1.45">Exceptional departure · CA 419-762</div>
+                  <div style="font-size:11.5px;color:#63696D;line-height:1.45;margin-top:3px">D. van Wyk · 06:04 today · "Licence disc renewal in progress, receipt attached"</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s17" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">17</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Gate verdict</h2>
+          <span style="font-size:12.5px;color:#63696D">The single most important component in the product. The guard reads one word.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px">
+          <div style="background:#fff;border:1px solid #A7DCC8;border-radius:8px;overflow:hidden">
+            <div style="background:#0A7D5C;padding:22px 20px">
+              <div style="display:flex;align-items:center;gap:12px">
+                <span style="width:34px;height:34px;flex:none;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px">✓</span>
+                <div>
+                  <div style="font-size:24px;font-weight:700;letter-spacing:.01em;color:#fff;line-height:1.1">CLEARED FOR DEPARTURE</div>
+                  <div style="font-size:13px;color:#E4F5EE;margin-top:4px">6 of 6 checks passed · valid for 30 minutes</div>
+                </div>
+              </div>
+            </div>
+            <div style="padding:15px 18px 18px">
+              <div style="display:flex;align-items:baseline;gap:11px;flex-wrap:wrap;margin-bottom:13px">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:500">CA 419-762</span>
+                <span style="font-size:14px;color:#4A5157">S. Mokoena · Toyota Hilux</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;align-items:center;gap:10px"><span style="width:18px;height:18px;flex:none;border-radius:50%;background:#E6F4EF;color:#06664A;display:flex;align-items:center;justify-content:center;font-size:10px">✓</span><span style="font-size:13.5px;color:#14181B">Driver identity verified · face match 08:02</span></div>
+                <div style="display:flex;align-items:center;gap:10px"><span style="width:18px;height:18px;flex:none;border-radius:50%;background:#E6F4EF;color:#06664A;display:flex;align-items:center;justify-content:center;font-size:10px">✓</span><span style="font-size:13.5px;color:#14181B">Licence and PDP valid</span></div>
+                <div style="display:flex;align-items:center;gap:10px"><span style="width:18px;height:18px;flex:none;border-radius:50%;background:#E6F4EF;color:#06664A;display:flex;align-items:center;justify-content:center;font-size:10px">✓</span><span style="font-size:13.5px;color:#14181B">Vehicle licence, roadworthy and insurance valid</span></div>
+                <div style="display:flex;align-items:center;gap:10px"><span style="width:18px;height:18px;flex:none;border-radius:50%;background:#E6F4EF;color:#06664A;display:flex;align-items:center;justify-content:center;font-size:10px">✓</span><span style="font-size:13.5px;color:#14181B">Pre-trip inspection complete · 12 items</span></div>
+                <div style="display:flex;align-items:center;gap:10px"><span style="width:18px;height:18px;flex:none;border-radius:50%;background:#E6F4EF;color:#06664A;display:flex;align-items:center;justify-content:center;font-size:10px">✓</span><span style="font-size:13.5px;color:#14181B">Movement authorisation MA-2026-0418 approved</span></div>
+                <div style="display:flex;align-items:center;gap:10px"><span style="width:18px;height:18px;flex:none;border-radius:50%;background:#E6F4EF;color:#06664A;display:flex;align-items:center;justify-content:center;font-size:10px">✓</span><span style="font-size:13.5px;color:#14181B">Odometer and fuel recorded · 82 140 km</span></div>
+              </div>
+              <button style-hover="background:#0B5B61" style="width:100%;height:56px;margin-top:16px;border:0;border-radius:8px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:16px;font-weight:600;cursor:pointer">Open the boom</button>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #F0B6AE;border-radius:8px;overflow:hidden">
+            <div style="background:#C22A1C;padding:22px 20px">
+              <div style="display:flex;align-items:center;gap:12px">
+                <span style="width:34px;height:34px;flex:none;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px">×</span>
+                <div>
+                  <div style="font-size:24px;font-weight:700;letter-spacing:.01em;color:#fff;line-height:1.1">DEPARTURE BLOCKED</div>
+                  <div style="font-size:13px;color:#FDEDEA;margin-top:4px">1 of 6 checks failed · do not open the boom</div>
+                </div>
+              </div>
+            </div>
+            <div style="padding:15px 18px 18px">
+              <div style="display:flex;align-items:baseline;gap:11px;flex-wrap:wrap;margin-bottom:13px">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:500">ND 512-338</span>
+                <span style="font-size:14px;color:#4A5157">P. Dlamini · Mercedes Actros</span>
+              </div>
+              <div style="background:#FBEAE8;border:1px solid #F0B6AE;border-radius:7px;padding:13px 14px">
+                <div style="font-size:15px;font-weight:600;color:#A81E12;line-height:1.35">The driver's professional driving permit expired 2 days ago.</div>
+                <p style="font-size:13px;color:#14181B;line-height:1.5;margin-top:6px">It lapsed on 3 September 2026. This vehicle may not leave the premises with this driver.</p>
+              </div>
+              <div style="margin-top:14px">
+                <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:9px">WHAT YOU CAN DO</div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <button style-hover="border-color:#CDD1D1;background:#FAFAF9" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;height:52px;padding:0 14px;border:1px solid #E3E5E5;border-radius:7px;background:#fff;cursor:pointer;font-family:Archivo,sans-serif">
+                    <span style="width:24px;height:24px;flex:none;border-radius:50%;background:#EFF1F1;color:#4A5157;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600">1</span>
+                    <span style="flex:1;font-size:13.5px;font-weight:500;color:#14181B">Send to the owner for authorisation</span>
+                    <span style="flex:none;font-size:12px;color:#63696D">→</span>
+                  </button>
+                  <button style-hover="border-color:#CDD1D1;background:#FAFAF9" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;height:52px;padding:0 14px;border:1px solid #E3E5E5;border-radius:7px;background:#fff;cursor:pointer;font-family:Archivo,sans-serif">
+                    <span style="width:24px;height:24px;flex:none;border-radius:50%;background:#EFF1F1;color:#4A5157;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600">2</span>
+                    <span style="flex:1;font-size:13.5px;font-weight:500;color:#14181B">Change the driver on this movement</span>
+                    <span style="flex:none;font-size:12px;color:#63696D">→</span>
+                  </button>
+                  <button style-hover="border-color:#CDD1D1;background:#FAFAF9" style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;height:52px;padding:0 14px;border:1px solid #E3E5E5;border-radius:7px;background:#fff;cursor:pointer;font-family:Archivo,sans-serif">
+                    <span style="width:24px;height:24px;flex:none;border-radius:50%;background:#EFF1F1;color:#4A5157;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600">3</span>
+                    <span style="flex:1;font-size:13.5px;font-weight:500;color:#14181B">Cancel this departure</span>
+                    <span style="flex:none;font-size:12px;color:#63696D">→</span>
+                  </button>
+                </div>
+              </div>
+              <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-top:12px">The guard is never asked to interpret a compliance record. The system decides; the guard executes one of these three paths, and every path is written to the audit trail.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s18" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">18</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Documents &amp; evidence</h2>
+          <span style="font-size:12.5px;color:#63696D">A document is a file plus an expiry plus a verification plus a history. Never just a file.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden">
+            <div style="height:150px;background:#EFF1F1;border-bottom:1px solid #E3E5E5;position:relative;overflow:hidden">
+              <div style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,#E7EAEA 0 9px,#EFF1F1 9px 18px)"></div>
+              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.06em;color:#63696D;background:#fff;border:1px solid #CDD1D1;border-radius:4px;padding:5px 9px">licence disc scan</span>
+              </div>
+              <span style="position:absolute;top:9px;left:10px;display:inline-flex;align-items:center;gap:6px;background:#FDF2E3;color:#8A4B00;border:1px solid #EAC98F;border-radius:3px;padding:3px 8px"><span style="width:6px;height:6px;background:#B26A00;border-radius:1px;transform:rotate(45deg)"></span><span style="font-size:10.5px;font-weight:600">Expiring · 7 days</span></span>
+            </div>
+            <div style="padding:13px 14px 15px">
+              <div style="font-size:13px;font-weight:600">Vehicle licence disc</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px">
+                <div><div style="font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Expires</div><div style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;margin-top:2px">2026-09-13</div></div>
+                <div><div style="font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Verified</div><div style="font-size:12.5px;margin-top:2px;color:#06664A">Yes · A. Botha</div></div>
+                <div><div style="font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Disc number</div><div style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;margin-top:2px">4021187</div></div>
+                <div><div style="font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Source</div><div style="font-size:12.5px;margin-top:2px">Camera · OCR</div></div>
+              </div>
+              <div style="display:flex;gap:7px;margin-top:13px;flex-wrap:wrap">
+                <button style-hover="background:#EFF1F1" style="height:30px;padding:0 11px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:500;color:#14181B;cursor:pointer">Replace</button>
+                <button style-hover="background:#EFF1F1" style="height:30px;padding:0 11px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:500;color:#14181B;cursor:pointer">Download</button>
+                <button style-hover="background:#EFF1F1" style="height:30px;padding:0 11px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:500;color:#14181B;cursor:pointer">History</button>
+              </div>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 16px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px">Capture, with OCR reserved</div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:13px">The capture screen is built so that recognised fields can be filled automatically later without the layout changing. Today they are typed; the confirm-and-correct step stays either way.</p>
+            <div style="border:1.5px dashed #CDD1D1;border-radius:7px;padding:20px 14px;text-align:center;background:#FAFAF9">
+              <div style="font-size:12.8px;font-weight:600;color:#14181B">Photograph the licence disc</div>
+              <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-top:5px">Or drop a PDF. Expiry date, disc number and VIN will be read from the image and shown for you to confirm.</p>
+              <div style="display:flex;gap:8px;justify-content:center;margin-top:13px;flex-wrap:wrap">
+                <button style-hover="background:#0B5B61" style="height:38px;padding:0 15px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">Open camera</button>
+                <button style-hover="background:#EFF1F1" style="height:38px;padding:0 14px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:pointer">Choose file</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding-top:12px;border-top:1px solid #EDEEEE">
+              <span style="width:6px;height:6px;flex:none;border-radius:50%;background:#B26A00;margin-top:5px"></span>
+              <p style="font-size:11.5px;color:#4A5157;line-height:1.5">A read value is never trusted silently. Fields populated by recognition are marked, and the person who confirms them is recorded as the source.</p>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 16px">
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px">Evidence set</div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-bottom:12px">Return condition photos for CA 419-762 · 13:58 today</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:7px">
+              <div style="aspect-ratio:4/3;border-radius:5px;background:repeating-linear-gradient(135deg,#E7EAEA 0 7px,#EFF1F1 7px 14px);border:1px solid #E3E5E5;display:flex;align-items:flex-end;padding:5px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;background:#fff;border-radius:3px;padding:1px 4px">front</span></div>
+              <div style="aspect-ratio:4/3;border-radius:5px;background:repeating-linear-gradient(135deg,#E7EAEA 0 7px,#EFF1F1 7px 14px);border:1px solid #E3E5E5;display:flex;align-items:flex-end;padding:5px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;background:#fff;border-radius:3px;padding:1px 4px">left</span></div>
+              <div style="aspect-ratio:4/3;border-radius:5px;background:repeating-linear-gradient(135deg,#F3DDD9 0 7px,#FBEAE8 7px 14px);border:1.5px solid #C22A1C;display:flex;align-items:flex-end;padding:5px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#A81E12;background:#fff;border-radius:3px;padding:1px 4px">damage</span></div>
+              <div style="aspect-ratio:4/3;border-radius:5px;background:repeating-linear-gradient(135deg,#E7EAEA 0 7px,#EFF1F1 7px 14px);border:1px solid #E3E5E5;display:flex;align-items:flex-end;padding:5px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#63696D;background:#fff;border-radius:3px;padding:1px 4px">odo</span></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:9px;margin-top:11px;padding-top:11px;border-top:1px solid #EDEEEE;flex-wrap:wrap">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#63696D">4 photos · 2.1 MB · geotagged</span>
+              <div style="flex:1"></div>
+              <span style="font-size:11.5px;font-weight:600;color:#0F7178">Open viewer →</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s19" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">19</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Navigation</h2>
+          <span style="font-size:12.5px;color:#63696D">Same chrome, three different jobs. The rail carries counts only for things that need a person.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
+          <div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:7px">OWNER · DESKTOP RAIL</div>
+            <div style="background:#14181B;border:1px solid #333A40;border-radius:8px;overflow:hidden">
+              <div style="padding:12px 12px 11px;border-bottom:1px solid #262D34;display:flex;align-items:center;gap:9px">
+                <div style="width:22px;height:22px;flex:none;border-radius:3px;background:#0E4A4F;border:1px solid #17747A;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600">G</div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:10px;font-weight:700;letter-spacing:.11em;color:#fff">GENBRIDGE</div>
+                  <div style="font-size:9px;color:#868C91;margin-top:1px">Kruger Transport</div>
+                </div>
+              </div>
+              <div style="padding:8px">
+                <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="8">
+                  <button onClick="{{ n.go }}" style-hover="background:#262D34" style="width:100%;display:flex;align-items:center;gap:9px;border:0;cursor:pointer;text-align:left;padding:7px 9px;border-radius:5px;margin-bottom:1px;font-family:Archivo,sans-serif;font-size:12.5px;background:{{ n.bg }};color:{{ n.fg }};font-weight:{{ n.fw }}">
+                    <span style="width:2px;height:13px;flex:none;border-radius:2px;background:{{ n.rule }}"></span>
+                    <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ n.label }}</span>
+                    <sc-if value="{{ n.count }}" hint-placeholder-val="{{ false }}">
+                      <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;border-radius:9px;padding:1.5px 6px;background:{{ n.countBg }};color:{{ n.countFg }}">{{ n.count }}</span>
+                    </sc-if>
+                  </button>
+                </sc-for>
+              </div>
+              <div style="border-top:1px solid #262D34;padding:9px 12px;display:flex;align-items:center;gap:8px">
+                <div style="width:24px;height:24px;flex:none;border-radius:50%;background:#0E4A4F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600">DV</div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:11.5px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Dawie van Wyk</div>
+                  <div style="font-size:9.5px;color:#868C91">Owner · all sites</div>
+                </div>
+              </div>
+            </div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-top:9px">Attention, Approvals and Compliance carry counts. Vehicles and Reports never do — a count that never reaches zero is noise.</p>
+          </div>
+          <div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:7px">SECURITY · TABLET</div>
+            <div style="background:#14181B;border:1px solid #333A40;border-radius:8px;overflow:hidden">
+              <div style="display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid #262D34">
+                <div style="width:22px;height:22px;flex:none;border-radius:3px;background:#0E4A4F;border:1px solid #17747A;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600">G</div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:11.5px;font-weight:600;color:#fff">Gate 2 · Epping DC</div>
+                  <div style="font-size:9.5px;color:#868C91">J. Petersen · on duty since 06:00</div>
+                </div>
+                <span style="display:inline-flex;align-items:center;gap:5px;flex:none;background:#1F2E24;border:1px solid #2C5540;border-radius:20px;padding:3px 9px"><span style="width:6px;height:6px;border-radius:50%;background:#3EBE8F"></span><span style="font-size:10px;font-weight:600;color:#8ADCB9">Online</span></span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#262D34">
+                <button style-hover="background:#0B5B61" style="height:78px;border:0;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:17px;font-weight:700;letter-spacing:.04em;cursor:pointer">VEHICLE OUT</button>
+                <button style-hover="background:#1F252A" style="height:78px;border:0;background:#262D34;color:#fff;font-family:Archivo,sans-serif;font-size:17px;font-weight:700;letter-spacing:.04em;cursor:pointer">VEHICLE IN</button>
+              </div>
+              <div style="display:flex;gap:1px;background:#262D34">
+                <div style="flex:1;background:#14181B;padding:9px 11px 10px;text-align:center">
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:600;color:#fff">7</div>
+                  <div style="font-size:9.5px;color:#868C91;margin-top:2px">Expected out</div>
+                </div>
+                <div style="flex:1;background:#14181B;padding:9px 11px 10px;text-align:center">
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:600;color:#fff">23</div>
+                  <div style="font-size:9.5px;color:#868C91;margin-top:2px">Currently out</div>
+                </div>
+                <div style="flex:1;background:#14181B;padding:9px 11px 10px;text-align:center">
+                  <div style="font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:600;color:#F0857A">2</div>
+                  <div style="font-size:9.5px;color:#868C91;margin-top:2px">Exceptions</div>
+                </div>
+              </div>
+              <div style="display:flex;border-top:1px solid #262D34">
+                <div style="flex:1;padding:10px 4px;text-align:center;border-bottom:2px solid #35A0A6;font-size:11.5px;font-weight:600;color:#fff">Gate</div>
+                <div style="flex:1;padding:10px 4px;text-align:center;border-bottom:2px solid transparent;font-size:11.5px;color:#C9CDCF">Currently out</div>
+                <div style="flex:1;padding:10px 4px;text-align:center;border-bottom:2px solid transparent;font-size:11.5px;color:#C9CDCF">Exceptions</div>
+                <div style="flex:1;padding:10px 4px;text-align:center;border-bottom:2px solid transparent;font-size:11.5px;color:#C9CDCF">History</div>
+              </div>
+            </div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-top:9px">Four destinations, two of them enormous. The guard never reaches a screen that asks them to interpret a compliance record.</p>
+          </div>
+          <div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:7px">MOBILE · BOTTOM NAV, PER ROLE</div>
+            <div style="display:flex;flex-direction:column;gap:9px">
+              <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden">
+                <div style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#63696D;padding:8px 11px 0">OWNER</div>
+                <div style="display:flex;padding:8px 4px 10px">
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#0F7178"></div><div style="font-size:9.5px;font-weight:600;color:#0F7178;margin-top:4px">Home</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#CDD1D1"></div><div style="font-size:9.5px;color:#63696D;margin-top:4px">Fleet</div></div>
+                  <div style="flex:1;text-align:center;position:relative"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#CDD1D1"></div><span style="position:absolute;top:-3px;left:calc(50% + 6px);font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:600;background:#C22A1C;color:#fff;border-radius:9px;padding:0 4px">6</span><div style="font-size:9.5px;color:#63696D;margin-top:4px">Approvals</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#CDD1D1"></div><div style="font-size:9.5px;color:#63696D;margin-top:4px">Alerts</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#CDD1D1"></div><div style="font-size:9.5px;color:#63696D;margin-top:4px">More</div></div>
+                </div>
+              </div>
+              <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;overflow:hidden">
+                <div style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#63696D;padding:8px 11px 0">STAFF</div>
+                <div style="display:flex;padding:8px 4px 10px">
+                  <div style="flex:1;text-align:center;position:relative"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#0F7178"></div><span style="position:absolute;top:-3px;left:calc(50% + 6px);font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:600;background:#8A4B00;color:#fff;border-radius:9px;padding:0 4px">4</span><div style="font-size:9.5px;font-weight:600;color:#0F7178;margin-top:4px">Tasks</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#CDD1D1"></div><div style="font-size:9.5px;color:#63696D;margin-top:4px">Vehicles</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:26px;height:26px;margin:-3px auto 0;border-radius:50%;background:#14181B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px">+</div><div style="font-size:9.5px;color:#63696D;margin-top:2px">Capture</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#CDD1D1"></div><div style="font-size:9.5px;color:#63696D;margin-top:4px">Movements</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#CDD1D1"></div><div style="font-size:9.5px;color:#63696D;margin-top:4px">More</div></div>
+                </div>
+              </div>
+              <div style="background:#14181B;border:1px solid #333A40;border-radius:8px;overflow:hidden">
+                <div style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#868C91;padding:8px 11px 0">SECURITY</div>
+                <div style="display:flex;padding:8px 4px 10px">
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#35A0A6"></div><div style="font-size:9.5px;font-weight:600;color:#fff;margin-top:4px">Gate</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#3B444C"></div><div style="font-size:9.5px;color:#C9CDCF;margin-top:4px">Currently out</div></div>
+                  <div style="flex:1;text-align:center;position:relative"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#3B444C"></div><span style="position:absolute;top:-3px;left:calc(50% + 6px);font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:600;background:#C22A1C;color:#fff;border-radius:9px;padding:0 4px">2</span><div style="font-size:9.5px;color:#C9CDCF;margin-top:4px">Exceptions</div></div>
+                  <div style="flex:1;text-align:center"><div style="width:18px;height:18px;margin:0 auto;border-radius:4px;background:#3B444C"></div><div style="font-size:9.5px;color:#C9CDCF;margin-top:4px">History</div></div>
+                </div>
+              </div>
+            </div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-top:9px">Security keeps the dark chrome on mobile too — it is a shared device on a desk in bright light, not a personal phone. Icons here are placeholders for the real icon set.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="s20" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">20</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Empty, loading, permission &amp; error states</h2>
+          <span style="font-size:12.5px;color:#63696D">An empty state says whether it is good news. "No incidents" is good news. "No vehicles" is a setup step.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:22px 18px;text-align:center">
+            <div style="width:30px;height:30px;margin:0 auto 11px;border-radius:50%;background:#E6F4EF;color:#06664A;display:flex;align-items:center;justify-content:center;font-size:13px">✓</div>
+            <div style="font-size:13px;font-weight:600">No open incidents</div>
+            <p style="font-size:11.8px;color:#63696D;line-height:1.5;margin-top:5px">Nothing has been reported in the last 30 days. Two incidents were closed in that period.</p>
+            <button style-hover="text-decoration:underline" style="border:0;background:transparent;color:#0F7178;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:600;cursor:pointer;margin-top:10px">View closed incidents →</button>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:22px 18px;text-align:center">
+            <div style="width:30px;height:30px;margin:0 auto 11px;border-radius:6px;background:#EFF1F1;border:1.5px dashed #CDD1D1"></div>
+            <div style="font-size:13px;font-weight:600">No vehicles yet</div>
+            <p style="font-size:11.8px;color:#63696D;line-height:1.5;margin-top:5px">Add your first vehicle, or import a fleet from a spreadsheet. You declared 148 vehicles at sign-up.</p>
+            <div style="display:flex;gap:7px;justify-content:center;margin-top:12px;flex-wrap:wrap">
+              <button style-hover="background:#0B5B61" style="height:32px;padding:0 12px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12px;font-weight:600;cursor:pointer">Add vehicle</button>
+              <button style-hover="background:#EFF1F1" style="height:32px;padding:0 12px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;cursor:pointer">Import CSV</button>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:22px 18px;text-align:center">
+            <div style="width:30px;height:30px;margin:0 auto 11px;border-radius:50%;background:#EFF1F1;color:#63696D;display:flex;align-items:center;justify-content:center;font-size:14px">?</div>
+            <div style="font-size:13px;font-weight:600">Nothing matched "CA 419-999"</div>
+            <p style="font-size:11.8px;color:#63696D;line-height:1.5;margin-top:5px">No vehicle, driver, document or delivery note with that reference. Check the characters, or search a partial registration.</p>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:22px 18px;text-align:center">
+            <div style="width:30px;height:30px;margin:0 auto 11px;border-radius:50%;background:#EFF1F1;color:#4A5157;display:flex;align-items:center;justify-content:center;font-size:13px">◍</div>
+            <div style="font-size:13px;font-weight:600">You cannot view fuel costs</div>
+            <p style="font-size:11.8px;color:#63696D;line-height:1.5;margin-top:5px">Your role, Dispatch, does not include financial records. The litres and consumption on this page are visible.</p>
+            <button style-hover="text-decoration:underline" style="border:0;background:transparent;color:#0F7178;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:600;cursor:pointer;margin-top:10px">Request access →</button>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:15px 16px 17px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:11px">SKELETON</div>
+            <div style="display:flex;flex-direction:column;gap:9px">
+              <div style="height:11px;width:44%;border-radius:3px;background:linear-gradient(90deg,#EFF1F1 0,#E3E5E5 40%,#EFF1F1 80%);background-size:320px 100%;animation:gbShimmer 1.3s linear infinite"></div>
+              <div style="height:11px;width:88%;border-radius:3px;background:linear-gradient(90deg,#EFF1F1 0,#E3E5E5 40%,#EFF1F1 80%);background-size:320px 100%;animation:gbShimmer 1.3s linear infinite"></div>
+              <div style="height:11px;width:72%;border-radius:3px;background:linear-gradient(90deg,#EFF1F1 0,#E3E5E5 40%,#EFF1F1 80%);background-size:320px 100%;animation:gbShimmer 1.3s linear infinite"></div>
+              <div style="height:11px;width:60%;border-radius:3px;background:linear-gradient(90deg,#EFF1F1 0,#E3E5E5 40%,#EFF1F1 80%);background-size:320px 100%;animation:gbShimmer 1.3s linear infinite"></div>
+            </div>
+            <p style="font-size:11.5px;color:#63696D;line-height:1.5;margin-top:12px">Skeletons match the shape of the content that is coming. Lists get rows, KPI tiles get tiles. Never a centred spinner on a page that has a known layout.</p>
+          </div>
+          <div style="background:#fff;border:1px solid #F0B6AE;border-radius:8px;padding:22px 18px;text-align:center">
+            <div style="width:30px;height:30px;margin:0 auto 11px;border-radius:6px;background:#FBEAE8;color:#A81E12;display:flex;align-items:center;justify-content:center;font-size:14px">!</div>
+            <div style="font-size:13px;font-weight:600">This page could not load</div>
+            <p style="font-size:11.8px;color:#63696D;line-height:1.5;margin-top:5px">The movement record did not respond. Nothing has been changed. Reference MA-2026-0418 if you need to report this.</p>
+            <div style="display:flex;gap:7px;justify-content:center;margin-top:12px;flex-wrap:wrap">
+              <button style-hover="background:#0B5B61" style="height:32px;padding:0 12px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12px;font-weight:600;cursor:pointer">Try again</button>
+              <button style-hover="background:#EFF1F1" style="height:32px;padding:0 12px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12px;font-weight:500;cursor:pointer">Back to movements</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="s21" style="scroll-margin-top:16px;margin-bottom:34px">
+        <div style="display:flex;align-items:baseline;gap:11px;border-bottom:1px solid #CDD1D1;padding-bottom:8px;margin-bottom:16px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0F7178">21</span>
+          <h2 style="font-size:17px;font-weight:600;letter-spacing:-.01em">Offline &amp; sync</h2>
+          <span style="font-size:12.5px;color:#63696D">Four distinct states. Nothing is ever shown as submitted when it is sitting on the tablet.</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:12px;margin-bottom:12px">
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 15px">
+            <span style="display:inline-flex;align-items:center;gap:7px;background:#EFF1F1;border:1px solid #CDD1D1;border-radius:3px;padding:3px 8px">
+              <span style="width:6px;height:6px;border-radius:50%;background:#868C91"></span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.06em;color:#4A5157">SAVED LOCALLY</span>
+            </span>
+            <p style="font-size:12.2px;color:#4A5157;line-height:1.5;margin-top:10px">Recorded on this tablet. Not sent yet, and nobody else can see it. The gate movement is still valid — the boom may open.</p>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 15px">
+            <span style="display:inline-flex;align-items:center;gap:7px;background:#E4F0F1;border:1px solid #B6D4D6;border-radius:3px;padding:3px 8px">
+              <span style="width:6px;height:6px;border-radius:50%;background:#0F7178;animation:gbPulse 1.4s ease-in-out infinite"></span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.06em;color:#0B4F55">SYNC PENDING</span>
+            </span>
+            <p style="font-size:12.2px;color:#4A5157;line-height:1.5;margin-top:10px">Uploading now, or waiting for a connection. Shows a queue position and the number of photos still to go.</p>
+          </div>
+          <div style="background:#fff;border:1px solid #E3E5E5;border-radius:8px;padding:14px 15px 15px">
+            <span style="display:inline-flex;align-items:center;gap:7px;background:#E6F4EF;border:1px solid #A7DCC8;border-radius:3px;padding:3px 8px">
+              <span style="width:6px;height:6px;border-radius:50%;background:#0A7D5C"></span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.06em;color:#06664A">SYNCHRONISED</span>
+            </span>
+            <p style="font-size:12.2px;color:#4A5157;line-height:1.5;margin-top:10px">On the server, in the audit trail, visible to management. This is the only state that counts as a submitted record.</p>
+          </div>
+          <div style="background:#fff;border:1px solid #F0B6AE;border-radius:8px;padding:14px 15px 15px">
+            <span style="display:inline-flex;align-items:center;gap:7px;background:#FBEAE8;border:1px solid #F0B6AE;border-radius:3px;padding:3px 8px">
+              <span style="width:6px;height:6px;background:#C22A1C;border-radius:1px"></span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.06em;color:#A81E12">SYNC FAILED</span>
+            </span>
+            <p style="font-size:12.2px;color:#4A5157;line-height:1.5;margin-top:10px">Rejected or gave up after retries. Names the reason, keeps the data, and offers a retry. Never silently discarded.</p>
+          </div>
+        </div>
+        <div style="background:#14181B;border:1px solid #333A40;border-radius:8px;padding:15px 17px 17px">
+          <div style="display:flex;align-items:center;gap:11px;flex-wrap:wrap">
+            <span style="display:inline-flex;align-items:center;gap:7px;background:#3A2E1A;border:1px solid #6A5326;border-radius:20px;padding:4px 11px">
+              <span style="width:7px;height:7px;border-radius:50%;background:#E0A33C"></span>
+              <span style="font-size:11.5px;font-weight:600;color:#F2CE8E">Working offline</span>
+            </span>
+            <span style="font-size:12.5px;color:#C9CDCF">Last connected 11 minutes ago</span>
+            <div style="flex:1"></div>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#A9AEB1">3 movements · 11 photos queued</span>
+          </div>
+          <p style="font-size:12.5px;color:#C9CDCF;line-height:1.55;margin-top:12px;max-width:640px;text-wrap:pretty">The gate keeps working. Compliance is checked against the last known record, and that fact is stated on the verdict screen — a clearance issued offline is stamped as such, so an auditor can see exactly what the guard could and could not know at 06:12.</p>
+          <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+            <button style-hover="background:#0B5B61" style="height:36px;padding:0 14px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;cursor:pointer">Retry now</button>
+            <button style-hover="background:#262D34" style="height:36px;padding:0 14px;border:1px solid #333A40;border-radius:6px;background:transparent;color:#fff;font-family:Archivo,sans-serif;font-size:12.5px;font-weight:500;cursor:pointer">View queue</button>
+          </div>
+        </div>
+      </section>
+
+      <div style="border-top:1px solid #CDD1D1;padding-top:18px;margin-bottom:10px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:7px">What this foundation does not cover yet</div>
+        <p style="font-size:12.5px;color:#4A5157;line-height:1.6;max-width:800px;text-wrap:pretty">No icon set — every icon on this page is a placeholder shape, and a real set should be chosen before the product screens are built. No dark mode tokens yet, though the charcoal chrome and status tints are already paired for it. No map surface for the telematics layer. Next slices, in the order I would build them: the Owner command centre, the gate departure and return flow end to end, then the vehicle record with its tabs.</p>
+      </div>
+
+    </div>
+  </main>
+
+  <sc-if value="{{ drawerOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:60;display:flex;justify-content:flex-end">
+      <button onClick="{{ closeDrawer }}" style="position:absolute;inset:0;border:0;background:rgba(20,24,27,.42);cursor:pointer;padding:0"></button>
+      <div style="position:relative;width:480px;max-width:92vw;height:100%;background:#fff;border-left:1px solid #E3E5E5;box-shadow:-22px 0 48px -12px rgba(20,24,27,.3);display:flex;flex-direction:column">
+        <div style="flex:none;display:flex;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid #E3E5E5">
+          <div style="flex:1;min-width:0">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:500">CA 419-762</div>
+            <div style="font-size:12.5px;color:#4A5157;margin-top:3px">Toyota Hilux 2.8 GD-6 · Epping DC</div>
+          </div>
+          <span style="display:inline-flex;align-items:center;gap:6px;flex:none;background:#E9EDF4;color:#24406B;border-radius:3px;padding:3px 8px;margin-top:3px"><span style="width:6px;height:6px;border-radius:50%;background:#2F4B6E"></span><span style="font-size:11px;font-weight:600">Vehicle Out</span></span>
+          <button onClick="{{ closeDrawer }}" style-hover="background:#EFF1F1" style="flex:none;width:30px;height:30px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#4A5157;font-size:14px;cursor:pointer">×</button>
+        </div>
+        <div style="flex:1;min-height:0;overflow-y:auto;padding:16px 18px">
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:9px">CURRENT MOVEMENT</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+            <div><div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Driver</div><div style="font-size:12.8px;margin-top:3px">S. Mokoena</div></div>
+            <div><div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Departed</div><div style="font-family:'IBM Plex Mono',monospace;font-size:12.8px;margin-top:3px">06:12 · Gate 2</div></div>
+            <div><div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Destination</div><div style="font-size:12.8px;margin-top:3px">Paarl Fruit Co</div></div>
+            <div><div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Expected back</div><div style="font-family:'IBM Plex Mono',monospace;font-size:12.8px;margin-top:3px">14:00</div></div>
+            <div><div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Delivery note</div><div style="font-family:'IBM Plex Mono',monospace;font-size:12.8px;margin-top:3px">DN-88419</div></div>
+            <div><div style="font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#63696D">Odometer out</div><div style="font-family:'IBM Plex Mono',monospace;font-size:12.8px;margin-top:3px">82 140 km</div></div>
+          </div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:9px">COMPLIANCE</div>
+          <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:16px">
+            <div style="display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid #E3E5E5;border-radius:6px"><span style="width:6px;height:6px;flex:none;border-radius:50%;background:#0A7D5C"></span><span style="flex:1;font-size:12.5px">Vehicle licence</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#4A5157">2027-04-30</span></div>
+            <div style="display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid #E3E5E5;border-radius:6px"><span style="width:6px;height:6px;flex:none;border-radius:50%;background:#0A7D5C"></span><span style="flex:1;font-size:12.5px">Roadworthy</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#4A5157">2027-01-18</span></div>
+            <div style="display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid #EAC98F;background:#FDF2E3;border-radius:6px"><span style="width:6px;height:6px;flex:none;background:#B26A00;border-radius:1px;transform:rotate(45deg)"></span><span style="flex:1;font-size:12.5px;color:#14181B">Insurance certificate</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#8A4B00">2026-10-02</span></div>
+          </div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.1em;color:#4A5157;margin-bottom:9px">RECONCILIATION</div>
+          <div style="background:#EEEAFB;border:1px solid #C9BEEF;border-radius:7px;padding:12px 13px">
+            <div style="font-size:12.8px;font-weight:600;color:#4B31A8">Review required · 17 minute variance</div>
+            <p style="font-size:12.2px;color:#14181B;line-height:1.5;margin-top:5px">The gate recorded the return at 13:58. The tracker's last movement for this vehicle was 13:41.</p>
+          </div>
+        </div>
+        <div style="flex:none;display:flex;gap:8px;padding:13px 18px;border-top:1px solid #E3E5E5;background:#FAFAF9;flex-wrap:wrap">
+          <button style-hover="background:#0B5B61" style="flex:1;min-width:130px;height:38px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12.8px;font-weight:600;cursor:pointer">Open full record</button>
+          <button style-hover="background:#EFF1F1" style="height:38px;padding:0 13px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12.8px;font-weight:500;cursor:pointer">Contact driver</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ modalOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px">
+      <button onClick="{{ closeModal }}" style="position:absolute;inset:0;border:0;background:rgba(20,24,27,.42);cursor:pointer;padding:0"></button>
+      <div style="position:relative;width:560px;max-width:100%;background:#fff;border-radius:10px;box-shadow:0 22px 48px -12px rgba(20,24,27,.3);overflow:hidden">
+        <div style="padding:18px 20px 0">
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.1em;color:#63696D">APPROVAL · EXCEPTIONAL DEPARTURE</div>
+          <h3 style="font-size:19px;font-weight:600;margin-top:8px;line-height:1.25">Release ND 512-338 with an expired PDP?</h3>
+          <p style="font-size:12.8px;color:#4A5157;line-height:1.55;margin-top:9px">P. Dlamini's professional driving permit lapsed on 3 September 2026. A renewal receipt dated 2 September is attached. The vehicle is loaded with 28 pallets for Richards Bay.</p>
+        </div>
+        <div style="margin:16px 20px 0;padding:12px 14px;background:#FBEAE8;border:1px solid #F0B6AE;border-radius:7px">
+          <div style="font-size:12.5px;font-weight:600;color:#A81E12">Approving this accepts legal exposure on behalf of the company.</div>
+          <p style="font-size:12.2px;color:#14181B;line-height:1.5;margin-top:4px">Your name, the time, the reason and the evidence you were shown are written to the audit trail permanently.</p>
+        </div>
+        <div style="padding:16px 20px 0">
+          <label style="display:block">
+            <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">Reason · required</span>
+            <span style="display:flex;align-items:center;gap:8px;height:36px;padding:0 11px;border:1px solid #CDD1D1;border-radius:6px;background:#fff">
+              <span style="flex:1;font-size:13px;color:#14181B">Renewal in progress, evidence provided</span>
+              <span style="flex:none;font-size:9px;color:#63696D">▾</span>
+            </span>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;padding:18px 20px;margin-top:16px;background:#FAFAF9;border-top:1px solid #E3E5E5;flex-wrap:wrap">
+          <div style="flex:1"></div>
+          <button onClick="{{ closeModal }}" style-hover="background:#EFF1F1" style="height:38px;padding:0 14px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12.8px;font-weight:500;cursor:pointer">Cancel</button>
+          <button onClick="{{ closeModal }}" style-hover="background:#0B5B61" style="height:38px;padding:0 16px;border:0;border-radius:6px;background:#0F7178;color:#fff;font-family:Archivo,sans-serif;font-size:12.8px;font-weight:600;cursor:pointer">Approve departure</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ confirmOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px">
+      <button onClick="{{ closeModal }}" style="position:absolute;inset:0;border:0;background:rgba(20,24,27,.42);cursor:pointer;padding:0"></button>
+      <div style="position:relative;width:440px;max-width:100%;background:#fff;border-radius:10px;box-shadow:0 22px 48px -12px rgba(20,24,27,.3);overflow:hidden">
+        <div style="padding:18px 20px 16px">
+          <h3 style="font-size:17px;font-weight:600;line-height:1.3">Block CA 419-762 from all movements?</h3>
+          <p style="font-size:12.8px;color:#4A5157;line-height:1.55;margin-top:9px">No driver will be able to sign this vehicle out at any gate until an administrator unblocks it. Its current movement is not affected — the vehicle is out and will still be allowed back in.</p>
+          <label style="display:block;margin-top:14px">
+            <span style="display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px">Type the registration to confirm</span>
+            <input value="" placeholder="CA 419-762" style="width:100%;height:36px;padding:0 11px;border:1px solid #CDD1D1;border-radius:6px;background:#fff;font-family:'IBM Plex Mono',monospace;font-size:14px;color:#14181B">
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;padding:14px 20px;background:#FAFAF9;border-top:1px solid #E3E5E5;flex-wrap:wrap">
+          <div style="flex:1"></div>
+          <button onClick="{{ closeModal }}" style-hover="background:#EFF1F1" style="height:38px;padding:0 14px;border:1px solid #E3E5E5;border-radius:6px;background:#fff;color:#14181B;font-family:Archivo,sans-serif;font-size:12.8px;font-weight:500;cursor:pointer">Cancel</button>
+          <button onClick="{{ closeModal }}" style-hover="background:#A81E12" style="height:38px;padding:0 16px;border:0;border-radius:6px;background:#C22A1C;color:#fff;font-family:Archivo,sans-serif;font-size:12.8px;font-weight:600;cursor:pointer">Block vehicle</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ hasToasts }}" hint-placeholder-val="{{ true }}">
+    <div style="position:fixed;right:20px;bottom:20px;z-index:70;display:flex;flex-direction:column;gap:9px;width:342px;max-width:calc(100vw - 40px)">
+      <sc-for list="{{ toasts }}" as="t" hint-placeholder-count="2">
+        <div style="display:flex;gap:11px;padding:12px 13px;border-radius:8px;background:{{ t.bg }};border:1px solid {{ t.bd }};box-shadow:0 6px 18px -4px rgba(20,24,27,.16)">
+          <span style="width:3px;flex:none;border-radius:2px;background:{{ t.accent }}"></span>
+          <div style="flex:1;min-width:0">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.1em;color:{{ t.accent }}">{{ t.label }}</div>
+            <div style="font-size:12.8px;font-weight:600;color:#14181B;margin-top:4px">{{ t.title }}</div>
+            <div style="font-size:11.8px;color:#4A5157;line-height:1.45;margin-top:3px">{{ t.body }}</div>
+            <sc-if value="{{ t.retry }}" hint-placeholder-val="{{ false }}">
+              <button style-hover="text-decoration:underline" style="border:0;background:transparent;padding:0;margin-top:7px;font-family:Archivo,sans-serif;font-size:11.8px;font-weight:600;cursor:pointer;color:{{ t.accent }}">{{ t.retry }}</button>
+            </sc-if>
+          </div>
+          <button onClick="{{ t.dismiss }}" style-hover="background:#EFF1F1" style="flex:none;width:22px;height:22px;border:0;border-radius:4px;background:transparent;color:#63696D;font-size:12px;cursor:pointer;line-height:1">×</button>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;badgeStyle&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Tinted&quot;,&quot;Solid&quot;,&quot;Outline&quot;],&quot;default&quot;:&quot;Tinted&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Status system&quot;,&quot;label&quot;:&quot;Badge treatment&quot;},&quot;density&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Comfortable&quot;,&quot;Compact&quot;],&quot;default&quot;:&quot;Comfortable&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Tables&quot;,&quot;label&quot;:&quot;Table density&quot;},&quot;showNotes&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Documentation&quot;,&quot;label&quot;:&quot;Show design rules&quot;}}">
+class Component extends DCLogic {
+  state = {
+    tab: 'movements',
+    modal: null,
+    drawer: false,
+    nav: 'overview',
+    seg: '30',
+    checked: { 2: true, 4: true },
+    toasts: [
+      { id: 1, kind: 'sync' },
+      { id: 2, kind: 'success' },
+      { id: 3, kind: 'error' }
+    ],
+    docTab: 'licence',
+    loading: false
+  };
+
+  statusDefs() {
+    return [
+      { g: 'COMPLIANCE', q: 'Can this vehicle or driver legally operate?', items: [
+        { label: 'Compliant', token: 'status.compliant', shape: 'circle', tint: '#E6F4EF', dark: '#06664A', strong: '#0A7D5C', meaning: 'Every required document is present, verified and in date.' },
+        { label: 'Expiring', token: 'status.expiring', shape: 'diamond', tint: '#FDF2E3', dark: '#8A4B00', strong: '#B26A00', meaning: 'A document expires within 30 days. Still operable, but someone must act.' },
+        { label: 'Warning', token: 'status.warning', shape: 'diamond', tint: '#FDF2E3', dark: '#8A4B00', strong: '#B26A00', meaning: 'A non-blocking anomaly — mileage variance, unverified upload, missing photo.' },
+        { label: 'Expired', token: 'status.expired', shape: 'square', tint: '#FBEAE8', dark: '#A81E12', strong: '#C22A1C', meaning: 'A required document has lapsed. Departure is blocked pending escalation.' },
+        { label: 'Critical', token: 'status.critical', shape: 'square', tint: '#FBEAE8', dark: '#A81E12', strong: '#C22A1C', meaning: 'Legal or safety exposure right now. Highest position in every queue.' }
+      ]},
+      { g: 'REQUESTS & DECISIONS', q: 'Who still has to decide something?', items: [
+        { label: 'Pending', token: 'status.pending', shape: 'circle', tint: '#E8F0FB', dark: '#1B4E8A', strong: '#1B63B5', meaning: 'Submitted and waiting on a named approver. Always shows how long it has waited.' },
+        { label: 'Under Review', token: 'status.review', shape: 'diamond', tint: '#EEEAFB', dark: '#4B31A8', strong: '#5B3FC4', meaning: 'An exception or incident is being investigated. Owned by a person, not a queue.' },
+        { label: 'Approved', token: 'status.approved', shape: 'circle', tint: '#E6F4EF', dark: '#06664A', strong: '#0A7D5C', meaning: 'Authorised, with the approver and timestamp written to the audit trail.' },
+        { label: 'Rejected', token: 'status.rejected', shape: 'square', tint: '#FBEAE8', dark: '#A81E12', strong: '#C22A1C', meaning: 'Declined with a mandatory reason. The reason is shown to the requester.' }
+      ]},
+      { g: 'MOVEMENT', q: 'Where is the vehicle?', items: [
+        { label: 'Vehicle Out', token: 'status.out', shape: 'circle', tint: '#E9EDF4', dark: '#24406B', strong: '#2F4B6E', meaning: 'Signed out through a gate and outside the premises. Carries an expected return.' },
+        { label: 'Vehicle Returned', token: 'status.returned', shape: 'circle', tint: '#E6F4EF', dark: '#06664A', strong: '#0A7D5C', meaning: 'Back on site and reconciled against its departure record.' },
+        { label: 'Incident', token: 'status.incident', shape: 'square', tint: '#FBEAE8', dark: '#A81E12', strong: '#C22A1C', meaning: 'Damage, accident, theft or a gate discrepancy is attached to this movement.' }
+      ]},
+      { g: 'AVAILABILITY & SYSTEM', q: 'Is this record or connection usable?', items: [
+        { label: 'Active', token: 'status.active', shape: 'circle', tint: '#E6F4EF', dark: '#06664A', strong: '#0A7D5C', meaning: 'In service and available to be assigned.' },
+        { label: 'Inactive', token: 'status.inactive', shape: 'circle', tint: '#EFF1F4', dark: '#5A6065', strong: '#868C91', meaning: 'Retired, sold, suspended or on long-term hold. Kept for audit, not for use.' },
+        { label: 'Offline', token: 'status.offline', shape: 'circle', tint: '#EFF1F4', dark: '#5A6065', strong: '#868C91', meaning: 'The terminal or a telematics integration has lost connection. Never implies compliance.' }
+      ]},
+      { g: 'GOVERNANCE RATING', q: 'How is this driver or vehicle trending?', items: [
+        { label: 'Good Standing', token: 'rating.good', shape: 'circle', tint: '#E6F4EF', dark: '#06664A', strong: '#0A7D5C', meaning: 'Deterministic indicators are all within threshold. Not a finding of good conduct.' },
+        { label: 'Review Required', token: 'rating.review', shape: 'diamond', tint: '#FDF2E3', dark: '#8A4B00', strong: '#B26A00', meaning: 'One or more indicators crossed a configured threshold. Always shows which.' },
+        { label: 'Serious Attention', token: 'rating.serious', shape: 'square', tint: '#FBEAE8', dark: '#A81E12', strong: '#C22A1C', meaning: 'Sustained or severe indicator breach. Never presented as an allegation of misconduct.' }
+      ]}
+    ];
+  }
+
+  tokensFor(s, badgeStyle) {
+    const shapeMap = { circle: ['50%', '0deg'], diamond: ['1px', '45deg'], square: ['1px', '0deg'] };
+    const [r, rot] = shapeMap[s.shape];
+    let bg = s.tint, fg = s.dark, bd = 'transparent', dot = s.strong;
+    if (badgeStyle === 'Solid') { bg = s.strong; fg = '#FFFFFF'; dot = 'rgba(255,255,255,.85)'; }
+    if (badgeStyle === 'Outline') { bg = '#FFFFFF'; fg = s.dark; bd = s.strong; }
+    return { label: s.label, token: s.token, meaning: s.meaning, bg, fg, bd, dot, shapeRadius: r, shapeRotate: rot };
+  }
+
+  badge(label, badgeStyle) {
+    const all = this.statusDefs().flatMap(g => g.items);
+    const found = all.find(s => s.label === label);
+    return this.tokensFor(found, badgeStyle);
+  }
+
+  push(kind) {
+    const id = Date.now();
+    this.setState(s => ({ toasts: [...s.toasts.filter(t => t.kind !== kind), { id, kind }] }));
+  }
+
+  renderVals() {
+    const badgeStyle = this.props.badgeStyle ?? 'Tinted';
+    const density = this.props.density ?? 'Comfortable';
+    const B = l => this.badge(l, badgeStyle);
+
+    const statusGroups = this.statusDefs().map(grp => ({
+      name: grp.g,
+      question: grp.q,
+      items: grp.items.map(s => this.tokensFor(s, badgeStyle))
+    }));
+
+    const tabDefs = [
+      { id: 'overview', label: 'Overview' },
+      { id: 'compliance', label: 'Compliance', count: '2' },
+      { id: 'movements', label: 'Movements' },
+      { id: 'inspections', label: 'Inspections' },
+      { id: 'fuel', label: 'Fuel' },
+      { id: 'maintenance', label: 'Maintenance' },
+      { id: 'incidents', label: 'Incidents', count: '1' },
+      { id: 'documents', label: 'Documents' },
+      { id: 'audit', label: 'Audit trail' }
+    ];
+    const tabs = tabDefs.map(t => {
+      const on = this.state.tab === t.id;
+      return {
+        label: t.label,
+        count: t.count || false,
+        countBg: on ? '#E4F0F1' : '#EFF1F1',
+        countFg: on ? '#0B4F55' : '#5A6065',
+        fg: on ? '#14181B' : '#4A5157',
+        fw: on ? '600' : '400',
+        rule: on ? '#0F7178' : 'transparent',
+        go: () => this.setState({ tab: t.id })
+      };
+    });
+
+    const segDefs = [{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '90', label: '90 days' }];
+    const segments = segDefs.map(s => {
+      const on = this.state.seg === s.id;
+      return { label: s.label, bg: on ? '#14181B' : '#FFFFFF', fg: on ? '#FFFFFF' : '#4A5157', go: () => this.setState({ seg: s.id }) };
+    });
+
+    const rowDefs = [
+      { id: 1, reg: 'CA 419-762', veh: 'Toyota Hilux 2.8 GD-6', driver: 'S. Mokoena', out: '06:12', due: '14:00', site: 'Epping DC', km: '82 327', st: 'Vehicle Out', note: 'Customer delivery · Paarl' },
+      { id: 2, reg: 'JX 84 KM GP', veh: 'Isuzu FTR 850 + trailer', driver: 'T. Nkosi', out: '05:40', due: '17:00', site: 'Alrode', km: '341 908', st: 'Incident', note: 'Cargo seal mismatch reported 11:20' },
+      { id: 3, reg: 'CY 220-901', veh: 'VW Polo Vivo 1.4', driver: 'L. Abrahams', out: '08:04', due: '12:30', site: 'Head office', km: '41 655', st: 'Compliant', note: 'Site visit · Bellville' },
+      { id: 4, reg: 'ND 512-338', veh: 'Mercedes Actros 2645', driver: 'P. Dlamini', out: '04:55', due: '16:30', site: 'Durban yard', km: '588 140', st: 'Expired', note: 'PDP lapsed 2 days ago — departure was escalated' },
+      { id: 5, reg: 'CA 118-447', veh: 'Ford Ranger 2.0 XLT', driver: '—', due: '—', out: '—', site: 'Epping DC', km: '29 004', st: 'Under Review', note: 'Return inspection outstanding since Tuesday' }
+    ];
+    const movementRows = rowDefs.map(r => {
+      const on = !!this.state.checked[r.id];
+      return {
+        reg: r.reg, veh: r.veh, driver: r.driver, out: r.out, due: r.due, site: r.site, km: r.km, note: r.note,
+        status: B(r.st),
+        bg: on ? '#F1F7F7' : '#FFFFFF',
+        box: on ? '#0F7178' : '#FFFFFF',
+        boxBd: on ? '#0F7178' : '#CDD1D1',
+        tick: on ? '#FFFFFF' : 'transparent',
+        toggle: () => this.setState(s => ({ checked: { ...s.checked, [r.id]: !s.checked[r.id] } }))
+      };
+    });
+    const selectedCount = Object.values(this.state.checked).filter(Boolean).length;
+
+    const barDefs = [
+      ['Mar', 61], ['Apr', 68], ['May', 72], ['Jun', 64], ['Jul', 58], ['Aug', 77],
+      ['Sep', 81], ['Oct', 74], ['Nov', 86], ['Dec', 49], ['Jan', 66], ['Feb', 79]
+    ];
+    const chartBars = barDefs.map(([m, v], i) => ({
+      label: m, value: String(v) + '%', pct: v + '%',
+      color: i === barDefs.length - 1 ? '#0E4A4F' : (v < 55 ? '#CDD1D1' : '#4E8A8E')
+    }));
+
+    const expiryBuckets = [
+      { label: 'Expired', count: '7', pct: '14%', color: '#C22A1C', fg: '#A81E12' },
+      { label: '0–7 days', count: '4', pct: '8%', color: '#E07B54', fg: '#8A4B00' },
+      { label: '8–30 days', count: '11', pct: '22%', color: '#B26A00', fg: '#8A4B00' },
+      { label: '31–60 days', count: '13', pct: '26%', color: '#4E8A8E', fg: '#0B4F55' },
+      { label: '61–90 days', count: '15', pct: '30%', color: '#CDD1D1', fg: '#4A5157' }
+    ];
+
+    const evDefs = [
+      { t: '14:06', d: 'Today', who: 'System', act: 'Reconciliation flagged Review Required', det: 'Gate return 13:58 · tracker last movement 13:41 · 17 min variance', k: '#5B3FC4' },
+      { t: '13:58', d: 'Today', who: 'J. Petersen · Security', act: 'Vehicle returned through Gate 2', det: 'Odometer 82 327 km · fuel ¾ · 4 condition photos captured', k: '#0A7D5C' },
+      { t: '11:20', d: 'Today', who: 'S. Mokoena · Driver', act: 'Reported cargo seal mismatch', det: 'Seal on delivery note ZA-88412 · seal on trailer ZA-88419', k: '#C22A1C' },
+      { t: '06:12', d: 'Today', who: 'J. Petersen · Security', act: 'Cleared for departure', det: 'Compliance check passed · 6 of 6 · odometer 82 140 km', k: '#0A7D5C' },
+      { t: '06:04', d: 'Today', who: 'D. van Wyk · Owner', act: 'Approved exceptional departure', det: 'Reason: licence disc renewal in progress, receipt attached', k: '#0F7178' },
+      { t: '17:42', d: 'Yesterday', who: 'A. Botha · Fleet manager', act: 'Changed assigned driver', det: 'T. Nkosi → S. Mokoena', k: '#868C91' }
+    ];
+    const timeline = evDefs.map((e, i) => ({
+      time: e.t, day: e.d, who: e.who, act: e.act, det: e.det, dot: e.k,
+      line: i === evDefs.length - 1 ? 'transparent' : '#E3E5E5'
+    }));
+
+    const chipDefs = [
+      { label: 'Site: Epping DC' }, { label: 'Type: Truck · Trailer' },
+      { label: 'Compliance: not compliant' }, { label: 'Out longer than 8 h' }
+    ];
+    const chips = chipDefs.map(c => ({ label: c.label, remove: () => {} }));
+
+    const toastCopy = {
+      sync: { title: '3 movements saved locally', body: 'They will upload when the gate reconnects. Nothing has been submitted yet.', bg: '#FFFFFF', bd: '#CDD1D1', accent: '#5A6065', label: 'SYNC PENDING' },
+      success: { title: 'Departure cleared', body: 'CA 419-762 · Gate 2 · 06:12. Written to the audit trail.', bg: '#FFFFFF', bd: '#A7DCC8', accent: '#0A7D5C', label: 'DONE' },
+      error: { title: 'Odometer photo failed to upload', body: 'The movement is saved. Retry the photo before the driver leaves.', bg: '#FFFFFF', bd: '#F0B6AE', accent: '#C22A1C', label: 'FAILED' }
+    };
+    const toasts = this.state.toasts.map(t => ({
+      ...toastCopy[t.kind],
+      retry: t.kind === 'error' ? 'Retry upload' : (t.kind === 'sync' ? 'View queue' : false),
+      dismiss: () => this.setState(s => ({ toasts: s.toasts.filter(x => x.id !== t.id) }))
+    }));
+
+    const navDefs = [
+      { id: 'overview', label: 'Overview' },
+      { id: 'attention', label: 'Attention', count: '11' },
+      { id: 'approvals', label: 'Approvals', count: '6' },
+      { id: 'vehicles', label: 'Vehicles' },
+      { id: 'drivers', label: 'Drivers' },
+      { id: 'compliance', label: 'Compliance', count: '18' },
+      { id: 'movements', label: 'Movements' },
+      { id: 'reports', label: 'Reports' }
+    ];
+    const navItems = navDefs.map(n => {
+      const on = this.state.nav === n.id;
+      return {
+        label: n.label, count: n.count || false,
+        bg: on ? '#0E4A4F' : 'transparent',
+        fg: on ? '#FFFFFF' : '#C9CDCF',
+        fw: on ? '600' : '400',
+        rule: on ? '#35A0A6' : 'transparent',
+        countBg: on ? 'rgba(255,255,255,.16)' : '#262D34',
+        countFg: on ? '#FFFFFF' : '#A9AEB1',
+        go: () => this.setState({ nav: n.id })
+      };
+    });
+
+    return {
+      showNotes: this.props.showNotes ?? true,
+      statusGroups, tabs, segments, movementRows, chartBars, expiryBuckets, timeline, chips, toasts, navItems,
+      selectedCount: String(selectedCount),
+      hasSelection: selectedCount > 0,
+      hasToasts: toasts.length > 0,
+      modalOpen: this.state.modal === 'detail',
+      confirmOpen: this.state.modal === 'confirm',
+      drawerOpen: this.state.drawer,
+      openModal: () => this.setState({ modal: 'detail' }),
+      openConfirm: () => this.setState({ modal: 'confirm' }),
+      closeModal: () => this.setState({ modal: null }),
+      openDrawer: () => this.setState({ drawer: true }),
+      closeDrawer: () => this.setState({ drawer: false }),
+      showSync: () => this.push('sync'),
+      showSuccess: () => this.push('success'),
+      showError: () => this.push('error'),
+      density,
+      rowPad: density === 'Compact' ? '7px 14px' : '11px 14px',
+      colourGroups: [
+        { name: 'SURFACE', note: 'Four greys carry the whole layout.', tokens: [
+          { name: 'canvas', hex: '#F4F5F4', on: '#4A5157', use: 'Page behind every panel' },
+          { name: 'panel', hex: '#FFFFFF', on: '#4A5157', use: 'Cards, tables, drawers' },
+          { name: 'sunken', hex: '#FAFAF9', on: '#4A5157', use: 'Table headers, group rows' },
+          { name: 'raised', hex: '#EFF1F1', no: 1, on: '#4A5157', use: 'Inline notes, disabled fills' },
+          { name: 'chrome-900', hex: '#14181B', on: '#C9CDCF', use: 'Nav rail, gate terminal ground' },
+          { name: 'chrome-700', hex: '#262D34', on: '#C9CDCF', use: 'Dark dividers, hover on chrome' }
+        ]},
+        { name: 'INK', note: 'Three weights of text, one inverse pair.', tokens: [
+          { name: 'ink', hex: '#14181B', on: '#FFFFFF', use: 'Primary text and figures' },
+          { name: 'ink-2', hex: '#4A5157', on: '#FFFFFF', use: 'Body detail, secondary rows' },
+          { name: 'ink-3', hex: '#63696D', on: '#FFFFFF', use: 'Labels, meta, placeholders · AA on white and canvas' },
+          { name: 'ink-inv-2', hex: '#868C91', on: '#14181B', use: 'Meta on dark chrome' }
+        ]},
+        { name: 'BRAND & ACCENT', note: 'Charcoal frames. Petrol acts.', tokens: [
+          { name: 'brand', hex: '#0E4A4F', on: '#FFFFFF', use: 'Identity, active nav, print' },
+          { name: 'brand-hi', hex: '#14636A', on: '#FFFFFF', use: 'Hover on brand surfaces' },
+          { name: 'accent', hex: '#0F7178', on: '#FFFFFF', use: 'Primary action, links, focus' },
+          { name: 'accent-hover', hex: '#0B5B61', on: '#FFFFFF', use: 'Pressed primary action' },
+          { name: 'accent-tint', hex: '#E4F0F1', on: '#0B4F55', use: 'Selected row, active tab' }
+        ]},
+        { name: 'LINE', note: 'Borders do the work shadows would.', tokens: [
+          { name: 'line', hex: '#E3E5E5', on: '#4A5157', use: 'Default border, every panel' },
+          { name: 'line-soft', hex: '#EDEEEE', on: '#4A5157', use: 'Row dividers inside a panel' },
+          { name: 'line-strong', hex: '#CDD1D1', on: '#4A5157', use: 'Section rules, input hover' },
+          { name: 'line-dark', hex: '#333A40', on: '#C9CDCF', use: 'Borders on dark chrome' }
+        ]}
+      ]
+    };
+  }
+}
+
+</script>
+</body>
+</html>
