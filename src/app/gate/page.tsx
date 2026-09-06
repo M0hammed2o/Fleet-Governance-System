@@ -126,7 +126,7 @@ export default function GateLookupPage() {
           </Button>
         </form>
 
-        {error && <Card className="border-l-[3px] border-l-crit-strong bg-crit-tint p-md" role="alert"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></Card>}
+        {error && <div role="alert" className="rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
 
         {!selected && results.length > 0 && (
           <ul className="space-y-2">
