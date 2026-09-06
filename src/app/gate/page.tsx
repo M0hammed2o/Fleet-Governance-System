@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { Button, Card, StatusBadge } from "@/components/ui";
 
 interface MovementResult {
   id: string;
@@ -24,6 +25,8 @@ interface GateOption {
   name: string;
   direction: "ENTRY" | "EXIT" | "BOTH";
 }
+
+const SELECT_CLASS = "h-[44px] flex-1 rounded-control border border-line-strong px-3 text-[15px] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
 
 /**
  * Tablet-friendly gate lookup + check-in start (build brief 7.5 "gate-facing
@@ -105,9 +108,9 @@ export default function GateLookupPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-6">
+    <main className="min-h-screen bg-canvas p-6">
       <div className="mx-auto max-w-xl space-y-4">
-        <h1 className="text-xl font-semibold text-slate-900">Find approved movement</h1>
+        <h1 className="text-[21px] font-semibold text-ink">Find approved movement</h1>
 
         <form onSubmit={handleSearch} className="flex gap-2">
           <input
@@ -116,18 +119,14 @@ export default function GateLookupPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Registration, fleet #, driver, reference…"
             autoFocus
-            className="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-lg"
+            className="h-[44px] flex-1 rounded-control border border-line-strong px-4 text-[16px] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-lg bg-slate-900 px-6 py-3 text-lg font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-          >
+          <Button type="submit" size="lg" disabled={loading} loading={loading} loadingText="Searching…">
             Search
-          </button>
+          </Button>
         </form>
 
-        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <Card className="border-l-[3px] border-l-crit-strong bg-crit-tint p-md" role="alert"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></Card>}
 
         {!selected && results.length > 0 && (
           <ul className="space-y-2">
@@ -135,13 +134,13 @@ export default function GateLookupPage() {
               <li key={m.id}>
                 <button
                   onClick={() => setSelected(m)}
-                  className="w-full rounded-lg border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-slate-400"
+                  className="w-full rounded-panel border border-line bg-panel p-md text-left hover:border-line-strong hover:shadow-e1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-lg font-semibold text-slate-900">{m.vehicle.registrationNumber}</span>
-                    <span className="font-mono text-sm text-slate-500">{m.referenceCode}</span>
+                    <span className="font-mono text-[17px] font-semibold text-ink">{m.vehicle.registrationNumber}</span>
+                    <span className="font-mono text-[13px] text-ink-3">{m.referenceCode}</span>
                   </div>
-                  <div className="text-sm text-slate-600">
+                  <div className="text-[13px] text-ink-2">
                     {m.driver.name} — {m.movementType} — <span className="font-medium">{m.status}</span>
                   </div>
                 </button>
@@ -151,66 +150,59 @@ export default function GateLookupPage() {
         )}
 
         {!loading && !error && results.length === 0 && query && (
-          <p className="text-sm text-slate-500">No matching approved movement found.</p>
+          <p className="text-[13px] text-ink-3">No matching approved movement found.</p>
         )}
 
         {selected && (
-          <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-            <button onClick={() => setSelected(null)} className="mb-4 text-sm text-slate-500 underline">
+          <Card>
+            <button onClick={() => setSelected(null)} className="mb-4 text-[13px] text-ink-3 underline">
               ← Back to results
             </button>
 
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-slate-900">{selected.vehicle.registrationNumber}</h2>
-              <span
-                className={
-                  "rounded-full px-3 py-1 text-sm font-semibold " +
-                  (selected.status === "APPROVED" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")
-                }
-              >
-                {selected.status}
-              </span>
+              <h2 className="font-mono text-[24px] font-bold text-ink">{selected.vehicle.registrationNumber}</h2>
+              <StatusBadge status={selected.status === "APPROVED" ? "approved" : "pending"} label={selected.status} />
             </div>
 
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-base">
-              <dt className="text-slate-500">Driver</dt>
-              <dd className="font-medium">{selected.driver.name}</dd>
-              <dt className="text-slate-500">Fleet #</dt>
-              <dd>{selected.vehicle.fleetNumber ?? "—"}</dd>
-              <dt className="text-slate-500">Trailer</dt>
-              <dd>{selected.trailerVehicle?.registrationNumber ?? "—"}</dd>
-              <dt className="text-slate-500">Site</dt>
-              <dd>{selected.site.name}</dd>
-              <dt className="text-slate-500">Type</dt>
-              <dd>{selected.movementType}</dd>
-              <dt className="text-slate-500">Destination</dt>
-              <dd>{selected.destination ?? "—"}</dd>
-              <dt className="text-slate-500">Delivery/collection ref</dt>
-              <dd>{selected.deliveryOrCollectionReference ?? "—"}</dd>
-              <dt className="text-slate-500">Purchase order ref</dt>
-              <dd>{selected.purchaseOrderReference ?? "—"}</dd>
-              <dt className="text-slate-500">Approved cargo</dt>
-              <dd>{selected.approvedCargoSummary ?? "—"}</dd>
-              <dt className="text-slate-500">Seal/container ref</dt>
-              <dd>{selected.sealOrContainerReference ?? "—"}</dd>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[15px]">
+              <dt className="text-ink-3">Driver</dt>
+              <dd className="font-medium text-ink">{selected.driver.name}</dd>
+              <dt className="text-ink-3">Fleet #</dt>
+              <dd className="text-ink">{selected.vehicle.fleetNumber ?? "—"}</dd>
+              <dt className="text-ink-3">Trailer</dt>
+              <dd className="font-mono text-ink">{selected.trailerVehicle?.registrationNumber ?? "—"}</dd>
+              <dt className="text-ink-3">Site</dt>
+              <dd className="text-ink">{selected.site.name}</dd>
+              <dt className="text-ink-3">Type</dt>
+              <dd className="text-ink">{selected.movementType}</dd>
+              <dt className="text-ink-3">Destination</dt>
+              <dd className="text-ink">{selected.destination ?? "—"}</dd>
+              <dt className="text-ink-3">Delivery/collection ref</dt>
+              <dd className="font-mono text-ink">{selected.deliveryOrCollectionReference ?? "—"}</dd>
+              <dt className="text-ink-3">Purchase order ref</dt>
+              <dd className="font-mono text-ink">{selected.purchaseOrderReference ?? "—"}</dd>
+              <dt className="text-ink-3">Approved cargo</dt>
+              <dd className="text-ink">{selected.approvedCargoSummary ?? "—"}</dd>
+              <dt className="text-ink-3">Seal/container ref</dt>
+              <dd className="font-mono text-ink">{selected.sealOrContainerReference ?? "—"}</dd>
             </dl>
 
             {selected.status !== "APPROVED" && (
-              <p className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <p className="mt-4 rounded-control bg-warn-tint px-3 py-2 text-[13px] text-warn-dark">
                 This movement is not yet approved — do not clear this vehicle on the strength of this
                 record alone.
               </p>
             )}
 
             {selected.status === "APPROVED" && (
-              <div className="mt-6 space-y-3 border-t border-slate-100 pt-4">
-                <h3 className="text-sm font-semibold text-slate-900">Start gate check-in</h3>
+              <div className="mt-6 space-y-3 border-t border-line-soft pt-4">
+                <h3 className="text-[13px] font-semibold text-ink">Start gate check-in</h3>
                 <div className="flex gap-2">
                   <select
                     aria-label="Gate"
                     value={gateId}
                     onChange={(e) => setGateId(e.target.value)}
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-3 text-base"
+                    className={SELECT_CLASS}
                   >
                     {gates.map((g) => (
                       <option key={g.id} value={g.id}>{g.name}</option>
@@ -220,22 +212,25 @@ export default function GateLookupPage() {
                     aria-label="Direction"
                     value={direction}
                     onChange={(e) => setDirection(e.target.value as "ENTRY" | "EXIT")}
-                    className="rounded-lg border border-slate-300 px-3 py-3 text-base"
+                    className={SELECT_CLASS.replace("flex-1", "")}
                   >
                     <option value="ENTRY">Entry</option>
                     <option value="EXIT">Exit</option>
                   </select>
                 </div>
-                <button
+                <Button
+                  type="button"
+                  size="gate"
                   onClick={handleStartGateEvent}
                   disabled={starting || !gateId}
-                  className="w-full rounded-lg bg-emerald-700 px-6 py-4 text-lg font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  loading={starting}
+                  loadingText="Starting…"
                 >
-                  {starting ? "Starting…" : "Start gate check-in"}
-                </button>
+                  Start gate check-in
+                </Button>
               </div>
             )}
-          </div>
+          </Card>
         )}
       </div>
     </main>
