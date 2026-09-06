@@ -1,19 +1,246 @@
 @import "tailwindcss";
 
+/* GenBridge Fleet Governance — approved design tokens.
+ * Source: reference/GenBridge_Fleet_V1_Claude_Handoff_v2/.../tokens.css (verbatim values).
+ * Light mode is primary; dark counterparts are reserved but not yet defined by design.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Surface */
+  --gb-canvas: #F4F5F4;
+  --gb-panel: #FFFFFF;
+  --gb-sunken: #FAFAF9;
+  --gb-raised: #EFF1F1;
+
+  /* Dark chrome */
+  --gb-chrome-900: #14181B;
+  --gb-chrome-800: #1F252A;
+  --gb-chrome-700: #262D34;
+  --gb-chrome-600: #3B444C;
+
+  /* Ink */
+  --gb-ink: #14181B;
+  --gb-ink-2: #4A5157;
+  --gb-ink-3: #63696D;
+  --gb-ink-inv: #FFFFFF;
+  --gb-ink-inv-2: #C9CDCF;
+  --gb-ink-inv-3: #868C91;
+
+  /* Brand & accent */
+  --gb-brand: #0E4A4F;
+  --gb-brand-hi: #14636A;
+  --gb-brand-line: #17747A;
+  --gb-accent: #0F7178;
+  --gb-accent-hover: #0B5B61;
+  --gb-accent-tint: #E4F0F1;
+  --gb-accent-tint-line: #B6D4D6;
+  --gb-accent-on-tint: #0B4F55;
+  --gb-accent-bright: #35A0A6;
+  --gb-accent-mid: #4E8A8E;
+  --gb-row-selected: #F1F7F7;
+
+  /* Line */
+  --gb-line: #E3E5E5;
+  --gb-line-soft: #EDEEEE;
+  --gb-line-strong: #CDD1D1;
+  --gb-line-dark: #333A40;
+
+  /* Status — tint (bg), dark (text on tint), strong (dot/solid fill/rule), line (border) */
+  --gb-ok-tint: #E6F4EF;
+  --gb-ok-dark: #06664A;
+  --gb-ok-strong: #0A7D5C;
+  --gb-ok-line: #A7DCC8;
+
+  --gb-warn-tint: #FDF2E3;
+  --gb-warn-dark: #8A4B00;
+  --gb-warn-strong: #B26A00;
+  --gb-warn-line: #EAC98F;
+
+  --gb-crit-tint: #FBEAE8;
+  --gb-crit-dark: #A81E12;
+  --gb-crit-strong: #C22A1C;
+  --gb-crit-line: #F0B6AE;
+
+  --gb-pending-tint: #E8F0FB;
+  --gb-pending-dark: #1B4E8A;
+  --gb-pending-strong: #1B63B5;
+  --gb-pending-line: #B7CFEF;
+
+  --gb-review-tint: #EEEAFB;
+  --gb-review-dark: #4B31A8;
+  --gb-review-strong: #5B3FC4;
+  --gb-review-line: #C9BEEF;
+
+  --gb-out-tint: #E9EDF4;
+  --gb-out-dark: #24406B;
+  --gb-out-strong: #2F4B6E;
+  --gb-out-line: #C4CEE0;
+
+  --gb-neutral-tint: #EFF1F4;
+  --gb-neutral-dark: #5A6065;
+  --gb-neutral-strong: #6E7478;
+  --gb-neutral-line: #D4D7DA;
+
+  /* Space — 4px base, six steps, nothing between */
+  --gb-space-xs: 4px;
+  --gb-space-sm: 8px;
+  --gb-space-md: 12px;
+  --gb-space-lg: 16px;
+  --gb-space-xl: 24px;
+  --gb-space-2xl: 32px;
+
+  /* Radius */
+  --gb-radius-badge: 3px;
+  --gb-radius-control: 6px;
+  --gb-radius-panel: 8px;
+  --gb-radius-overlay: 10px;
+  --gb-radius-pill: 999px;
+
+  /* Elevation */
+  --gb-e0: none;
+  --gb-e1: 0 1px 2px rgba(20, 24, 27, .07);
+  --gb-e2: 0 6px 18px -4px rgba(20, 24, 27, .16);
+  --gb-e3: 0 22px 48px -12px rgba(20, 24, 27, .30);
+
+  /* Control heights */
+  --gb-h-sm: 28px;
+  --gb-h-md: 34px;
+  --gb-h-input: 36px;
+  --gb-h-lg: 44px;
+  --gb-h-gate: 60px;
+
+  /* Focus */
+  --gb-focus-ring: 0 0 0 2px #0F7178;
+  --gb-focus-inset: rgba(15, 113, 120, .22);
+
+  /* Type */
+  --gb-font-sans: var(--font-archivo), Archivo, Helvetica, Arial, sans-serif;
+  --gb-font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
 }
 
+/* Tailwind v4 bridge — exposes every token above as a utility class
+ * (bg-canvas, text-ink-3, border-crit-line, rounded-badge, p-lg, size-gate, ...).
+ * The original handoff bridge only covered a subset; extended here so status/space/
+ * radius/control-height tokens are usable as first-class Tailwind utilities everywhere,
+ * not just consumed as raw CSS custom properties.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--gb-canvas);
+  --color-panel: var(--gb-panel);
+  --color-sunken: var(--gb-sunken);
+  --color-raised: var(--gb-raised);
+
+  --color-chrome-900: var(--gb-chrome-900);
+  --color-chrome-800: var(--gb-chrome-800);
+  --color-chrome-700: var(--gb-chrome-700);
+  --color-chrome-600: var(--gb-chrome-600);
+
+  --color-ink: var(--gb-ink);
+  --color-ink-2: var(--gb-ink-2);
+  --color-ink-3: var(--gb-ink-3);
+  --color-ink-inv: var(--gb-ink-inv);
+  --color-ink-inv-2: var(--gb-ink-inv-2);
+  --color-ink-inv-3: var(--gb-ink-inv-3);
+
+  --color-brand: var(--gb-brand);
+  --color-brand-hi: var(--gb-brand-hi);
+  --color-brand-line: var(--gb-brand-line);
+  --color-accent: var(--gb-accent);
+  --color-accent-hover: var(--gb-accent-hover);
+  --color-accent-tint: var(--gb-accent-tint);
+  --color-accent-tint-line: var(--gb-accent-tint-line);
+  --color-accent-on-tint: var(--gb-accent-on-tint);
+  --color-accent-bright: var(--gb-accent-bright);
+  --color-accent-mid: var(--gb-accent-mid);
+  --color-row-selected: var(--gb-row-selected);
+
+  --color-line: var(--gb-line);
+  --color-line-soft: var(--gb-line-soft);
+  --color-line-strong: var(--gb-line-strong);
+  --color-line-dark: var(--gb-line-dark);
+
+  --color-ok-tint: var(--gb-ok-tint);
+  --color-ok-dark: var(--gb-ok-dark);
+  --color-ok-strong: var(--gb-ok-strong);
+  --color-ok-line: var(--gb-ok-line);
+
+  --color-warn-tint: var(--gb-warn-tint);
+  --color-warn-dark: var(--gb-warn-dark);
+  --color-warn-strong: var(--gb-warn-strong);
+  --color-warn-line: var(--gb-warn-line);
+
+  --color-crit-tint: var(--gb-crit-tint);
+  --color-crit-dark: var(--gb-crit-dark);
+  --color-crit-strong: var(--gb-crit-strong);
+  --color-crit-line: var(--gb-crit-line);
+
+  --color-pending-tint: var(--gb-pending-tint);
+  --color-pending-dark: var(--gb-pending-dark);
+  --color-pending-strong: var(--gb-pending-strong);
+  --color-pending-line: var(--gb-pending-line);
+
+  --color-review-tint: var(--gb-review-tint);
+  --color-review-dark: var(--gb-review-dark);
+  --color-review-strong: var(--gb-review-strong);
+  --color-review-line: var(--gb-review-line);
+
+  --color-out-tint: var(--gb-out-tint);
+  --color-out-dark: var(--gb-out-dark);
+  --color-out-strong: var(--gb-out-strong);
+  --color-out-line: var(--gb-out-line);
+
+  --color-neutral-tint: var(--gb-neutral-tint);
+  --color-neutral-dark: var(--gb-neutral-dark);
+  --color-neutral-strong: var(--gb-neutral-strong);
+  --color-neutral-line: var(--gb-neutral-line);
+
+  --font-sans: var(--gb-font-sans);
+  --font-mono: var(--gb-font-mono);
+
+  --radius-badge: var(--gb-radius-badge);
+  --radius-control: var(--gb-radius-control);
+  --radius-panel: var(--gb-radius-panel);
+  --radius-overlay: var(--gb-radius-overlay);
+  --radius-pill: var(--gb-radius-pill);
+
+  --shadow-e1: var(--gb-e1);
+  --shadow-e2: var(--gb-e2);
+  --shadow-e3: var(--gb-e3);
+
+  --spacing-xs: var(--gb-space-xs);
+  --spacing-sm: var(--gb-space-sm);
+  --spacing-md: var(--gb-space-md);
+  --spacing-lg: var(--gb-space-lg);
+  --spacing-xl: var(--gb-space-xl);
+  --spacing-2xl: var(--gb-space-2xl);
+
+  --size-sm: var(--gb-h-sm);
+  --size-md: var(--gb-h-md);
+  --size-input: var(--gb-h-input);
+  --size-lg: var(--gb-h-lg);
+  --size-gate: var(--gb-h-gate);
+}
+
+@keyframes gbShimmer {
+  0% { background-position: -320px 0; }
+  100% { background-position: 320px 0; }
+}
+
+@keyframes gbSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes gbPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .45; }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--gb-canvas);
+  color: var(--gb-ink);
+  font-family: var(--gb-font-sans);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--gb-accent);
+  outline-offset: 2px;
 }

@@ -1,9 +1,7 @@
-import Link from "next/link";
 import { getSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/authorize";
 import type { PermissionAction, PermissionResource } from "@/lib/auth/permissions";
-import { LogoutButton } from "@/components/logout-button";
-import { NavDropdown } from "@/components/nav-dropdown";
+import { NavShell } from "@/components/nav-shell";
 
 type NavLink = { label: string; href: string; permission?: [PermissionResource, PermissionAction] };
 type NavGroup = { label: string; items: NavLink[] };
@@ -122,26 +120,5 @@ export async function AppNavigation() {
     return items.length > 0 ? { ...entry, items } : null;
   }).filter((entry): entry is NavEntry => entry !== null);
 
-  return (
-    <nav aria-label="Primary navigation" className="min-w-0 border-b border-slate-800 bg-slate-950 text-white">
-      <div className="mx-auto flex min-w-0 max-w-7xl items-center gap-2 px-3 py-3 sm:gap-4 sm:px-6 lg:px-8">
-        <Link href="/dashboard" prefetch={false} className="inline-flex min-h-6 shrink-0 items-center text-sm font-bold tracking-tight">
-          Genbridge <span className="text-cyan-300">Fleet</span>
-        </Link>
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="Application sections">
-          {visibleGroups.map((entry) =>
-            isGroup(entry) ? (
-              <NavDropdown key={entry.label} label={entry.label} items={entry.items} />
-            ) : (
-              <Link key={entry.href} href={entry.href} prefetch={false} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-300">
-                {entry.label}
-              </Link>
-            ),
-          )}
-        </div>
-        <span className="hidden shrink-0 text-xs text-slate-400 xl:block">{session.roleName}</span>
-        <LogoutButton />
-      </div>
-    </nav>
-  );
+  return <NavShell entries={visibleGroups} roleName={session.roleName} />;
 }
