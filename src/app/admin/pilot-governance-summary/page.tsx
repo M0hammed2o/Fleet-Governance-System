@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Button, Card, Input } from "@/components/ui";
 
 interface Summary {
   tenant: { name: string; timezone: string };
@@ -18,6 +19,14 @@ interface Summary {
 
 function todayIso() { return new Date().toISOString().slice(0, 10); }
 function monthAgoIso() { return new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10); }
+
+// KPI cards are native <article> elements (not the SignalTile primitive) —
+// customer-onboarding-journey.spec.ts locates them via
+// page.locator("article", { has: getByText("Movements", { exact: true }) }).
+const TILE_CLASS = "rounded-panel border border-line bg-panel p-lg shadow-e1";
+const TILE_LABEL_CLASS = "text-[10.5px] font-semibold uppercase tracking-wider text-ink-3";
+const TILE_VALUE_CLASS = "mt-1 font-mono text-[33px] font-semibold leading-none text-ink";
+const TILE_DETAIL_CLASS = "mt-2 text-[12px] text-ink-2";
 
 export default function PilotGovernanceSummaryPage() {
   const [startDate, setStartDate] = useState(monthAgoIso());
@@ -61,62 +70,62 @@ export default function PilotGovernanceSummaryPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 sm:px-6">
+    <main className="min-h-screen bg-canvas px-4 py-6 text-ink sm:px-6">
       <div className="mx-auto max-w-5xl space-y-4">
-        <Link href="/dashboard" className="text-sm font-medium text-cyan-800 hover:underline">← Dashboard</Link>
-        <header className="rounded-xl bg-slate-950 p-6 text-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Governance reporting</p>
-          <h1 className="mt-2 text-2xl font-semibold">Pilot Governance Summary</h1>
-          <p className="mt-1 text-sm text-slate-300">A customer-facing summary built only from real stored and calculated data for the selected period. Risk indicators are prompts for authorised review, not findings.</p>
+        <Link href="/dashboard" className="text-[13px] font-semibold text-accent hover:underline">← Dashboard</Link>
+        <header className="rounded-panel bg-chrome-900 p-lg text-white">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-inv-3">Governance reporting</p>
+          <h1 className="mt-2 text-[24px] font-semibold">Pilot Governance Summary</h1>
+          <p className="mt-1 text-[13px] text-ink-inv-2">A customer-facing summary built only from real stored and calculated data for the selected period. Risk indicators are prompts for authorised review, not findings.</p>
         </header>
 
-        <section className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <label className="text-xs font-medium text-slate-600">Start date<input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 block rounded border border-slate-300 p-2 text-sm" /></label>
-          <label className="text-xs font-medium text-slate-600">End date<input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 block rounded border border-slate-300 p-2 text-sm" /></label>
-          <button onClick={() => void load()} className="rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Refresh</button>
-          <button onClick={() => void downloadCsv()} className="rounded border border-slate-300 px-4 py-2 text-sm font-semibold">Download CSV</button>
-          <button disabled={busy} onClick={() => void generatePdf()} className="rounded border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-40">{busy ? "Generating…" : "Generate PDF"}</button>
-        </section>
+        <Card className="flex flex-wrap items-end gap-3">
+          <label className="text-[11.5px] font-semibold text-ink-2">Start date<Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 block" /></label>
+          <label className="text-[11.5px] font-semibold text-ink-2">End date<Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 block" /></label>
+          <Button onClick={() => void load()}>Refresh</Button>
+          <Button variant="secondary" onClick={() => void downloadCsv()}>Download CSV</Button>
+          <Button variant="secondary" disabled={busy} loading={busy} loadingText="Generating…" onClick={() => void generatePdf()}>Generate PDF</Button>
+        </Card>
 
-        {error && <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</div>}
-        {message && <div role="status" className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">{message}</div>}
+        {error && <div role="alert" className="rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+        {message && <div role="status" className="rounded-control border border-ok-line bg-ok-tint p-md text-[13px] text-ok-dark">{message}</div>}
 
         {summary && (
           <>
-            <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <section className="rounded-panel border border-warn-line bg-warn-tint p-md text-[13px] text-warn-dark">
               <strong>Data quality: {summary.dataQuality.status}.</strong> {summary.dataQuality.statement}
             </section>
 
             <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Fleet size</p><p className="mt-1 text-2xl font-semibold">{summary.fleet.fleetSize}</p><p className="text-xs text-slate-500">{summary.fleet.trackerCoveragePercent ?? "—"}% tracker coverage</p></article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Driver count</p><p className="mt-1 text-2xl font-semibold">{summary.fleet.driverCount}</p></article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Movements</p><p className="mt-1 text-2xl font-semibold">{summary.movements.total}</p><p className="text-xs text-slate-500">{summary.movements.approved} approved · {summary.movements.denied} denied · {summary.movements.completed} completed</p></article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Late returns</p><p className="mt-1 text-2xl font-semibold">{summary.movements.lateReturns}</p><p className="text-xs text-slate-500">{summary.movements.lateDepartures} late departures</p></article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Unauthorised movements</p><p className="mt-1 text-2xl font-semibold">{summary.movements.unauthorisedMovementDetections}</p></article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Document compliance</p><p className="mt-1 text-2xl font-semibold">{summary.compliance.totalDocuments - summary.compliance.expiredDocuments}/{summary.compliance.totalDocuments}</p><p className="text-xs text-slate-500">{summary.compliance.expiredDocuments} expired · {summary.compliance.expiringWithinWarningWindow} expiring within {summary.compliance.documentExpiryWarningDays}d</p></article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Open exceptions</p><p className="mt-1 text-2xl font-semibold">{summary.exceptions.open}</p><p className="text-xs text-slate-500">{summary.exceptions.criticalAndHigh} critical/high</p></article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase text-slate-500">Tracker discrepancies</p><p className="mt-1 text-2xl font-semibold">{summary.trackerAndDiscrepancies.staleOrUnavailableCount}</p><p className="text-xs text-slate-500">stale/unavailable of tracked fleet</p></article>
+              <article className={TILE_CLASS}><p className={TILE_LABEL_CLASS}>Fleet size</p><p className={TILE_VALUE_CLASS}>{summary.fleet.fleetSize}</p><p className={TILE_DETAIL_CLASS}>{summary.fleet.trackerCoveragePercent ?? "—"}% tracker coverage</p></article>
+              <article className={TILE_CLASS}><p className={TILE_LABEL_CLASS}>Driver count</p><p className={TILE_VALUE_CLASS}>{summary.fleet.driverCount}</p></article>
+              <article className={TILE_CLASS}><p className={TILE_LABEL_CLASS}>Movements</p><p className={TILE_VALUE_CLASS}>{summary.movements.total}</p><p className={TILE_DETAIL_CLASS}>{summary.movements.approved} approved · {summary.movements.denied} denied · {summary.movements.completed} completed</p></article>
+              <article className={TILE_CLASS}><p className={TILE_LABEL_CLASS}>Late returns</p><p className={TILE_VALUE_CLASS}>{summary.movements.lateReturns}</p><p className={TILE_DETAIL_CLASS}>{summary.movements.lateDepartures} late departures</p></article>
+              <article className={TILE_CLASS}><p className={TILE_LABEL_CLASS}>Unauthorised movements</p><p className={TILE_VALUE_CLASS}>{summary.movements.unauthorisedMovementDetections}</p></article>
+              <article className={TILE_CLASS}><p className={TILE_LABEL_CLASS}>Document compliance</p><p className={TILE_VALUE_CLASS}>{summary.compliance.totalDocuments - summary.compliance.expiredDocuments}/{summary.compliance.totalDocuments}</p><p className={TILE_DETAIL_CLASS}>{summary.compliance.expiredDocuments} expired · {summary.compliance.expiringWithinWarningWindow} expiring within {summary.compliance.documentExpiryWarningDays}d</p></article>
+              <article className={TILE_CLASS}><p className={TILE_LABEL_CLASS}>Open exceptions</p><p className={TILE_VALUE_CLASS}>{summary.exceptions.open}</p><p className={TILE_DETAIL_CLASS}>{summary.exceptions.criticalAndHigh} critical/high</p></article>
+              <article className={TILE_CLASS}><p className={TILE_LABEL_CLASS}>Tracker discrepancies</p><p className={TILE_VALUE_CLASS}>{summary.trackerAndDiscrepancies.staleOrUnavailableCount}</p><p className={TILE_DETAIL_CLASS}>stale/unavailable of tracked fleet</p></article>
             </section>
 
             <section className="grid gap-6 lg:grid-cols-2">
-              <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="font-semibold">High-risk subjects</h2>
-                <p className="mt-1 text-xs text-slate-500">Explainable indicators, not findings of misconduct.</p>
-                <ul className="mt-3 space-y-1 text-sm">
+              <Card>
+                <h2 className="text-[15px] font-semibold text-ink">High-risk subjects</h2>
+                <p className="mt-1 text-[11.5px] text-ink-3">Explainable indicators, not findings of misconduct.</p>
+                <ul className="mt-3 space-y-1 text-[13px] text-ink-2">
                   <li>{summary.highRisk.vehiclesWithRepeatedExceptions} vehicle(s) with repeated exceptions</li>
                   <li>{summary.highRisk.driversWithRepeatedReviewIndicators} driver(s) with repeated review indicators</li>
                   <li>{summary.highRisk.sitesOrGatesWithUnusualActivity} site(s)/gate(s) with unusual activity</li>
                   <li>{summary.investigations.overdueTasks} overdue investigation task(s)</li>
                 </ul>
-              </article>
-              <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="font-semibold">Checklist &amp; discrepancy categories</h2>
-                <ul className="mt-3 space-y-1 text-sm">
+              </Card>
+              <Card>
+                <h2 className="text-[15px] font-semibold text-ink">Checklist &amp; discrepancy categories</h2>
+                <ul className="mt-3 space-y-1 text-[13px] text-ink-2">
                   {summary.compliance.checklistFailures.map((item) => <li key={item.category}>{item.category.replaceAll("_", " ")}: {item.count} failure(s)</li>)}
                   {summary.trackerAndDiscrepancies.discrepanciesByCategory.map((item) => <li key={item.category}>{item.category.replaceAll("_", " ")}: {item.count}</li>)}
-                  {summary.compliance.checklistFailures.length === 0 && summary.trackerAndDiscrepancies.discrepanciesByCategory.length === 0 && <li className="text-slate-500">None recorded this period.</li>}
+                  {summary.compliance.checklistFailures.length === 0 && summary.trackerAndDiscrepancies.discrepanciesByCategory.length === 0 && <li className="text-ink-3">None recorded this period.</li>}
                 </ul>
-              </article>
+              </Card>
             </section>
           </>
         )}
