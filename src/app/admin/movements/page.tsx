@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { humanizeStatus } from "@/lib/format/status-labels";
+import { Button, Card, Input, Select, Table, TableHead, TableHeaderCell, TableRow, TableCell } from "@/components/ui";
 
 interface MovementRow {
   id: string;
@@ -131,115 +132,111 @@ export default function MovementsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8">
+    <main className="min-h-screen bg-canvas p-8">
       <div className="mx-auto max-w-3xl space-y-6">
-        <h1 className="text-lg font-semibold text-slate-900">Movement authorisations</h1>
+        <h1 className="text-[30px] font-semibold text-ink">Movement authorisations</h1>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">New movement request</h2>
+        <Card>
+          <h2 className="mb-4 text-[15px] font-semibold text-ink">New movement request</h2>
           <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <select value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value }))} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+            <Select value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value }))}>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>{s.label}</option>
               ))}
-            </select>
-            <select value={form.movementType} onChange={(e) => setForm((f) => ({ ...f, movementType: e.target.value }))} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+            </Select>
+            <Select value={form.movementType} onChange={(e) => setForm((f) => ({ ...f, movementType: e.target.value }))}>
               {MOVEMENT_TYPES.map((t) => (
                 <option key={t} value={t}>{humanizeStatus(t)}</option>
               ))}
-            </select>
-            <select value={form.vehicleId} onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+            </Select>
+            <Select value={form.vehicleId} onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}>
               {vehicles.map((v) => (
                 <option key={v.id} value={v.id}>{v.label}</option>
               ))}
-            </select>
-            <select value={form.driverId} onChange={(e) => setForm((f) => ({ ...f, driverId: e.target.value }))} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+            </Select>
+            <Select value={form.driverId} onChange={(e) => setForm((f) => ({ ...f, driverId: e.target.value }))}>
               {drivers.map((d) => (
                 <option key={d.id} value={d.id}>{d.label}</option>
               ))}
-            </select>
-            <input
+            </Select>
+            <Input
               value={form.destination}
               onChange={(e) => setForm((f) => ({ ...f, destination: e.target.value }))}
               placeholder="Destination"
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
-            <input
+            <Input
               value={form.deliveryOrCollectionReference}
               onChange={(e) => setForm((f) => ({ ...f, deliveryOrCollectionReference: e.target.value }))}
               placeholder="Delivery/collection note #"
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
-            <input
+            <Input
               value={form.senderName}
               onChange={(e) => setForm((f) => ({ ...f, senderName: e.target.value }))}
               placeholder="Sender name"
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
-            <input
+            <Input
               value={form.recipientName}
               onChange={(e) => setForm((f) => ({ ...f, recipientName: e.target.value }))}
               placeholder="Recipient name"
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
-            <button
+            <Button
               type="submit"
               disabled={creating || !form.siteId || !form.vehicleId || !form.driverId}
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 sm:col-span-2"
+              loading={creating}
+              loadingText="Creating…"
+              className="sm:col-span-2"
             >
-              {creating ? "Creating…" : "Create draft"}
-            </button>
+              Create draft
+            </Button>
           </form>
-          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        </section>
+          {error && <div role="alert" className="mt-3 rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+        </Card>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <Card>
           <div className="mb-4 flex items-center justify-between">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+            <Select className="w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               {STATUS_FILTERS.map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
-            </select>
-            <span className="text-sm text-slate-500">{total} total</span>
+            </Select>
+            <span className="text-[13px] text-ink-3">{total} total</span>
           </div>
 
-          {loading && <p className="text-sm text-slate-500">Loading…</p>}
+          {loading && <p className="text-[13px] text-ink-3">Loading…</p>}
           {!loading && (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-2">Reference</th>
-                    <th className="pb-2">Type</th>
-                    <th className="pb-2">Vehicle</th>
-                    <th className="pb-2">Driver</th>
-                    <th className="pb-2">Status</th>
+            <Table minWidth={480}>
+              <TableHead>
+                <tr>
+                  <TableHeaderCell>Reference</TableHeaderCell>
+                  <TableHeaderCell>Type</TableHeaderCell>
+                  <TableHeaderCell>Vehicle</TableHeaderCell>
+                  <TableHeaderCell>Driver</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </tr>
+              </TableHead>
+              <tbody>
+                {movements.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell>
+                      <Link href={`/admin/movements/${m.id}`} className="font-mono text-[11.5px] text-ink hover:underline">
+                        {m.referenceCode}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-ink-2">{humanizeStatus(m.movementType)}</TableCell>
+                    <TableCell className="font-mono text-ink-2">{m.vehicle.registrationNumber}</TableCell>
+                    <TableCell className="text-ink-2">{m.driver.name}</TableCell>
+                    <TableCell className="text-ink-2">{humanizeStatus(m.status)}</TableCell>
+                  </TableRow>
+                ))}
+                {movements.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-4 text-center text-[13px] text-ink-3">No movements found</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {movements.map((m) => (
-                    <tr key={m.id} className="border-b border-slate-100">
-                      <td className="py-2">
-                        <Link href={`/admin/movements/${m.id}`} className="font-mono text-xs text-slate-900 underline">
-                          {m.referenceCode}
-                        </Link>
-                      </td>
-                      <td className="py-2">{humanizeStatus(m.movementType)}</td>
-                      <td className="py-2">{m.vehicle.registrationNumber}</td>
-                      <td className="py-2">{m.driver.name}</td>
-                      <td className="py-2">{humanizeStatus(m.status)}</td>
-                    </tr>
-                  ))}
-                  {movements.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="py-4 text-center text-slate-400">No movements found</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                )}
+              </tbody>
+            </Table>
           )}
-        </section>
+        </Card>
       </div>
     </main>
   );

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { extractionStatusLabel, documentClassLabel } from "@/lib/documents/status-labels";
+import { Button, Input, Select } from "@/components/ui";
 
 type Option = { id: string; name?: string; registrationNumber?: string };
 type ExtractedField = { key: string; label: string; value: string; confidence: number | null };
@@ -214,22 +215,27 @@ export default function DocumentsPage() {
     return extractions.filter((e) => e.documentClass === classFilter);
   }, [extractions, classFilter]);
 
-  const field = "mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-cyan-700 focus:ring-2 focus:ring-cyan-100";
-  const tabButton = (active: boolean) => `rounded-xl px-4 py-2 text-sm font-semibold ${active ? "bg-slate-950 text-white" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`;
+  // Note: kept as native <section>/<button> elements rather than the Card/
+  // Tabs primitives — e2e specs (document-centre-workflow.spec.ts,
+  // responsive-and-accessibility-qa.spec.ts) locate the review panel via
+  // page.locator("section", { has: getByRole("heading", { name: "Needs
+  // review" }) }), which requires an actual <section> tag.
+  const sectionClass = "rounded-panel border border-line bg-panel p-lg shadow-e1 sm:p-xl";
+  const tabButton = (active: boolean) => `rounded-control px-4 py-2 text-[13px] font-semibold transition-colors ${active ? "bg-chrome-900 text-white" : "border border-line bg-panel text-ink-2 hover:bg-raised"}`;
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 sm:px-6">
+    <main className="min-h-screen bg-canvas px-4 py-6 text-ink sm:px-6">
       <div className="mx-auto max-w-6xl space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-950">Documents</h1>
-          <p className="mt-1 text-sm text-slate-600">Upload fleet documents here. Supported documents can be read automatically and sent to you for review — nothing on a driver, vehicle or movement record changes until you confirm it.</p>
+          <h1 className="text-[30px] font-semibold text-ink">Documents</h1>
+          <p className="mt-1 text-[13px] text-ink-2">Upload fleet documents here. Supported documents can be read automatically and sent to you for review — nothing on a driver, vehicle or movement record changes until you confirm it.</p>
         </div>
 
-        {error && <p role="alert" aria-live="assertive" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        {message && <p role="status" aria-live="polite" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
+        {error && <p role="alert" aria-live="assertive" className="rounded-control bg-crit-tint p-md text-[13px] text-crit-dark">{error}</p>}
+        {message && <p role="status" aria-live="polite" className="rounded-control bg-ok-tint p-md text-[13px] text-ok-dark">{message}</p>}
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 className="text-lg font-semibold text-slate-950">Upload a document</h2>
+        <section className={sectionClass}>
+          <h2 className="text-[21px] font-semibold text-ink">Upload a document</h2>
           <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="What are you uploading">
             <button type="button" onClick={() => setUploadKind("DRIVER")} className={tabButton(uploadKind === "DRIVER")}>A driver document</button>
             <button type="button" onClick={() => setUploadKind("VEHICLE")} className={tabButton(uploadKind === "VEHICLE")}>A vehicle document</button>
@@ -239,59 +245,59 @@ export default function DocumentsPage() {
           <form onSubmit={handleUpload} className="mt-4 grid gap-4 sm:grid-cols-2">
             {uploadKind !== "DELIVERY_NOTE" ? (
               <>
-                <label className="text-sm font-medium">{uploadKind === "DRIVER" ? "Driver" : "Vehicle"}
-                  <input
+                <label className="text-[13px] font-medium text-ink">{uploadKind === "DRIVER" ? "Driver" : "Vehicle"}
+                  <Input
+                    className="mb-1 mt-1"
                     value={ownerSearch}
                     onChange={(e) => setOwnerSearch(e.target.value)}
-                    placeholder={`Search by name to narrow the list below…`}
-                    className={`${field} mb-1`}
+                    placeholder="Search by name to narrow the list below…"
                   />
-                  <select name="ownerId" required className={field}>
+                  <Select name="ownerId" required>
                     <option value="">Select {uploadKind === "DRIVER" ? "a driver" : "a vehicle"}</option>
                     {(uploadKind === "DRIVER" ? drivers : vehicles).map((item) => (
                       <option key={item.id} value={item.id}>{item.name ?? item.registrationNumber}</option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
-                <label className="text-sm font-medium">Document type
-                  <select name="documentType" className={field}>
+                <label className="text-[13px] font-medium text-ink">Document type
+                  <Select name="documentType" className="mt-1">
                     {DOCUMENT_TYPES.map((type) => <option key={type} value={type}>{documentClassLabel(type) === "Not yet classified" ? type.replaceAll("_", " ") : documentClassLabel(type)}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </>
             ) : (
               <div className="sm:col-span-2">
-                <label className="text-sm font-medium">Which movement is this delivery note for?
-                  <input
+                <label className="text-[13px] font-medium text-ink">Which movement is this delivery note for?
+                  <Input
+                    className="mt-1"
                     value={selectedMovement ? `${selectedMovement.referenceCode} — ${selectedMovement.vehicleRegistration} — ${selectedMovement.driverName}` : movementQuery}
                     onChange={(e) => { setSelectedMovement(null); setMovementQuery(e.target.value); setMovementCandidates([]); }}
                     placeholder="Search by reference, vehicle registration, driver or PO number"
-                    className={field}
                   />
                 </label>
                 {!selectedMovement && movementCandidates.length > 0 && (
-                  <ul className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                  <ul className="mt-2 max-h-56 overflow-y-auto rounded-panel border border-line bg-panel shadow-e1">
                     {movementCandidates.map((candidate) => (
                       <li key={candidate.id}>
-                        <button type="button" onClick={() => { setSelectedMovement(candidate); setMovementCandidates([]); }} className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm hover:bg-slate-50">
-                          <span className="font-medium text-slate-900">{candidate.referenceCode} · {candidate.vehicleRegistration} · {candidate.driverName}</span>
-                          {candidate.reasons.length > 0 && <span className="text-xs text-slate-500">{candidate.reasons.join(" · ")}</span>}
+                        <button type="button" onClick={() => { setSelectedMovement(candidate); setMovementCandidates([]); }} className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-[13px] hover:bg-raised">
+                          <span className="font-medium text-ink">{candidate.referenceCode} · {candidate.vehicleRegistration} · {candidate.driverName}</span>
+                          {candidate.reasons.length > 0 && <span className="text-[11.5px] text-ink-3">{candidate.reasons.join(" · ")}</span>}
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
                 {!selectedMovement && movementQuery.trim().length >= 2 && movementCandidates.length === 0 && (
-                  <p className="mt-2 text-xs text-slate-500">No matching movements found. Check the reference or vehicle registration.</p>
+                  <p className="mt-2 text-[11.5px] text-ink-3">No matching movements found. Check the reference or vehicle registration.</p>
                 )}
               </div>
             )}
-            <label className="text-sm font-medium">File
-              <input name="file" type="file" required accept="image/*,application/pdf" className={field} />
+            <label className="text-[13px] font-medium text-ink">File
+              <Input name="file" type="file" required accept="image/*,application/pdf" className="mt-1" />
             </label>
-            <button disabled={uploading} className="self-end rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white sm:col-span-2 disabled:opacity-40">
-              {uploading ? "Uploading…" : "Upload document"}
-            </button>
+            <Button type="submit" disabled={uploading} loading={uploading} loadingText="Uploading…" className="self-end sm:col-span-2">
+              Upload document
+            </Button>
           </form>
         </section>
 
@@ -302,13 +308,13 @@ export default function DocumentsPage() {
         </div>
 
         {tab === "REVIEW" && (
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-lg font-semibold text-slate-950">Needs review</h2>
-            <p className="mt-1 text-sm text-slate-600">Automatically read values are shown here for your confirmation before anything changes.</p>
+          <section className={sectionClass}>
+            <h2 className="text-[21px] font-semibold text-ink">Needs review</h2>
+            <p className="mt-1 text-[13px] text-ink-2">Automatically read values are shown here for your confirmation before anything changes.</p>
             {loading ? (
-              <p role="status" className="mt-4 text-sm text-slate-500">Loading…</p>
+              <p role="status" className="mt-4 text-[13px] text-ink-3">Loading…</p>
             ) : needsReview.length === 0 ? (
-              <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Nothing needs review right now.</p>
+              <p className="mt-4 rounded-control bg-sunken p-md text-[13px] text-ink-2">Nothing needs review right now.</p>
             ) : (
               <ul className="mt-4 space-y-3">
                 {needsReview.map((extraction) => (
@@ -320,22 +326,22 @@ export default function DocumentsPage() {
         )}
 
         {tab === "EXPIRING" && (
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-lg font-semibold text-slate-950">Expiring soon</h2>
-            <p className="mt-1 text-sm text-slate-600">Documents already expired or due to expire within your company&apos;s configured warning window.</p>
+          <section className={sectionClass}>
+            <h2 className="text-[21px] font-semibold text-ink">Expiring soon</h2>
+            <p className="mt-1 text-[13px] text-ink-2">Documents already expired or due to expire within your company&apos;s configured warning window.</p>
             {expiring.length === 0 ? (
-              <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Nothing is expiring soon.</p>
+              <p className="mt-4 rounded-control bg-sunken p-md text-[13px] text-ink-2">Nothing is expiring soon.</p>
             ) : (
-              <ul className="mt-4 divide-y divide-slate-100">
+              <ul className="mt-4 divide-y divide-line-soft">
                 {expiring.map((doc) => {
                   const expired = now !== null && new Date(doc.expiryDate).getTime() < now;
                   return (
-                    <li key={doc.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                    <li key={doc.id} className="flex items-center justify-between gap-3 py-3 text-[13px]">
                       <div>
-                        <p className="font-medium text-slate-900">{documentClassLabel(doc.documentType)}</p>
-                        <p className="text-xs text-slate-500">{doc.driver?.name ?? doc.vehicle?.registrationNumber ?? "—"}</p>
+                        <p className="font-medium text-ink">{documentClassLabel(doc.documentType)}</p>
+                        <p className="text-[11.5px] text-ink-3">{doc.driver?.name ?? doc.vehicle?.registrationNumber ?? "—"}</p>
                       </div>
-                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${expired ? "border-red-200 bg-red-50 text-red-900" : "border-amber-200 bg-amber-50 text-amber-950"}`}>
+                      <span className={`rounded-badge border px-[7px] py-[3px] text-[11px] font-semibold ${expired ? "border-crit-line bg-crit-tint text-crit-dark" : "border-warn-line bg-warn-tint text-warn-dark"}`}>
                         {expired ? "Expired " : "Expires "}{new Date(doc.expiryDate).toLocaleDateString()}
                       </span>
                     </li>
@@ -347,30 +353,30 @@ export default function DocumentsPage() {
         )}
 
         {tab === "ALL" && (
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <section className={sectionClass}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-slate-950">All documents</h2>
+              <h2 className="text-[21px] font-semibold text-ink">All documents</h2>
               <div className="flex flex-wrap gap-2">
                 {FILTER_TABS.map((t) => (
-                  <button key={t.key} type="button" onClick={() => setClassFilter(t.key)} className={`rounded-lg px-3 py-1 text-xs font-semibold ${classFilter === t.key ? "bg-slate-950 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"}`}>{t.label}</button>
+                  <button key={t.key} type="button" onClick={() => setClassFilter(t.key)} className={`rounded-control px-3 py-1 text-[11.5px] font-semibold ${classFilter === t.key ? "bg-chrome-900 text-white" : "border border-line text-ink-2 hover:bg-raised"}`}>{t.label}</button>
                 ))}
               </div>
             </div>
             {filteredAll.length === 0 && !loading ? (
-              <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No documents have been uploaded yet. Add your first document above.</p>
+              <p className="mt-4 rounded-control bg-sunken p-md text-[13px] text-ink-2">No documents have been uploaded yet. Add your first document above.</p>
             ) : (
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><th className="pb-3">File</th><th className="pb-3">Type</th><th className="pb-3">Status</th><th className="pb-3">Uploaded</th></tr></thead>
+                <table className="w-full min-w-[640px] text-left text-[13px]">
+                  <thead><tr className="border-b border-line text-[10.5px] font-semibold uppercase tracking-wider text-ink-2"><th className="pb-3">File</th><th className="pb-3">Type</th><th className="pb-3">Status</th><th className="pb-3">Uploaded</th></tr></thead>
                   <tbody>
                     {filteredAll.map((extraction) => {
                       const status = extractionStatusLabel(extraction.status);
                       return (
-                        <tr key={extraction.id} className="border-b border-slate-100">
-                          <td className="py-3">{extraction.mediaAsset.fileName}</td>
-                          <td className="py-3 text-slate-600">{documentClassLabel(extraction.documentClass)}</td>
-                          <td className="py-3"><span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${status.className}`}>{status.label}</span></td>
-                          <td className="py-3 text-xs text-slate-500">{new Date(extraction.createdAt).toLocaleString()}</td>
+                        <tr key={extraction.id} className="border-b border-line-soft">
+                          <td className="py-3 text-ink">{extraction.mediaAsset.fileName}</td>
+                          <td className="py-3 text-ink-2">{documentClassLabel(extraction.documentClass)}</td>
+                          <td className="py-3"><span className={`inline-flex rounded-badge border px-[7px] py-[3px] text-[11px] font-semibold ${status.className}`}>{status.label}</span></td>
+                          <td className="py-3 text-[11.5px] text-ink-3">{new Date(extraction.createdAt).toLocaleString()}</td>
                         </tr>
                       );
                     })}
@@ -427,22 +433,22 @@ function ReviewRow({ extraction, open, onToggle, onReviewed }: { extraction: Ext
   }
 
   return (
-    <li className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+    <li className="rounded-panel border border-warn-line bg-warn-tint/40 p-md">
       <button type="button" onClick={onToggle} className="flex w-full items-center justify-between gap-3 text-left">
-        <span className="min-w-0"><span className="font-semibold text-slate-950">{extraction.mediaAsset.fileName}</span><span className="ml-2 text-sm text-slate-600">{documentClassLabel(extraction.documentClass)}</span></span>
-        <span aria-hidden="true" className="shrink-0 text-slate-500">{open ? "▲" : "▼"}</span>
+        <span className="min-w-0"><span className="font-semibold text-ink">{extraction.mediaAsset.fileName}</span><span className="ml-2 text-[13px] text-ink-2">{documentClassLabel(extraction.documentClass)}</span></span>
+        <span aria-hidden="true" className="shrink-0 text-ink-3">{open ? "▲" : "▼"}</span>
       </button>
       {open && (
-        <div className="mt-4 space-y-4 border-t border-amber-200 pt-4">
+        <div className="mt-4 space-y-4 border-t border-warn-line pt-4">
           {extraction.providerId === "synthetic" && (
-            <p className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">Synthetic extraction — for testing/demo only, not real OCR</p>
+            <p className="rounded-control bg-sunken px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-2">Synthetic extraction — for testing/demo only, not real OCR</p>
           )}
-          {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-800">{error}</p>}
+          {error && <p role="alert" className="rounded-control bg-crit-tint p-2 text-[13px] text-crit-dark">{error}</p>}
 
           {reviewedSummary ? (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <p className="font-semibold text-emerald-900">Document reviewed</p>
-              <p className="mt-1 text-sm text-emerald-900">
+            <div className="rounded-panel border border-ok-line bg-ok-tint p-md">
+              <p className="font-semibold text-ok-dark">Document reviewed</p>
+              <p className="mt-1 text-[13px] text-ok-dark">
                 {Object.keys(reviewedSummary).length > 0
                   ? `Updated: ${Object.entries(reviewedSummary).filter(([, v]) => v).map(([k]) => k).join(", ")}.`
                   : "This document is stored and confirmed. No fleet record needed updating."}
@@ -451,43 +457,43 @@ function ReviewRow({ extraction, open, onToggle, onReviewed }: { extraction: Ext
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="min-w-0">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Original document</p>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3">Original document</p>
                 {previewUrl ? (
                   extraction.mediaAsset.contentType === "application/pdf" ? (
-                    <iframe src={previewUrl} title="Document preview" className="h-72 w-full rounded-xl border border-slate-200" />
+                    <iframe src={previewUrl} title="Document preview" className="h-72 w-full rounded-panel border border-line" />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={previewUrl} alt="Document preview" className="max-h-72 w-full rounded-xl border border-slate-200 object-contain" />
+                    <img src={previewUrl} alt="Document preview" className="max-h-72 w-full rounded-panel border border-line object-contain" />
                   )
                 ) : (
-                  <div className="flex h-40 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-400">Loading preview…</div>
+                  <div className="flex h-40 items-center justify-center rounded-panel border border-line bg-panel text-[13px] text-ink-3">Loading preview…</div>
                 )}
               </div>
 
               <div className="min-w-0 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Information we found</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">Information we found</p>
                 {matchCheck && !matchCheck.matches && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-100 p-3 text-sm text-amber-950">
+                  <div className="rounded-panel border border-warn-line bg-warn-tint p-md text-[13px] text-warn-dark">
                     <p className="font-semibold">This document may not match the selected movement</p>
                     <ul className="mt-1 list-disc pl-4">{matchCheck.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
                   </div>
                 )}
                 {fields.length === 0 ? (
-                  <p className="text-sm text-slate-600">No fields could be read from this document. It is stored and available, but nothing was extracted automatically.</p>
+                  <p className="text-[13px] text-ink-2">No fields could be read from this document. It is stored and available, but nothing was extracted automatically.</p>
                 ) : (
                   fields.map((f) => (
-                    <div key={f.key} className="rounded-xl border border-slate-200 bg-white p-3">
+                    <div key={f.key} className="rounded-panel border border-line bg-panel p-md">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm font-medium text-slate-800">{f.label}</span>
-                        {f.confidence !== null && <span className={`text-xs ${f.confidence < 0.75 ? "text-amber-700" : "text-slate-500"}`}>{f.confidence < 0.75 ? "Uncertain — please check" : "Read confidence " + Math.round(f.confidence * 100) + "%"}</span>}
+                        <span className="text-[13px] font-medium text-ink-2">{f.label}</span>
+                        {f.confidence !== null && <span className={`text-[11.5px] ${f.confidence < 0.75 ? "text-warn-dark" : "text-ink-3"}`}>{f.confidence < 0.75 ? "Uncertain — please check" : "Read confidence " + Math.round(f.confidence * 100) + "%"}</span>}
                       </div>
-                      <p className="mt-1 text-sm text-slate-950">{f.value || <span className="text-slate-400">(not found)</span>}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+                      <p className="mt-1 text-[13px] text-ink">{f.value || <span className="text-ink-3">(not found)</span>}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-3 text-[13px]">
                         <label className="flex items-center gap-1"><input type="radio" name={`decision-${f.key}`} defaultChecked onChange={() => setDecision(f.key, "CONFIRM")} /> Confirm</label>
                         <label className="flex items-center gap-1"><input type="radio" name={`decision-${f.key}`} onChange={() => setDecision(f.key, "CORRECT", f.value)} /> Correct</label>
                         <label className="flex items-center gap-1"><input type="radio" name={`decision-${f.key}`} onChange={() => setDecision(f.key, "IGNORE")} /> Not present</label>
                         {decisions[f.key]?.decision === "CORRECT" && (
-                          <input aria-label={`Corrected ${f.label}`} defaultValue={f.value} onChange={(e) => setDecision(f.key, "CORRECT", e.target.value)} className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2 py-1 text-sm" />
+                          <Input aria-label={`Corrected ${f.label}`} defaultValue={f.value} onChange={(e) => setDecision(f.key, "CORRECT", e.target.value)} className="min-w-0 flex-1" />
                         )}
                       </div>
                     </div>
@@ -495,21 +501,21 @@ function ReviewRow({ extraction, open, onToggle, onReviewed }: { extraction: Ext
                 )}
 
                 {lineItems.length > 0 && (
-                  <div className="rounded-xl border border-slate-200 bg-white p-3">
-                    <p className="mb-2 text-sm font-medium text-slate-800">Line items</p>
+                  <div className="rounded-panel border border-line bg-panel p-md">
+                    <p className="mb-2 text-[13px] font-medium text-ink-2">Line items</p>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[320px] text-left text-xs">
-                        <thead><tr className="text-slate-500"><th className="pb-1">Description</th><th className="pb-1">Qty</th><th className="pb-1">Unit</th></tr></thead>
-                        <tbody>{lineItems.map((li, i) => <tr key={i} className="border-t border-slate-100"><td className="py-1">{li.description}</td><td className="py-1">{li.quantity}</td><td className="py-1">{li.unit}</td></tr>)}</tbody>
+                      <table className="w-full min-w-[320px] text-left text-[11.5px]">
+                        <thead><tr className="text-ink-3"><th className="pb-1">Description</th><th className="pb-1">Qty</th><th className="pb-1">Unit</th></tr></thead>
+                        <tbody>{lineItems.map((li, i) => <tr key={i} className="border-t border-line-soft"><td className="py-1 text-ink">{li.description}</td><td className="py-1 text-ink">{li.quantity}</td><td className="py-1 text-ink">{li.unit}</td></tr>)}</tbody>
                       </table>
                     </div>
                   </div>
                 )}
 
-                <p className="text-xs text-slate-500">Nothing changes your fleet records until you confirm it.</p>
-                <button type="button" disabled={submitting || fields.length === 0} onClick={submitReview} className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
-                  {submitting ? "Saving…" : "Confirm review"}
-                </button>
+                <p className="text-[11.5px] text-ink-3">Nothing changes your fleet records until you confirm it.</p>
+                <Button type="button" disabled={submitting || fields.length === 0} loading={submitting} loadingText="Saving…" onClick={submitReview}>
+                  Confirm review
+                </Button>
               </div>
             </div>
           )}

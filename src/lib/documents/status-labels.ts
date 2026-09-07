@@ -9,13 +9,13 @@
 export type DocumentExtractionStatusValue = "QUEUED" | "PROCESSING" | "EXTRACTED" | "NEEDS_REVIEW" | "CONFIRMED" | "FAILED" | "UNSUPPORTED";
 
 export const EXTRACTION_STATUS_LABEL: Record<DocumentExtractionStatusValue, { label: string; className: string }> = {
-  QUEUED: { label: "Waiting to process", className: "border-slate-200 bg-slate-50 text-slate-700" },
-  PROCESSING: { label: "Processing", className: "border-cyan-200 bg-cyan-50 text-cyan-900" },
-  EXTRACTED: { label: "Needs review", className: "border-amber-200 bg-amber-50 text-amber-950" },
-  NEEDS_REVIEW: { label: "Needs review", className: "border-amber-200 bg-amber-50 text-amber-950" },
-  CONFIRMED: { label: "Confirmed", className: "border-emerald-200 bg-emerald-50 text-emerald-900" },
-  FAILED: { label: "Could not read", className: "border-red-200 bg-red-50 text-red-900" },
-  UNSUPPORTED: { label: "Unsupported document type", className: "border-slate-200 bg-slate-50 text-slate-600" },
+  QUEUED: { label: "Waiting to process", className: "border-neutral-line bg-neutral-tint text-neutral-dark" },
+  PROCESSING: { label: "Processing", className: "border-pending-line bg-pending-tint text-pending-dark" },
+  EXTRACTED: { label: "Needs review", className: "border-warn-line bg-warn-tint text-warn-dark" },
+  NEEDS_REVIEW: { label: "Needs review", className: "border-warn-line bg-warn-tint text-warn-dark" },
+  CONFIRMED: { label: "Confirmed", className: "border-ok-line bg-ok-tint text-ok-dark" },
+  FAILED: { label: "Could not read", className: "border-crit-line bg-crit-tint text-crit-dark" },
+  UNSUPPORTED: { label: "Unsupported document type", className: "border-neutral-line bg-neutral-tint text-neutral-dark" },
 };
 
 export const DOCUMENT_CLASS_LABEL: Record<string, string> = {
@@ -35,6 +35,6 @@ export function documentClassLabel(documentClass: string | null): string {
 }
 
 export function extractionStatusLabel(status: string | null): { label: string; className: string } {
-  if (!status) return { label: "No document review needed", className: "border-slate-200 bg-slate-50 text-slate-500" };
-  return EXTRACTION_STATUS_LABEL[status as DocumentExtractionStatusValue] ?? { label: status, className: "border-slate-200 bg-slate-50 text-slate-600" };
+  if (!status) return { label: "No document review needed", className: "border-neutral-line bg-neutral-tint text-neutral-dark" };
+  return EXTRACTION_STATUS_LABEL[status as DocumentExtractionStatusValue] ?? { label: status, className: "border-neutral-line bg-neutral-tint text-neutral-dark" };
 }
