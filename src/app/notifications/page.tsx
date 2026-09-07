@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Button, StatusBadge } from "@/components/ui";
+import type { StatusKey } from "@/components/ui";
 
 interface Notice { id: string; category: string; severity: "INFO" | "WARNING" | "HIGH" | "CRITICAL"; title: string; body: string; occurredAt: string; deepLink: string | null; read: boolean }
 
-const SEVERITY_STYLE: Record<Notice["severity"], string> = {
-  INFO: "bg-slate-100 text-slate-700",
-  WARNING: "bg-amber-100 text-amber-900",
-  HIGH: "bg-orange-100 text-orange-900",
-  CRITICAL: "bg-red-100 text-red-900",
+const SEVERITY_KEY: Record<Notice["severity"], StatusKey> = {
+  INFO: "inactive",
+  WARNING: "warning",
+  HIGH: "expiring",
+  CRITICAL: "critical",
 };
 
 export default function NotificationsPage() {
@@ -38,32 +40,32 @@ export default function NotificationsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 sm:px-6">
+    <main className="min-h-screen bg-canvas px-4 py-6 text-ink sm:px-6">
       <div className="mx-auto max-w-3xl space-y-4">
-        <Link href="/dashboard" className="text-sm font-medium text-cyan-800 hover:underline">← Dashboard</Link>
-        <header className="rounded-xl bg-slate-950 p-6 text-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Notifications</p>
-          <h1 className="mt-2 text-2xl font-semibold">Your notification feed</h1>
-          <p className="mt-1 text-sm text-slate-300">{unreadCount} unread. Every item here reflects a real, tenant-scoped record — nothing is simulated. External email/SMS/WhatsApp delivery is not configured for this workspace.</p>
+        <Link href="/dashboard" className="text-[13px] font-semibold text-accent hover:underline">← Dashboard</Link>
+        <header className="rounded-panel bg-chrome-900 p-lg text-white">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-inv-3">Notifications</p>
+          <h1 className="mt-2 text-[24px] font-semibold">Your notification feed</h1>
+          <p className="mt-1 text-[13px] text-ink-inv-2">{unreadCount} unread. Every item here reflects a real, tenant-scoped record — nothing is simulated. External email/SMS/WhatsApp delivery is not configured for this workspace.</p>
         </header>
 
-        {error && <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</div>}
-        {loading && <p className="text-sm text-slate-500">Loading…</p>}
-        {!loading && items.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">No notifications right now.</p>}
+        {error && <div role="alert" className="rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+        {loading && <p className="text-[13px] text-ink-3">Loading…</p>}
+        {!loading && items.length === 0 && <p className="rounded-panel border border-line bg-panel p-lg text-[13px] text-ink-3">No notifications right now.</p>}
 
         <ul className="space-y-2">
           {items.map((item) => (
-            <li key={item.id} className={`rounded-xl border p-4 shadow-sm ${item.read ? "border-slate-200 bg-white" : "border-cyan-300 bg-cyan-50/40"}`}>
+            <li key={item.id} className={`rounded-panel border p-md shadow-e1 ${item.read ? "border-line bg-panel" : "border-accent-tint-line bg-accent-tint/40"}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-semibold ${SEVERITY_STYLE[item.severity]}`}>{item.severity}</span>
-                  <span className="font-semibold text-slate-950">{item.title}</span>
-                  <p className="mt-1 text-sm text-slate-700">{item.body}</p>
-                  <time className="mt-1 block text-xs text-slate-500">{new Date(item.occurredAt).toLocaleString()}</time>
+                  <StatusBadge status={SEVERITY_KEY[item.severity]} label={item.severity} className="mr-2" />
+                  <span className="font-semibold text-ink">{item.title}</span>
+                  <p className="mt-1 text-[13px] text-ink-2">{item.body}</p>
+                  <time className="mt-1 block text-[11.5px] text-ink-3">{new Date(item.occurredAt).toLocaleString()}</time>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
-                  {item.deepLink && <Link href={item.deepLink} prefetch={false} className="text-xs font-medium text-cyan-800 hover:underline">Open →</Link>}
-                  {!item.read && <button onClick={() => void markRead(item.id)} className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium hover:bg-slate-100">Mark read</button>}
+                  {item.deepLink && <Link href={item.deepLink} prefetch={false} className="text-[11.5px] font-semibold text-accent hover:underline">Open →</Link>}
+                  {!item.read && <Button variant="secondary" size="sm" onClick={() => void markRead(item.id)}>Mark read</Button>}
                 </div>
               </div>
             </li>

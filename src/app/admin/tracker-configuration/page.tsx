@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Button, Card, Select } from "@/components/ui";
 
 type Configuration = {
   provider: string;
@@ -17,12 +18,12 @@ type Configuration = {
 };
 
 const STATE_STYLE: Record<Configuration["connectionState"], string> = {
-  NOT_CONFIGURED: "bg-slate-100 text-slate-700",
-  AWAITING_CREDENTIALS: "bg-amber-100 text-amber-900",
-  MAPPING_REQUIRED: "bg-amber-100 text-amber-900",
-  CONNECTED: "bg-emerald-100 text-emerald-900",
-  DEGRADED: "bg-amber-100 text-amber-900",
-  UNAVAILABLE: "bg-red-100 text-red-900",
+  NOT_CONFIGURED: "bg-neutral-tint text-neutral-dark",
+  AWAITING_CREDENTIALS: "bg-warn-tint text-warn-dark",
+  MAPPING_REQUIRED: "bg-warn-tint text-warn-dark",
+  CONNECTED: "bg-ok-tint text-ok-dark",
+  DEGRADED: "bg-warn-tint text-warn-dark",
+  UNAVAILABLE: "bg-crit-tint text-crit-dark",
 };
 
 const STATE_LABEL: Record<Configuration["connectionState"], string> = {
@@ -82,57 +83,57 @@ export default function TrackerConfigurationPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 sm:px-6">
+    <main className="min-h-screen bg-canvas px-4 py-6 text-ink sm:px-6">
       <div className="mx-auto max-w-3xl space-y-4">
-        <Link href="/dashboard" className="text-sm font-medium text-cyan-800 hover:underline">← Dashboard</Link>
-        <header className="rounded-xl bg-slate-950 p-6 text-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Tenant configuration</p>
-          <h1 className="mt-2 text-2xl font-semibold">Tracker provider</h1>
-          <p className="mt-1 text-sm text-slate-300">Selecting a real provider here records intent only — it never implies a live connection. A real provider only reaches &ldquo;Connected&rdquo; once Genbridge has built and activated its adapter against verified vendor documentation.</p>
+        <Link href="/dashboard" className="text-[13px] font-semibold text-accent hover:underline">← Dashboard</Link>
+        <header className="rounded-panel bg-chrome-900 p-lg text-white">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-inv-3">Tenant configuration</p>
+          <h1 className="mt-2 text-[24px] font-semibold">Tracker provider</h1>
+          <p className="mt-1 text-[13px] text-ink-inv-2">Selecting a real provider here records intent only — it never implies a live connection. A real provider only reaches &ldquo;Connected&rdquo; once Genbridge has built and activated its adapter against verified vendor documentation.</p>
         </header>
-        {error && <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</div>}
-        {message && <div role="status" className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">{message}</div>}
+        {error && <div role="alert" className="rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+        {message && <div role="status" className="rounded-control border border-ok-line bg-ok-tint p-md text-[13px] text-ok-dark">{message}</div>}
 
         {configuration && (
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <Card>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold">{configuration.providerLabel}</h2>
-                <p className="mt-1 text-xs text-slate-500">Health check: {healthy == null ? "—" : healthy ? "responding" : "not responding"}</p>
+                <h2 className="text-[15px] font-semibold text-ink">{configuration.providerLabel}</h2>
+                <p className="mt-1 text-[11.5px] text-ink-3">Health check: {healthy == null ? "—" : healthy ? "responding" : "not responding"}</p>
               </div>
-              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATE_STYLE[configuration.connectionState]}`}>{STATE_LABEL[configuration.connectionState]}</span>
+              <span className={`rounded-badge px-[7px] py-[3px] text-[11px] font-semibold ${STATE_STYLE[configuration.connectionState]}`}>{STATE_LABEL[configuration.connectionState]}</span>
             </div>
-            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-              <dt className="text-slate-500">Tracked vehicles</dt><dd>{configuration.trackedVehicleCount}</dd>
-              <dt className="text-slate-500">Mapped ({configuration.providerLabel})</dt><dd>{configuration.mappedVehicleCount}</dd>
-              <dt className="text-slate-500">Unmapped</dt><dd>{configuration.unmappedVehicleCount}</dd>
-              <dt className="text-slate-500">Credentials configured</dt><dd>{configuration.credentialsConfigured ? "Yes — server environment" : "No"}</dd>
-              <dt className="text-slate-500">Last successful sync</dt><dd>{configuration.lastSuccessfulSyncAt ? new Date(configuration.lastSuccessfulSyncAt).toLocaleString() : "Never"}</dd>
-              <dt className="text-slate-500">Last error</dt><dd>{configuration.lastErrorAt ? new Date(configuration.lastErrorAt).toLocaleString() : "None recorded"}</dd>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-3">
+              <dt className="text-ink-3">Tracked vehicles</dt><dd className="text-ink">{configuration.trackedVehicleCount}</dd>
+              <dt className="text-ink-3">Mapped ({configuration.providerLabel})</dt><dd className="text-ink">{configuration.mappedVehicleCount}</dd>
+              <dt className="text-ink-3">Unmapped</dt><dd className="text-ink">{configuration.unmappedVehicleCount}</dd>
+              <dt className="text-ink-3">Credentials configured</dt><dd className="text-ink">{configuration.credentialsConfigured ? "Yes — server environment" : "No"}</dd>
+              <dt className="text-ink-3">Last successful sync</dt><dd className="text-ink">{configuration.lastSuccessfulSyncAt ? new Date(configuration.lastSuccessfulSyncAt).toLocaleString() : "Never"}</dd>
+              <dt className="text-ink-3">Last error</dt><dd className="text-ink">{configuration.lastErrorAt ? new Date(configuration.lastErrorAt).toLocaleString() : "None recorded"}</dd>
             </dl>
-            <p className="mt-2 text-xs text-slate-500">Credential readiness is determined by the server environment only — it can never be set from this page.</p>
-            {configuration.lastErrorMessage && <p className="mt-2 rounded bg-red-50 p-2 text-xs text-red-800">{configuration.lastErrorMessage}</p>}
+            <p className="mt-2 text-[11.5px] text-ink-3">Credential readiness is determined by the server environment only — it can never be set from this page.</p>
+            {configuration.lastErrorMessage && <p className="mt-2 rounded-control bg-crit-tint p-2 text-[11.5px] text-crit-dark">{configuration.lastErrorMessage}</p>}
             {configuration.unmappedVehicleCount > 0 && (
-              <Link href="/admin/vehicles" className="mt-3 inline-block text-sm font-medium text-cyan-800 hover:underline">Map {configuration.unmappedVehicleCount} unmapped vehicle{configuration.unmappedVehicleCount === 1 ? "" : "s"} →</Link>
+              <Link href="/admin/vehicles" className="mt-3 inline-block text-[13px] font-semibold text-accent hover:underline">Map {configuration.unmappedVehicleCount} unmapped vehicle{configuration.unmappedVehicleCount === 1 ? "" : "s"} →</Link>
             )}
-          </section>
+          </Card>
         )}
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-semibold">Change provider</h2>
-          <label className="mt-3 block text-xs font-medium text-slate-600">
+        <Card>
+          <h2 className="text-[15px] font-semibold text-ink">Change provider</h2>
+          <label className="mt-3 block text-[11.5px] font-semibold text-ink-2">
             Provider
-            <select aria-label="Tracker provider" className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" value={selected} onChange={(event) => setSelected(event.target.value)}>
+            <Select aria-label="Tracker provider" className="mt-1" value={selected} onChange={(event) => setSelected(event.target.value)}>
               {providers.map((p) => <option key={p.provider} value={p.provider}>{p.label}</option>)}
-            </select>
+            </Select>
           </label>
           {selected !== "disabled" && selected !== "synthetic" && selected !== "mock" && (
-            <p className="mt-3 text-xs text-slate-600">Credential readiness for this provider is checked automatically from the server environment when you save — there is nothing to enter here.</p>
+            <p className="mt-3 text-[11.5px] text-ink-2">Credential readiness for this provider is checked automatically from the server environment when you save — there is nothing to enter here.</p>
           )}
-          <button className="mt-4 rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={busy || !selected} onClick={() => void save()}>
+          <Button className="mt-4" disabled={busy || !selected} loading={busy} onClick={() => void save()}>
             Save provider selection
-          </button>
-        </section>
+          </Button>
+        </Card>
       </div>
     </main>
   );
