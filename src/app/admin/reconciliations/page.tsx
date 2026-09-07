@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { humanizeStatus } from "@/lib/format/status-labels";
+import { Card, Select, Table, TableHead, TableHeaderCell, TableRow, TableCell } from "@/components/ui";
 
 interface ReconciliationRow {
   id: string;
@@ -49,72 +50,70 @@ export default function ReconciliationsPage() {
   }, [load]);
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8">
+    <main className="min-h-screen bg-canvas p-8">
       <div className="mx-auto max-w-4xl space-y-6">
-        <h1 className="text-lg font-semibold text-slate-900">Departure/return reconciliation</h1>
+        <h1 className="text-[30px] font-semibold text-ink">Departure/return reconciliation</h1>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <Card>
           <div className="mb-4 flex items-center justify-between">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+            <Select className="w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               {STATUS_FILTERS.map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
-            </select>
-            <span className="text-sm text-slate-500">{total} total</span>
+            </Select>
+            <span className="text-[13px] text-ink-3">{total} total</span>
           </div>
 
-          {error && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          {loading && <p className="text-sm text-slate-500">Loading…</p>}
+          {error && <div role="alert" className="mb-3 rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+          {loading && <p className="text-[13px] text-ink-3">Loading…</p>}
           {!loading && (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-2">Movement</th>
-                    <th className="pb-2">Vehicle</th>
-                    <th className="pb-2">Driver</th>
-                    <th className="pb-2">Km travelled</th>
-                    <th className="pb-2">Open discrepancies</th>
-                    <th className="pb-2">Status</th>
+            <Table minWidth={600}>
+              <TableHead>
+                <tr>
+                  <TableHeaderCell>Movement</TableHeaderCell>
+                  <TableHeaderCell>Vehicle</TableHeaderCell>
+                  <TableHeaderCell>Driver</TableHeaderCell>
+                  <TableHeaderCell>Km travelled</TableHeaderCell>
+                  <TableHeaderCell>Open discrepancies</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </tr>
+              </TableHead>
+              <tbody>
+                {rows.map((r) => {
+                  const openCount = r.discrepancies.filter((d) => d.status === "OPEN").length;
+                  const highCount = r.discrepancies.filter((d) => d.status === "OPEN" && d.severity === "HIGH").length;
+                  return (
+                    <TableRow key={r.id}>
+                      <TableCell>
+                        <Link href={`/admin/reconciliations/${r.id}`} className="font-mono text-[11.5px] text-ink hover:underline">
+                          {r.movementAuthorisation.referenceCode}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-mono text-ink-2">{r.movementAuthorisation.vehicle.registrationNumber}</TableCell>
+                      <TableCell className="text-ink-2">{r.movementAuthorisation.driver.name}</TableCell>
+                      <TableCell className="text-ink-2">{r.kmTravelled ?? "—"}</TableCell>
+                      <TableCell>
+                        {openCount > 0 ? (
+                          <span className={highCount > 0 ? "font-medium text-crit-dark" : "text-warn-dark"}>
+                            {openCount}{highCount > 0 ? " (high severity)" : ""}
+                          </span>
+                        ) : (
+                          <span className="text-ink-2">0</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-ink-2">{humanizeStatus(r.status)}</TableCell>
+                    </TableRow>
+                  );
+                })}
+                {rows.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-4 text-center text-[13px] text-ink-3">No reconciliations found</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const openCount = r.discrepancies.filter((d) => d.status === "OPEN").length;
-                    const highCount = r.discrepancies.filter((d) => d.status === "OPEN" && d.severity === "HIGH").length;
-                    return (
-                      <tr key={r.id} className="border-b border-slate-100">
-                        <td className="py-2">
-                          <Link href={`/admin/reconciliations/${r.id}`} className="font-mono text-xs text-slate-900 underline">
-                            {r.movementAuthorisation.referenceCode}
-                          </Link>
-                        </td>
-                        <td className="py-2">{r.movementAuthorisation.vehicle.registrationNumber}</td>
-                        <td className="py-2">{r.movementAuthorisation.driver.name}</td>
-                        <td className="py-2">{r.kmTravelled ?? "—"}</td>
-                        <td className="py-2">
-                          {openCount > 0 ? (
-                            <span className={highCount > 0 ? "font-medium text-red-700" : "text-amber-700"}>
-                              {openCount}{highCount > 0 ? " (high severity)" : ""}
-                            </span>
-                          ) : (
-                            "0"
-                          )}
-                        </td>
-                        <td className="py-2">{humanizeStatus(r.status)}</td>
-                      </tr>
-                    );
-                  })}
-                  {rows.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="py-4 text-center text-slate-400">No reconciliations found</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                )}
+              </tbody>
+            </Table>
           )}
-        </section>
+        </Card>
       </div>
     </main>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { humanizeStatus } from "@/lib/format/status-labels";
+import { Button, Card, Input, StatusBadge, Table, TableHead, TableHeaderCell, TableRow, TableCell } from "@/components/ui";
 
 interface VehicleRow {
   id: string;
@@ -75,111 +76,102 @@ export default function VehiclesPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8">
+    <main className="min-h-screen bg-canvas p-8">
       <div className="mx-auto max-w-3xl space-y-6">
-        <h1 className="text-lg font-semibold text-slate-900">Vehicles</h1>
+        <h1 className="text-[30px] font-semibold text-ink">Vehicles</h1>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">Add a vehicle</h2>
+        <Card>
+          <h2 className="mb-4 text-[15px] font-semibold text-ink">Add a vehicle</h2>
           <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
-            <input
+            <Input
               value={registrationNumber}
               onChange={(e) => setRegistrationNumber(e.target.value)}
               placeholder="Registration number"
               required
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+              mono
             />
-            <input
+            <Input
               value={fleetNumber}
               onChange={(e) => setFleetNumber(e.target.value)}
               placeholder="Fleet number (optional)"
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
-            <button
-              type="submit"
-              disabled={creating}
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              {creating ? "Adding…" : "Add vehicle"}
-            </button>
+            <Button type="submit" disabled={creating} loading={creating} loadingText="Adding…">
+              Add vehicle
+            </Button>
           </form>
-          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        </section>
+          {error && <div role="alert" className="mt-3 rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+        </Card>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <input
+        <Card>
+          <Input
+            className="mb-4"
             value={search}
             onChange={(e) => {
               setPage(1);
               setSearch(e.target.value);
             }}
             placeholder="Search by registration, fleet number, or VIN…"
-            className="mb-4 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
           />
 
-          {loading && <p className="text-sm text-slate-500">Loading…</p>}
+          {loading && <p className="text-[13px] text-ink-3">Loading…</p>}
           {!loading && (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-2">Registration</th>
-                    <th className="pb-2">Fleet #</th>
-                    <th className="pb-2">Make/Model</th>
-                    <th className="pb-2">Status</th>
+            <Table minWidth={480}>
+              <TableHead>
+                <tr>
+                  <TableHeaderCell>Registration</TableHeaderCell>
+                  <TableHeaderCell>Fleet #</TableHeaderCell>
+                  <TableHeaderCell>Make/Model</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </tr>
+              </TableHead>
+              <tbody>
+                {vehicles.map((v) => (
+                  <TableRow key={v.id}>
+                    <TableCell>
+                      <Link href={`/admin/vehicles/${v.id}`} className="font-mono text-ink hover:underline">
+                        {v.registrationNumber}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-ink-2">{v.fleetNumber ?? "—"}</TableCell>
+                    <TableCell className="text-ink-2">{[v.make, v.model].filter(Boolean).join(" ") || "—"}</TableCell>
+                    <TableCell><StatusBadge status={v.operationalStatus === "OPERATIONAL" ? "active" : "inactive"} label={humanizeStatus(v.operationalStatus)} /></TableCell>
+                  </TableRow>
+                ))}
+                {vehicles.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-4 text-center text-[13px] text-ink-3">
+                      No vehicles found
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {vehicles.map((v) => (
-                    <tr key={v.id} className="border-b border-slate-100">
-                      <td className="py-2">
-                        <Link href={`/admin/vehicles/${v.id}`} className="text-slate-900 underline">
-                          {v.registrationNumber}
-                        </Link>
-                      </td>
-                      <td className="py-2">{v.fleetNumber ?? "—"}</td>
-                      <td className="py-2">{[v.make, v.model].filter(Boolean).join(" ") || "—"}</td>
-                      <td className="py-2">
-                        <span className={v.operationalStatus === "OPERATIONAL" ? "text-emerald-700" : "text-red-700"}>
-                          {humanizeStatus(v.operationalStatus)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                  {vehicles.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="py-4 text-center text-slate-400">
-                        No vehicles found
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                )}
+              </tbody>
+            </Table>
           )}
 
           {totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-between text-sm">
-              <button
+            <div className="mt-4 flex items-center justify-between text-[13px]">
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-md border border-slate-200 px-2 py-1 disabled:opacity-40"
               >
                 Previous
-              </button>
-              <span className="text-slate-500">
+              </Button>
+              <span className="text-ink-3">
                 Page {page} of {totalPages}
               </span>
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-md border border-slate-200 px-2 py-1 disabled:opacity-40"
               >
                 Next
-              </button>
+              </Button>
             </div>
           )}
-        </section>
+        </Card>
       </div>
     </main>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { humanizeStatus } from "@/lib/format/status-labels";
+import { Button, Card, Input, Select, SignalTile, Table, TableHead, TableHeaderCell, TableRow, TableCell } from "@/components/ui";
 
 interface DashboardCounts {
   byStatus: Record<string, number>;
@@ -124,43 +125,42 @@ export default function InvestigationsDashboardPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-4 sm:p-8">
+    <main className="min-h-screen bg-canvas p-4 sm:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-lg font-semibold text-slate-900">Investigations</h1>
+          <h1 className="text-[30px] font-semibold text-ink">Investigations</h1>
           <div className="flex flex-wrap gap-2">
-            <button className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50" onClick={() => setShowRefer((v) => !v)}>
+            <Button variant="secondary" onClick={() => setShowRefer((v) => !v)}>
               Refer a record
-            </button>
-            <button className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white hover:bg-slate-700" onClick={() => setShowCreate((v) => !v)}>
+            </Button>
+            <Button onClick={() => setShowCreate((v) => !v)}>
               New case
-            </button>
+            </Button>
           </div>
         </div>
 
-        {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {notice && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+        {error && <div role="alert" className="rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+        {notice && <p role="status" className="rounded-control border border-ok-line bg-ok-tint p-md text-[13px] text-ok-dark">{notice}</p>}
 
         {showCreate && (
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-slate-900">Create a case manually</h2>
-            <input
+          <Card className="space-y-3">
+            <h2 className="text-[15px] font-semibold text-ink">Create a case manually</h2>
+            <Input
               aria-label="Case title"
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
               placeholder="Title"
               value={createForm.title}
               onChange={(e) => setCreateForm((f) => ({ ...f, title: e.target.value }))}
             />
             <textarea
               aria-label="Case description"
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
+              className="w-full rounded-control border border-line-strong px-2.5 py-2 text-[13px] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               placeholder="Description / allegation as reported"
               value={createForm.description}
               onChange={(e) => setCreateForm((f) => ({ ...f, description: e.target.value }))}
             />
-            <select
+            <Select
               aria-label="Case source"
-              className="rounded border border-slate-300 px-2 py-1 text-sm"
+              className="w-auto"
               value={createForm.source}
               onChange={(e) => setCreateForm((f) => ({ ...f, source: e.target.value }))}
             >
@@ -169,31 +169,29 @@ export default function InvestigationsDashboardPage() {
                   {o.label}
                 </option>
               ))}
-            </select>
-            <input
+            </Select>
+            <Input
               aria-label="Case owner user id"
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
               placeholder="Case owner user id (optional — defaults to you)"
               value={createForm.caseOwnerUserId}
               onChange={(e) => setCreateForm((f) => ({ ...f, caseOwnerUserId: e.target.value }))}
             />
-            <button
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
+            <Button
               disabled={!createForm.title || !createForm.description}
               onClick={submitCreate}
             >
               Create
-            </button>
-          </div>
+            </Button>
+          </Card>
         )}
 
         {showRefer && (
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-slate-900">Refer an operational record to investigation</h2>
-            <p className="text-xs text-slate-500">Opening a case never alters the original record — it stays under its own operational workflow.</p>
-            <select
+          <Card className="space-y-3">
+            <h2 className="text-[15px] font-semibold text-ink">Refer an operational record to investigation</h2>
+            <p className="text-[11.5px] text-ink-3">Opening a case never alters the original record — it stays under its own operational workflow.</p>
+            <Select
               aria-label="Referral source type"
-              className="rounded border border-slate-300 px-2 py-1 text-sm"
+              className="w-auto"
               value={referForm.sourceType}
               onChange={(e) => setReferForm((f) => ({ ...f, sourceType: e.target.value }))}
             >
@@ -202,110 +200,95 @@ export default function InvestigationsDashboardPage() {
                   {o.label}
                 </option>
               ))}
-            </select>
-            <input
+            </Select>
+            <Input
               aria-label="Referral source record id"
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
               placeholder="Source record id"
               value={referForm.sourceRecordId}
               onChange={(e) => setReferForm((f) => ({ ...f, sourceRecordId: e.target.value }))}
             />
-            <input
+            <Input
               aria-label="Referral case title"
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
               placeholder="Case title"
               value={referForm.title}
               onChange={(e) => setReferForm((f) => ({ ...f, title: e.target.value }))}
             />
-            <input
+            <Input
               aria-label="Referral case owner user id"
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
               placeholder="Case owner user id"
               value={referForm.caseOwnerUserId}
               onChange={(e) => setReferForm((f) => ({ ...f, caseOwnerUserId: e.target.value }))}
             />
-            <button
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
+            <Button
               disabled={!referForm.sourceRecordId || !referForm.title || !referForm.caseOwnerUserId}
               onClick={submitReferral}
             >
               Refer
-            </button>
-          </div>
+            </Button>
+          </Card>
         )}
 
         {counts && (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <StatCard label="Open cases" value={Object.entries(counts.byStatus).filter(([s]) => s !== "CLOSED").reduce((sum, [, n]) => sum + n, 0)} />
-            <StatCard label="Awaiting approval" value={counts.awaitingApprovalCount} />
-            <StatCard label="Overdue tasks" value={counts.overdueTaskCount} tone={counts.overdueTaskCount > 0 ? "warn" : "default"} />
-            <StatCard label="Active evidence holds" value={counts.activeHoldCount} />
+            <SignalTile label="Open cases" value={Object.entries(counts.byStatus).filter(([s]) => s !== "CLOSED").reduce((sum, [, n]) => sum + n, 0)} />
+            <SignalTile label="Awaiting approval" value={counts.awaitingApprovalCount} />
+            <SignalTile label="Overdue tasks" value={counts.overdueTaskCount} tone={counts.overdueTaskCount > 0 ? "warn" : "neutral"} />
+            <SignalTile label="Active evidence holds" value={counts.activeHoldCount} />
           </div>
         )}
 
         <div className="flex flex-wrap gap-3">
-          <select aria-label="Investigation status filter" className="max-w-full rounded border border-slate-300 px-2 py-1 text-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <Select aria-label="Investigation status filter" className="w-auto max-w-full" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All statuses</option>
             {["DRAFT", "OPEN", "TRIAGE", "UNDER_INVESTIGATION", "AWAITING_INFORMATION", "AWAITING_APPROVAL", "CLOSED", "REOPENED"].map((s) => (
               <option key={s} value={s}>
                 {s.replaceAll("_", " ")}
               </option>
             ))}
-          </select>
-          <input
-            className="min-w-0 rounded border border-slate-300 px-2 py-1 text-sm"
+          </Select>
+          <Input
+            className="min-w-0 flex-1"
             placeholder="Search title or case number"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-          {loading && <p className="text-sm text-slate-400">Loading…</p>}
-          {!loading && cases.length === 0 && <p className="text-sm text-slate-400">No cases match this filter.</p>}
+        <Card>
+          {loading && <p className="text-[13px] text-ink-3">Loading…</p>}
+          {!loading && cases.length === 0 && <p className="text-[13px] text-ink-3">No cases match this filter.</p>}
           {!loading && cases.length > 0 && (
-            <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="pb-2">Case</th>
-                  <th className="pb-2">Title</th>
-                  <th className="pb-2">Status</th>
-                  <th className="pb-2">Priority</th>
-                  <th className="pb-2">Confidentiality</th>
-                  <th className="pb-2">Updated</th>
+            <Table minWidth={640}>
+              <TableHead>
+                <tr>
+                  <TableHeaderCell>Case</TableHeaderCell>
+                  <TableHeaderCell>Title</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Priority</TableHeaderCell>
+                  <TableHeaderCell>Confidentiality</TableHeaderCell>
+                  <TableHeaderCell>Updated</TableHeaderCell>
                 </tr>
-              </thead>
+              </TableHead>
               <tbody>
                 {cases.map((c) => (
-                  <tr key={c.id} className="border-b border-slate-100">
-                    <td className="py-2">
-                      <Link href={`/investigations/${c.id}`} className="font-mono text-blue-700 hover:underline">
+                  <TableRow key={c.id}>
+                    <TableCell>
+                      <Link href={`/investigations/${c.id}`} className="font-mono text-accent hover:underline">
                         {c.caseNumber}
                       </Link>
-                    </td>
-                    <td className="py-2">{c.title}</td>
-                    <td className="py-2">{c.status.replaceAll("_", " ")}</td>
-                    <td className="py-2">{humanizeStatus(c.priority)}</td>
-                    <td className="py-2">{c.confidentiality !== "STANDARD" && <span className="rounded bg-amber-100 px-1 text-amber-800">{humanizeStatus(c.confidentiality)}</span>}</td>
-                    <td className="py-2">{new Date(c.updatedAt).toLocaleString()}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="text-ink">{c.title}</TableCell>
+                    <TableCell className="text-ink-2">{c.status.replaceAll("_", " ")}</TableCell>
+                    <TableCell className="text-ink-2">{humanizeStatus(c.priority)}</TableCell>
+                    <TableCell>{c.confidentiality !== "STANDARD" && <span className="rounded-badge bg-warn-tint px-[7px] py-[3px] text-[11px] font-semibold text-warn-dark">{humanizeStatus(c.confidentiality)}</span>}</TableCell>
+                    <TableCell className="text-[11.5px] text-ink-3">{new Date(c.updatedAt).toLocaleString()}</TableCell>
+                  </TableRow>
                 ))}
               </tbody>
-            </table>
-            </div>
+            </Table>
           )}
-        </div>
+        </Card>
       </div>
     </main>
-  );
-}
-
-function StatCard({ label, value, tone = "default" }: { label: string; value: number; tone?: "default" | "warn" }) {
-  return (
-    <div className={`rounded-lg border p-4 shadow-sm ${tone === "warn" && value > 0 ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white"}`}>
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className="text-2xl font-semibold text-slate-900">{value}</p>
-    </div>
   );
 }
