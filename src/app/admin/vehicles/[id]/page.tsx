@@ -5,6 +5,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { ComplianceDocumentsPanel, type ComplianceDocument } from "@/components/compliance-documents-panel";
 import { PrivateProfileUpload } from "@/components/private-profile-upload";
 import { humanizeStatus } from "@/lib/format/status-labels";
+import { Button, Card, Input, Select, StatusBadge } from "@/components/ui";
 
 interface Vehicle {
   id: string; registrationNumber: string; fleetNumber: string | null; vin: string | null; engineNumber: string | null;
@@ -23,8 +24,13 @@ interface GateActivity { id: string; status: string; direction: string; decision
 interface TelematicsEvent { id: string; source: string; recordedAt: string; freshness: string; isSynthetic: boolean; speedKmh: number | null; odometerKm: number | null; confidenceLimitations: string | null }
 interface TrackerDataSummary { kind: string; label: string; warning: string }
 const STATUS_OPTIONS = ["OPERATIONAL", "WORKSHOP_LOCKOUT", "SECURITY_LOCKOUT", "DECOMMISSIONED"] as const;
+const VEHICLE_CATEGORIES = ["TRUCK", "BAKKIE_PICKUP", "VAN", "PASSENGER", "SALES_REPRESENTATIVE", "TRAILER", "PLANT_EQUIPMENT", "LIGHT_COMMERCIAL", "OTHER", "CUSTOM"];
 
 function dateValue(value: string | null) { return value?.slice(0, 10) ?? ""; }
+
+function FormField({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block text-[11.5px] font-semibold text-ink-2">{label}<div className="mt-1">{children}</div></label>;
+}
 
 export default function VehicleDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -67,24 +73,157 @@ export default function VehicleDetailPage({ params }: { params: Promise<{ id: st
     const data = await response.json(); if (!response.ok) setError(data.error ?? "Vehicle details could not be saved"); else await load();
   }
 
-  if (loading) return <main className="p-8 text-sm text-slate-500">Loading…</main>;
-  if (!vehicle) return <main className="p-8 text-sm text-red-700">{error ?? "Vehicle not found"}</main>;
-  return <main className="min-h-screen bg-slate-50 p-4 sm:p-8"><div className="mx-auto max-w-6xl space-y-6">
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-xl font-semibold">{vehicle.registrationNumber}</h1><p className="text-sm text-slate-500">{vehicle.fleetNumber ?? "No fleet number"} · {[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Unknown make/model"}</p></div><span className={vehicle.operationalStatus === "OPERATIONAL" ? "font-semibold text-emerald-700" : "font-semibold text-red-700"}>{vehicle.operationalStatus === "OPERATIONAL" ? "✓ " : "! "}{vehicle.operationalStatus.replaceAll("_", " ")}</span></div>
-      <dl className="mt-5 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4"><dt className="text-slate-500">VIN/chassis</dt><dd>{vehicle.vin ?? "—"}</dd><dt className="text-slate-500">Category</dt><dd>{vehicle.category.replaceAll("_", " ")}</dd><dt className="text-slate-500">Current driver</dt><dd>{vehicle.assignedDriver ? <Link className="inline-flex min-h-6 items-center font-medium hover:underline" href={`/admin/drivers/${vehicle.assignedDriver.id}`}>{vehicle.assignedDriver.name}</Link> : "Unassigned"}</dd><dt className="text-slate-500">Department</dt><dd>{vehicle.department ?? "—"}</dd><dt className="text-slate-500">Capacity</dt><dd>{vehicle.carryingCapacityTonnes ? `${vehicle.carryingCapacityTonnes} tonnes` : "Not applicable"}</dd><dt className="text-slate-500">Odometer</dt><dd>{vehicle.odometerReading?.toLocaleString() ?? "—"} km</dd><dt className="text-slate-500">Next service</dt><dd>{vehicle.nextServiceOdometer?.toLocaleString() ?? "—"} km</dd><dt className="text-slate-500">Ownership</dt><dd>{vehicle.ownership}</dd></dl>
-      <dl className="mt-4 grid gap-2 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2"><div><dt className="text-xs text-slate-500">Tracker source</dt><dd className="font-semibold text-amber-800">{trackerDataSummary.label}</dd></div><div><dt className="text-xs text-slate-500">Mapping status</dt><dd className="font-medium">{trackerMappingStatus}</dd></div></dl>
-      <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{trackerDataSummary.warning}</p>
-      <div className="mt-4 flex flex-wrap gap-2">{STATUS_OPTIONS.filter((status) => status !== vehicle.operationalStatus).map((status) => <button key={status} onClick={() => setStatus(status)} className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm">Set {status.replaceAll("_", " ").toLowerCase()}</button>)}</div>
-      {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <details className="mt-5 rounded-xl bg-slate-50 p-4"><summary className="cursor-pointer font-semibold">Edit vehicle master data</summary><form onSubmit={updateVehicle} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="text-xs font-medium">Registration<input required name="registrationNumber" defaultValue={vehicle.registrationNumber} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Fleet/asset number<input name="fleetNumber" defaultValue={vehicle.fleetNumber ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">VIN/chassis<input name="vin" defaultValue={vehicle.vin ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Engine number<input name="engineNumber" defaultValue={vehicle.engineNumber ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Make<input name="make" defaultValue={vehicle.make ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Model<input name="model" defaultValue={vehicle.model ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Year<input name="year" type="number" defaultValue={vehicle.year ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Colour<input name="colour" defaultValue={vehicle.colour ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Category<select name="category" defaultValue={vehicle.category} className="mt-1 w-full rounded-lg border p-2 text-sm">{["TRUCK","BAKKIE_PICKUP","VAN","PASSENGER","SALES_REPRESENTATIVE","TRAILER","PLANT_EQUIPMENT","LIGHT_COMMERCIAL","OTHER","CUSTOM"].map((item) => <option key={item}>{item}</option>)}</select></label><label className="text-xs font-medium">Truck capacity (tonnes)<input name="carryingCapacityTonnes" type="number" step="0.1" defaultValue={vehicle.carryingCapacityTonnes ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Department<input name="department" defaultValue={vehicle.department ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Ownership<select name="ownership" defaultValue={vehicle.ownership} className="mt-1 w-full rounded-lg border p-2 text-sm"><option>OWNED</option><option>LEASED</option><option>CONTRACTOR</option><option>THIRD_PARTY</option></select></label><label className="text-xs font-medium">Fuel type<select name="fuelType" defaultValue={vehicle.fuelType ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm"><option value="">Not applicable</option><option>PETROL</option><option>DIESEL</option><option>ELECTRIC</option><option>HYBRID</option><option>OTHER</option></select></label><label className="text-xs font-medium">Tank capacity (L)<input name="tankCapacityLitres" type="number" step="0.1" defaultValue={vehicle.tankCapacityLitres ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Fuel consumption (L/100km)<input name="fuelConsumptionLper100km" type="number" step="0.1" defaultValue={vehicle.fuelConsumptionLper100km ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Current odometer<input name="odometerReading" type="number" defaultValue={vehicle.odometerReading ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Service interval (km)<input name="serviceIntervalKm" type="number" defaultValue={vehicle.serviceIntervalKm ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Next service odometer<input name="nextServiceOdometer" type="number" defaultValue={vehicle.nextServiceOdometer ?? ""} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Next service date<input name="nextServiceDate" type="date" defaultValue={dateValue(vehicle.nextServiceDate)} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Licence expiry<input name="licenceDiscExpiry" type="date" defaultValue={dateValue(vehicle.licenceDiscExpiry)} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Roadworthy expiry<input name="roadworthyExpiry" type="date" defaultValue={dateValue(vehicle.roadworthyExpiry)} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><label className="text-xs font-medium">Insurance expiry<input name="insuranceExpiry" type="date" defaultValue={dateValue(vehicle.insuranceExpiry)} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label><button className="rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white sm:col-span-2 lg:col-span-3">Save vehicle details</button>
-      </form></details>
-    </section>
-    <div className="grid gap-6 lg:grid-cols-2"><PrivateProfileUpload ownerType="VEHICLE_IMAGE" ownerId={vehicle.id} currentMediaAssetId={vehicle.imageMediaAssetId} linkEndpoint={`/api/vehicles/${vehicle.id}`} linkField="imageMediaAssetId" label={`Vehicle image for ${vehicle.registrationNumber}`} onChanged={load} /><section className="rounded-2xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><h2 className="font-semibold">Assignment history</h2><Link href="/admin/assignments" className="inline-flex min-h-6 items-center text-sm font-medium text-cyan-800">Manage</Link></div><ul className="mt-3 space-y-2 text-sm">{assignments.map((assignment) => <li key={assignment.id} className="rounded-lg bg-slate-50 p-3"><Link href={`/admin/drivers/${assignment.driver.id}`} className="inline-flex min-h-6 items-center font-medium hover:underline">{assignment.driver.name}</Link> · <strong>{humanizeStatus(assignment.status)}</strong><span className="block text-xs text-slate-500">{new Date(assignment.effectiveFrom).toLocaleString()} – {assignment.effectiveTo ? new Date(assignment.effectiveTo).toLocaleString() : "current"} · {assignment.assignedBy.name}</span><span className="block text-xs">{assignment.endReason ?? assignment.reason}</span></li>)}{assignments.length === 0 && <li className="text-slate-500">No assignment history.</li>}</ul></section></div>
-    <ComplianceDocumentsPanel ownerType="VEHICLE" ownerId={vehicle.id} documents={documents} onChanged={load} />
-    <div className="grid gap-6 lg:grid-cols-2"><section className="rounded-2xl border bg-white p-5 shadow-sm"><h2 className="font-semibold">Gate movements, inspections and exceptions</h2><ul className="mt-3 space-y-2 text-sm">{gateActivity.map((event) => <li key={event.id} className="border-b pb-2"><Link href={`/gate/events/${event.id}`} className="inline-flex min-h-6 items-center font-medium hover:underline">{event.direction} · {event.gate.name}</Link><span className="block text-xs text-slate-500">{humanizeStatus(event.decision ?? event.status)} · {new Date(event.createdAt).toLocaleString()} · {event.driver?.name ?? "No driver"}</span>{event.exceptions.map((item) => <span key={item.id} className="block text-xs text-red-700">{humanizeStatus(item.severity)}: {item.description} · {item.resolvedAt ? "resolved" : "open"}</span>)}</li>)}{gateActivity.length === 0 && <li className="text-slate-500">No recorded gate movements.</li>}</ul></section><section className="rounded-2xl border bg-white p-5 shadow-sm"><h2 className="font-semibold">Tracker provenance</h2><p className="mt-2 text-xs font-semibold text-amber-800">DEMONSTRATION TRACKING — SYNTHETIC OR MANUALLY ENTERED; NOT A LIVE PROVIDER FEED</p><ul className="mt-3 space-y-2 text-sm">{telematics.map((event) => <li key={event.id} className="border-b pb-2"><strong>{event.isSynthetic ? "Synthetic" : event.source}</strong> · {event.freshness}<span className="block text-xs text-slate-500">{new Date(event.recordedAt).toLocaleString()} · {event.speedKmh ?? "—"} km/h · {event.odometerKm ?? "—"} km</span>{event.confidenceLimitations && <span className="block text-xs">{event.confidenceLimitations}</span>}</li>)}{telematics.length === 0 && <li className="text-slate-500">No tracker records. This does not imply misconduct.</li>}</ul></section></div>
-    <section className="rounded-2xl border bg-white p-5 shadow-sm"><h2 className="font-semibold">Audit chronology</h2><ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{auditHistory.map((entry) => <li key={entry.id} className="rounded-lg bg-slate-50 p-3"><strong>{entry.action}</strong><span className="block text-xs text-slate-500">{new Date(entry.timestamp).toLocaleString()} · {entry.user?.name ?? "System"}{entry.reason ? ` · ${entry.reason}` : ""}</span></li>)}{auditHistory.length === 0 && <li className="text-slate-500">No matching audit events.</li>}</ul></section>
-    {vehicle.tyrePositionConfig && <section className="rounded-2xl border bg-white p-5 shadow-sm"><h2 className="font-semibold">Tyres — {vehicle.tyrePositionConfig.name}</h2><ul className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">{vehicle.tyrePositionConfig.positions.map((position) => { const tyre = vehicle.tyres.find((item) => item.positionDefinitionId === position.id); return <li key={position.id} className="rounded-lg border p-2"><strong>{position.label}</strong><span className="block text-slate-500">{tyre ? `${tyre.brand ?? "—"} ${tyre.size ?? ""}` : "No data"}</span></li>; })}</ul></section>}
-  </div></main>;
+  if (loading) return <main className="p-8 text-[13px] text-ink-3">Loading…</main>;
+  if (!vehicle) return <main className="p-8 text-[13px] text-crit-dark">{error ?? "Vehicle not found"}</main>;
+
+  return (
+    <main className="min-h-screen bg-canvas p-4 sm:p-8">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <Card className="p-lg sm:p-xl">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="font-mono text-[24px] font-bold text-ink">{vehicle.registrationNumber}</h1>
+              <p className="text-[13px] text-ink-3">{vehicle.fleetNumber ?? "No fleet number"} · {[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Unknown make/model"}</p>
+            </div>
+            <StatusBadge status={vehicle.operationalStatus === "OPERATIONAL" ? "active" : "inactive"} label={vehicle.operationalStatus.replaceAll("_", " ")} />
+          </div>
+
+          <dl className="mt-5 grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2 lg:grid-cols-4">
+            <dt className="text-ink-3">VIN/chassis</dt><dd className="font-mono text-ink">{vehicle.vin ?? "—"}</dd>
+            <dt className="text-ink-3">Category</dt><dd className="text-ink">{vehicle.category.replaceAll("_", " ")}</dd>
+            <dt className="text-ink-3">Current driver</dt><dd className="text-ink">{vehicle.assignedDriver ? <Link className="inline-flex min-h-6 items-center font-medium hover:underline" href={`/admin/drivers/${vehicle.assignedDriver.id}`}>{vehicle.assignedDriver.name}</Link> : "Unassigned"}</dd>
+            <dt className="text-ink-3">Department</dt><dd className="text-ink">{vehicle.department ?? "—"}</dd>
+            <dt className="text-ink-3">Capacity</dt><dd className="text-ink">{vehicle.carryingCapacityTonnes ? `${vehicle.carryingCapacityTonnes} tonnes` : "Not applicable"}</dd>
+            <dt className="text-ink-3">Odometer</dt><dd className="font-mono text-ink">{vehicle.odometerReading?.toLocaleString() ?? "—"} km</dd>
+            <dt className="text-ink-3">Next service</dt><dd className="font-mono text-ink">{vehicle.nextServiceOdometer?.toLocaleString() ?? "—"} km</dd>
+            <dt className="text-ink-3">Ownership</dt><dd className="text-ink">{vehicle.ownership}</dd>
+          </dl>
+
+          <div className="mt-4 grid gap-2 rounded-control bg-sunken p-md text-[13px] sm:grid-cols-2">
+            <div><dt className="text-[11px] text-ink-3">Tracker source</dt><dd className="font-semibold text-warn-dark">{trackerDataSummary.label}</dd></div>
+            <div><dt className="text-[11px] text-ink-3">Mapping status</dt><dd className="font-medium text-ink">{trackerMappingStatus}</dd></div>
+          </div>
+          <p role="status" className="mt-3 rounded-control border border-warn-line bg-warn-tint p-md text-[13px] text-warn-dark">{trackerDataSummary.warning}</p>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {STATUS_OPTIONS.filter((status) => status !== vehicle.operationalStatus).map((status) => (
+              <Button key={status} variant="secondary" onClick={() => setStatus(status)}>Set {status.replaceAll("_", " ").toLowerCase()}</Button>
+            ))}
+          </div>
+          {error && <div role="alert" className="mt-3 rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+
+          <details className="mt-5 rounded-panel bg-sunken p-lg">
+            <summary className="cursor-pointer text-[13px] font-semibold text-ink">Edit vehicle master data</summary>
+            <form onSubmit={updateVehicle} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <FormField label="Registration"><Input required name="registrationNumber" defaultValue={vehicle.registrationNumber} mono /></FormField>
+              <FormField label="Fleet/asset number"><Input name="fleetNumber" defaultValue={vehicle.fleetNumber ?? ""} /></FormField>
+              <FormField label="VIN/chassis"><Input name="vin" defaultValue={vehicle.vin ?? ""} mono /></FormField>
+              <FormField label="Engine number"><Input name="engineNumber" defaultValue={vehicle.engineNumber ?? ""} mono /></FormField>
+              <FormField label="Make"><Input name="make" defaultValue={vehicle.make ?? ""} /></FormField>
+              <FormField label="Model"><Input name="model" defaultValue={vehicle.model ?? ""} /></FormField>
+              <FormField label="Year"><Input name="year" type="number" defaultValue={vehicle.year ?? ""} /></FormField>
+              <FormField label="Colour"><Input name="colour" defaultValue={vehicle.colour ?? ""} /></FormField>
+              <FormField label="Category"><Select name="category" defaultValue={vehicle.category}>{VEHICLE_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</Select></FormField>
+              <FormField label="Truck capacity (tonnes)"><Input name="carryingCapacityTonnes" type="number" step="0.1" defaultValue={vehicle.carryingCapacityTonnes ?? ""} /></FormField>
+              <FormField label="Department"><Input name="department" defaultValue={vehicle.department ?? ""} /></FormField>
+              <FormField label="Ownership"><Select name="ownership" defaultValue={vehicle.ownership}><option>OWNED</option><option>LEASED</option><option>CONTRACTOR</option><option>THIRD_PARTY</option></Select></FormField>
+              <FormField label="Fuel type"><Select name="fuelType" defaultValue={vehicle.fuelType ?? ""}><option value="">Not applicable</option><option>PETROL</option><option>DIESEL</option><option>ELECTRIC</option><option>HYBRID</option><option>OTHER</option></Select></FormField>
+              <FormField label="Tank capacity (L)"><Input name="tankCapacityLitres" type="number" step="0.1" defaultValue={vehicle.tankCapacityLitres ?? ""} /></FormField>
+              <FormField label="Fuel consumption (L/100km)"><Input name="fuelConsumptionLper100km" type="number" step="0.1" defaultValue={vehicle.fuelConsumptionLper100km ?? ""} /></FormField>
+              <FormField label="Current odometer"><Input name="odometerReading" type="number" defaultValue={vehicle.odometerReading ?? ""} /></FormField>
+              <FormField label="Service interval (km)"><Input name="serviceIntervalKm" type="number" defaultValue={vehicle.serviceIntervalKm ?? ""} /></FormField>
+              <FormField label="Next service odometer"><Input name="nextServiceOdometer" type="number" defaultValue={vehicle.nextServiceOdometer ?? ""} /></FormField>
+              <FormField label="Next service date"><Input name="nextServiceDate" type="date" defaultValue={dateValue(vehicle.nextServiceDate)} /></FormField>
+              <FormField label="Licence expiry"><Input name="licenceDiscExpiry" type="date" defaultValue={dateValue(vehicle.licenceDiscExpiry)} /></FormField>
+              <FormField label="Roadworthy expiry"><Input name="roadworthyExpiry" type="date" defaultValue={dateValue(vehicle.roadworthyExpiry)} /></FormField>
+              <FormField label="Insurance expiry"><Input name="insuranceExpiry" type="date" defaultValue={dateValue(vehicle.insuranceExpiry)} /></FormField>
+              <Button type="submit" className="sm:col-span-2 lg:col-span-3">Save vehicle details</Button>
+            </form>
+          </details>
+        </Card>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <PrivateProfileUpload ownerType="VEHICLE_IMAGE" ownerId={vehicle.id} currentMediaAssetId={vehicle.imageMediaAssetId} linkEndpoint={`/api/vehicles/${vehicle.id}`} linkField="imageMediaAssetId" label={`Vehicle image for ${vehicle.registrationNumber}`} onChanged={load} />
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[21px] font-semibold text-ink">Assignment history</h2>
+              <Link href="/admin/assignments" className="inline-flex min-h-6 items-center text-[13px] font-semibold text-accent hover:underline">Manage</Link>
+            </div>
+            <ul className="mt-3 space-y-2 text-[13px]">
+              {assignments.map((assignment) => (
+                <li key={assignment.id} className="rounded-control bg-sunken p-md">
+                  <Link href={`/admin/drivers/${assignment.driver.id}`} className="inline-flex min-h-6 items-center font-medium text-ink hover:underline">{assignment.driver.name}</Link> · <strong className="text-ink">{humanizeStatus(assignment.status)}</strong>
+                  <span className="block text-[11.5px] text-ink-3">{new Date(assignment.effectiveFrom).toLocaleString()} – {assignment.effectiveTo ? new Date(assignment.effectiveTo).toLocaleString() : "current"} · {assignment.assignedBy.name}</span>
+                  <span className="block text-[12px] text-ink-2">{assignment.endReason ?? assignment.reason}</span>
+                </li>
+              ))}
+              {assignments.length === 0 && <li className="text-ink-3">No assignment history.</li>}
+            </ul>
+          </Card>
+        </div>
+
+        <ComplianceDocumentsPanel ownerType="VEHICLE" ownerId={vehicle.id} documents={documents} onChanged={load} />
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <h2 className="text-[21px] font-semibold text-ink">Gate movements, inspections and exceptions</h2>
+            <ul className="mt-3 space-y-2 text-[13px]">
+              {gateActivity.map((event) => (
+                <li key={event.id} className="border-b border-line-soft pb-2">
+                  <Link href={`/gate/events/${event.id}`} className="inline-flex min-h-6 items-center font-medium text-ink hover:underline">{event.direction} · {event.gate.name}</Link>
+                  <span className="block text-[11.5px] text-ink-3">{humanizeStatus(event.decision ?? event.status)} · {new Date(event.createdAt).toLocaleString()} · {event.driver?.name ?? "No driver"}</span>
+                  {event.exceptions.map((item) => <span key={item.id} className="block text-[11.5px] text-crit-dark">{humanizeStatus(item.severity)}: {item.description} · {item.resolvedAt ? "resolved" : "open"}</span>)}
+                </li>
+              ))}
+              {gateActivity.length === 0 && <li className="text-ink-3">No recorded gate movements.</li>}
+            </ul>
+          </Card>
+          <Card>
+            <h2 className="text-[21px] font-semibold text-ink">Tracker provenance</h2>
+            <p className="mt-2 text-[11px] font-semibold text-warn-dark">DEMONSTRATION TRACKING — SYNTHETIC OR MANUALLY ENTERED; NOT A LIVE PROVIDER FEED</p>
+            <ul className="mt-3 space-y-2 text-[13px]">
+              {telematics.map((event) => (
+                <li key={event.id} className="border-b border-line-soft pb-2">
+                  <strong className="text-ink">{event.isSynthetic ? "Synthetic" : event.source}</strong> · {event.freshness}
+                  <span className="block text-[11.5px] text-ink-3">{new Date(event.recordedAt).toLocaleString()} · {event.speedKmh ?? "—"} km/h · {event.odometerKm ?? "—"} km</span>
+                  {event.confidenceLimitations && <span className="block text-[11.5px] text-ink-2">{event.confidenceLimitations}</span>}
+                </li>
+              ))}
+              {telematics.length === 0 && <li className="text-ink-3">No tracker records. This does not imply misconduct.</li>}
+            </ul>
+          </Card>
+        </div>
+
+        <Card>
+          <h2 className="text-[21px] font-semibold text-ink">Audit chronology</h2>
+          <ul className="mt-3 grid gap-2 text-[13px] sm:grid-cols-2">
+            {auditHistory.map((entry) => (
+              <li key={entry.id} className="rounded-control bg-sunken p-md">
+                <strong className="text-ink">{entry.action}</strong>
+                <span className="block text-[11.5px] text-ink-3">{new Date(entry.timestamp).toLocaleString()} · {entry.user?.name ?? "System"}{entry.reason ? ` · ${entry.reason}` : ""}</span>
+              </li>
+            ))}
+            {auditHistory.length === 0 && <li className="text-ink-3">No matching audit events.</li>}
+          </ul>
+        </Card>
+
+        {vehicle.tyrePositionConfig && (
+          <Card>
+            <h2 className="text-[21px] font-semibold text-ink">Tyres — {vehicle.tyrePositionConfig.name}</h2>
+            <ul className="mt-3 grid grid-cols-2 gap-2 text-[13px] sm:grid-cols-4">
+              {vehicle.tyrePositionConfig.positions.map((position) => {
+                const tyre = vehicle.tyres.find((item) => item.positionDefinitionId === position.id);
+                return (
+                  <li key={position.id} className="rounded-control border border-line p-sm">
+                    <strong className="text-ink">{position.label}</strong>
+                    <span className="block text-ink-3">{tyre ? `${tyre.brand ?? "—"} ${tyre.size ?? ""}` : "No data"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        )}
+      </div>
+    </main>
+  );
 }
