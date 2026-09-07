@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { ComplianceDocumentsPanel, type ComplianceDocument } from "@/components/compliance-documents-panel";
 import { DriverFacialEnrolmentCapture } from "@/components/driver-facial-enrolment";
 import { PrivateProfileUpload } from "@/components/private-profile-upload";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { humanizeStatus } from "@/lib/format/status-labels";
+import { Button, Card, Input, Select, StatusBadge, Tabs, TabPanel } from "@/components/ui";
+import type { StatusKey } from "@/components/ui";
 
 interface Driver {
   id: string;
@@ -48,7 +51,22 @@ interface BiometricDeletionRequest {
   completedAt: string | null;
 }
 
+const RATING_STATUS_KEY: Record<Rating["status"], StatusKey> = {
+  GOOD_STANDING: "ratingGood",
+  REVIEW_REQUIRED: "ratingReview",
+  SERIOUS_ATTENTION: "ratingSerious",
+};
+const DRIVER_STATUS_KEY: Record<Driver["status"], StatusKey> = {
+  ACTIVE: "active",
+  SUSPENDED: "inactive",
+  BLACKLISTED: "critical",
+};
+const TAB_KEYS = ["overview", "assignment", "documents", "movements", "biometric", "history"] as const;
+type TabKey = (typeof TAB_KEYS)[number];
+
 export function DriverDetailClient({ id }: { id: string }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [driver, setDriver] = useState<Driver | null>(null);
   const [documents, setDocuments] = useState<ComplianceDocument[]>([]);
   const [fallbacks, setFallbacks] = useState<ManualFallback[]>([]);
@@ -238,220 +256,313 @@ export function DriverDetailClient({ id }: { id: string }) {
     await load();
   }
 
-  if (loading) return <main className="p-8 text-sm text-slate-500">Loading…</main>;
-  if (!driver) return <main className="p-8 text-sm text-red-700">{error ?? "Driver not found"}</main>;
+  const tabItems = useMemo(() => [
+    { key: "overview" as const, label: "Overview" },
+    { key: "assignment" as const, label: "Assignment" },
+    { key: "documents" as const, label: "Documents" },
+    { key: "movements" as const, label: "Movements" },
+    { key: "biometric" as const, label: "Biometric" },
+    { key: "history" as const, label: "History" },
+  ], []);
+
+  const requestedTab = searchParams.get("tab");
+  const activeTab: TabKey = (TAB_KEYS as readonly string[]).includes(requestedTab ?? "") ? (requestedTab as TabKey) : "overview";
+
+  function selectTab(key: string) {
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("tab", key);
+    router.replace(`?${next.toString()}`, { scroll: false });
+  }
+
+  if (loading) return <main className="p-8 text-[13px] text-ink-3">Loading…</main>;
+  if (!driver) return <main className="p-8 text-[13px] text-crit-dark">{error ?? "Driver not found"}</main>;
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8">
+    <main className="min-h-screen bg-canvas p-8">
       <div className="mx-auto max-w-5xl space-y-6">
-        <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <Card>
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-lg font-semibold text-slate-900">{driver.name}</h1>
-              <p className="text-sm text-slate-500">{driver.employeeNumber ?? "No employee number"}</p>
+              <h1 className="text-[21px] font-semibold text-ink">{driver.name}</h1>
+              <p className="text-[13px] text-ink-3">{driver.employeeNumber ?? "No employee number"}</p>
             </div>
-            <span
-              className={
-                driver.status === "ACTIVE"
-                  ? "text-emerald-700"
-                  : driver.status === "SUSPENDED"
-                    ? "text-amber-700"
-                    : "text-red-700"
-              }
-            >
-              {humanizeStatus(driver.status)}
-            </span>
+            <StatusBadge status={DRIVER_STATUS_KEY[driver.status]} label={humanizeStatus(driver.status)} />
           </div>
+          {error && <div role="alert" className="mt-3 rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+        </Card>
 
-          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-            <dt className="text-slate-500">Licence</dt>
-            <dd>{driver.licenceNumber ?? "—"} {driver.licenceClass ?? ""}</dd>
-            <dt className="text-slate-500">Licence expiry</dt>
-            <dd>{driver.licenceExpiry ? new Date(driver.licenceExpiry).toLocaleDateString() : "—"}</dd>
-            <dt className="text-slate-500">Licence issue</dt>
-            <dd>{driver.licenceIssueDate ? new Date(driver.licenceIssueDate).toLocaleDateString() : "—"}</dd>
-            <dt className="text-slate-500">PDP</dt>
-            <dd>{driver.pdpNumber ?? "—"}</dd>
-            <dt className="text-slate-500">Permit status</dt>
-            <dd>{driver.pdpStatus.replaceAll("_", " ")}</dd>
-            <dt className="text-slate-500">Contact</dt>
-            <dd>{driver.contactPhone ?? driver.contactEmail ?? "—"}</dd>
-            <dt className="text-slate-500">Department</dt>
-            <dd>{driver.department ?? "—"}</dd>
-            <dt className="text-slate-500">Restrictions</dt>
-            <dd>{driver.restrictions ?? "None"}</dd>
-          </dl>
+        <Tabs items={tabItems} value={activeTab} onChange={selectTab} />
 
-          <div className="mt-4 flex gap-2">
-            {driver.status !== "ACTIVE" && (
-              <button onClick={() => setStatus("ACTIVE")} className="rounded-md border border-emerald-200 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50">
-                Reactivate
-              </button>
-            )}
-            {driver.status !== "SUSPENDED" && (
-              <button onClick={() => setStatus("SUSPENDED")} className="rounded-md border border-amber-200 px-2 py-1 text-xs text-amber-700 hover:bg-amber-50">
-                Suspend
-              </button>
-            )}
-            {driver.status !== "BLACKLISTED" && (
-              <button onClick={() => setStatus("BLACKLISTED")} className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50">
-                Blacklist
-              </button>
-            )}
-          </div>
+        <TabPanel active={activeTab === "overview"}>
+          <div className="space-y-6">
+            <Card>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
+                <dt className="text-ink-3">Licence</dt>
+                <dd className="font-mono text-ink">{driver.licenceNumber ?? "—"} {driver.licenceClass ?? ""}</dd>
+                <dt className="text-ink-3">Licence expiry</dt>
+                <dd className="text-ink">{driver.licenceExpiry ? new Date(driver.licenceExpiry).toLocaleDateString() : "—"}</dd>
+                <dt className="text-ink-3">Licence issue</dt>
+                <dd className="text-ink">{driver.licenceIssueDate ? new Date(driver.licenceIssueDate).toLocaleDateString() : "—"}</dd>
+                <dt className="text-ink-3">PDP</dt>
+                <dd className="font-mono text-ink">{driver.pdpNumber ?? "—"}</dd>
+                <dt className="text-ink-3">Permit status</dt>
+                <dd className="text-ink">{driver.pdpStatus.replaceAll("_", " ")}</dd>
+                <dt className="text-ink-3">Contact</dt>
+                <dd className="text-ink">{driver.contactPhone ?? driver.contactEmail ?? "—"}</dd>
+                <dt className="text-ink-3">Department</dt>
+                <dd className="text-ink">{driver.department ?? "—"}</dd>
+                <dt className="text-ink-3">Restrictions</dt>
+                <dd className="text-ink">{driver.restrictions ?? "None"}</dd>
+              </dl>
 
-          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          <details className="mt-5 rounded-xl bg-slate-50 p-4"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Edit private driver and licence details</summary><form onSubmit={updateProfile} className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="text-xs font-medium">Name and surname<input name="name" required defaultValue={driver.name} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Employee number<input name="employeeNumber" defaultValue={driver.employeeNumber ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">ID / passport reference<input name="identityReference" defaultValue={driver.identityReference ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Contact phone<input name="contactPhone" defaultValue={driver.contactPhone ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Contact email<input name="contactEmail" type="email" defaultValue={driver.contactEmail ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Department<input name="department" defaultValue={driver.department ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Licence number<input name="licenceNumber" defaultValue={driver.licenceNumber ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Licence class<input name="licenceClass" defaultValue={driver.licenceClass ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Licence issue date<input name="licenceIssueDate" type="date" defaultValue={driver.licenceIssueDate?.slice(0,10) ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Licence expiry<input name="licenceExpiry" type="date" defaultValue={driver.licenceExpiry?.slice(0,10) ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Permit status<select name="pdpStatus" defaultValue={driver.pdpStatus} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option>NOT_REQUIRED</option><option>VALID</option><option>PENDING</option><option>EXPIRED</option><option>SUSPENDED</option></select></label><label className="text-xs font-medium">Permit number<input name="pdpNumber" defaultValue={driver.pdpNumber ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium">Permit expiry<input name="pdpExpiry" type="date" defaultValue={driver.pdpExpiry?.slice(0,10) ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label><label className="text-xs font-medium sm:col-span-2">Restrictions<textarea name="restrictions" defaultValue={driver.restrictions ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>{driver.notes !== null && <label className="text-xs font-medium sm:col-span-2">Authorised internal notes<textarea name="notes" defaultValue={driver.notes ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>}<button className="rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Save driver details</button>
-          </form></details>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-2"><PrivateProfileUpload ownerType="DRIVER_PORTRAIT" ownerId={driver.id} currentMediaAssetId={driver.portraitMediaAssetId} linkEndpoint={`/api/drivers/${driver.id}`} linkField="portraitMediaAssetId" label={`Driver profile image for ${driver.name}`} onChanged={load} />{rating && <section className={`rounded-2xl border p-5 shadow-sm ${rating.status === "GOOD_STANDING" ? "border-emerald-200 bg-emerald-50" : rating.status === "REVIEW_REQUIRED" ? "border-amber-200 bg-amber-50" : "border-red-200 bg-red-50"}`}><h2 className="text-sm font-semibold">Operational governance rating</h2><p className="mt-2 text-2xl font-semibold">{rating.status === "GOOD_STANDING" ? "✓" : rating.status === "REVIEW_REQUIRED" ? "!" : "×"} {rating.label} · {rating.score}/100</p><p className="mt-2 text-xs text-slate-600">{rating.disclaimer}</p><ul className="mt-3 space-y-2 text-sm">{rating.factors.map((factor) => <li key={factor.code}><strong>{factor.impact < 0 ? `${factor.impact}: ` : "✓ "}</strong>{factor.label}{factor.action && <span className="block text-xs text-slate-600">Action: {factor.action}</span>}</li>)}</ul><p className="mt-3 text-xs text-slate-500">Rule {rating.ruleVersion} · calculated {new Date(rating.calculatedAt).toLocaleString()}</p></section>}</div>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Vehicle assignment history</h2><Link href="/admin/assignments" className="text-xs font-medium text-cyan-800">Manage assignments</Link></div><ul className="mt-3 space-y-2 text-sm">{assignments.map((assignment) => <li key={assignment.id} className="rounded-xl bg-slate-50 p-3"><Link href={`/admin/vehicles/${assignment.vehicle.id}`} className="font-medium hover:underline">{assignment.vehicle.registrationNumber}</Link> · {assignment.vehicle.category.replaceAll("_", " ")} · <strong>{humanizeStatus(assignment.status)}</strong><span className="block text-xs text-slate-500">{new Date(assignment.effectiveFrom).toLocaleString()} — {assignment.effectiveTo ? new Date(assignment.effectiveTo).toLocaleString() : "current"} · {assignment.assignedBy.name} · {assignment.reason}</span></li>)}{assignments.length === 0 && <li className="text-slate-500">No assignment history.</li>}</ul></section>
-
-        <ComplianceDocumentsPanel ownerType="DRIVER" ownerId={driver.id} documents={documents} onChanged={load} />
-
-        <section className="grid gap-6 lg:grid-cols-2"><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-sm font-semibold">Recent gate activity and exceptions</h2><ul className="mt-3 space-y-2 text-sm">{gateActivity.map((event) => <li key={event.id} className="border-b border-slate-100 pb-2"><Link href={`/gate/events/${event.id}`} className="font-medium hover:underline">{event.direction} · {event.vehicle.registrationNumber}</Link><span className="block text-xs text-slate-500">{event.gate.name} · {humanizeStatus(event.status)} · {new Date(event.createdAt).toLocaleString()}</span>{event.exceptions.map((exception) => <span key={exception.id} className="block text-xs text-red-700">{humanizeStatus(exception.severity)}: {exception.description} · {exception.resolvedAt ? "resolved" : "open"}</span>)}</li>)}{gateActivity.length === 0 && <li className="text-slate-500">No gate activity.</li>}</ul></div><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-sm font-semibold">Audit chronology</h2><ul className="mt-3 space-y-2 text-sm">{auditHistory.map((entry) => <li key={entry.id} className="border-b border-slate-100 pb-2"><strong>{entry.action}</strong><span className="block text-xs text-slate-500">{new Date(entry.timestamp).toLocaleString()} · {entry.user?.name ?? "System"}{entry.reason ? ` · ${entry.reason}` : ""}</span></li>)}{auditHistory.length === 0 && <li className="text-slate-500">No matching audit events.</li>}</ul></div></section>
-
-        {enrolmentStatus && (
-          <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">Biometric enrolment</h2>
-            <p className="mb-3 text-sm text-slate-700">
-              Status: <span className={enrolmentStatus.enrolled ? "font-medium text-emerald-700" : "text-slate-500"}>{enrolmentStatus.enrolled ? "Enrolled" : "Not enrolled"}</span>
-              {enrolmentStatus.enrolledAt && ` · enrolled ${new Date(enrolmentStatus.enrolledAt).toLocaleString()}`}
-            </p>
-
-            {!showEnrolmentCapture && (
-              <button onClick={() => setShowEnrolmentCapture(true)} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800">
-                {enrolmentStatus.enrolled ? "Re-enrol" : "Enrol driver"}
-              </button>
-            )}
-            {showEnrolmentCapture && (
-              <DriverFacialEnrolmentCapture
-                driverId={driver.id}
-                onEnrolled={() => {
-                  setShowEnrolmentCapture(false);
-                  loadEnrolment();
-                }}
-              />
-            )}
-
-            {enrolmentStatus.enrolled && (
               <div className="mt-4 flex gap-2">
-                <input
-                  value={revokeReason}
-                  onChange={(e) => setRevokeReason(e.target.value)}
-                  placeholder="Reason for revocation"
-                  className="flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-                />
-                <button onClick={revokeEnrolment} className="rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50">
-                  Revoke
-                </button>
+                {driver.status !== "ACTIVE" && (
+                  <Button variant="secondary" size="sm" onClick={() => setStatus("ACTIVE")}>Reactivate</Button>
+                )}
+                {driver.status !== "SUSPENDED" && (
+                  <Button variant="secondary" size="sm" onClick={() => setStatus("SUSPENDED")}>Suspend</Button>
+                )}
+                {driver.status !== "BLACKLISTED" && (
+                  <Button variant="destructive-secondary" size="sm" onClick={() => setStatus("BLACKLISTED")}>Blacklist</Button>
+                )}
               </div>
-            )}
 
-            {enrolmentHistory.length > 0 && (
-              <ul className="mt-4 space-y-1 text-xs text-slate-600">
-                {enrolmentHistory.map((h) => (
-                  <li key={h.id} className="border-b border-slate-100 pb-1">
-                    {humanizeStatus(h.status)} — enrolled {new Date(h.enrolledAt).toLocaleString()}
-                    {h.revokedAt && ` · revoked ${new Date(h.revokedAt).toLocaleString()}${h.revokedReason ? ` (${h.revokedReason})` : ""}`}
-                  </li>
-                ))}
-              </ul>
-            )}
+              <details className="mt-5 rounded-panel bg-sunken p-lg">
+                <summary className="cursor-pointer text-[13px] font-semibold text-ink">Edit private driver and licence details</summary>
+                <form onSubmit={updateProfile} className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <label className="text-[11.5px] font-semibold text-ink-2">Name and surname<Input name="name" required defaultValue={driver.name} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Employee number<Input name="employeeNumber" defaultValue={driver.employeeNumber ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">ID / passport reference<Input name="identityReference" defaultValue={driver.identityReference ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Contact phone<Input name="contactPhone" defaultValue={driver.contactPhone ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Contact email<Input name="contactEmail" type="email" defaultValue={driver.contactEmail ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Department<Input name="department" defaultValue={driver.department ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Licence number<Input name="licenceNumber" defaultValue={driver.licenceNumber ?? ""} className="mt-1" mono /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Licence class<Input name="licenceClass" defaultValue={driver.licenceClass ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Licence issue date<Input name="licenceIssueDate" type="date" defaultValue={driver.licenceIssueDate?.slice(0, 10) ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Licence expiry<Input name="licenceExpiry" type="date" defaultValue={driver.licenceExpiry?.slice(0, 10) ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Permit status<Select name="pdpStatus" defaultValue={driver.pdpStatus} className="mt-1"><option>NOT_REQUIRED</option><option>VALID</option><option>PENDING</option><option>EXPIRED</option><option>SUSPENDED</option></Select></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Permit number<Input name="pdpNumber" defaultValue={driver.pdpNumber ?? ""} className="mt-1" mono /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2">Permit expiry<Input name="pdpExpiry" type="date" defaultValue={driver.pdpExpiry?.slice(0, 10) ?? ""} className="mt-1" /></label>
+                  <label className="text-[11.5px] font-semibold text-ink-2 sm:col-span-2">Restrictions<textarea name="restrictions" defaultValue={driver.restrictions ?? ""} className="mt-1 w-full rounded-control border border-line-strong px-2.5 py-2 text-[13px] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20" /></label>
+                  {driver.notes !== null && <label className="text-[11.5px] font-semibold text-ink-2 sm:col-span-2">Authorised internal notes<textarea name="notes" defaultValue={driver.notes ?? ""} className="mt-1 w-full rounded-control border border-line-strong px-2.5 py-2 text-[13px] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20" /></label>}
+                  <Button type="submit" className="sm:col-span-2">Save driver details</Button>
+                </form>
+              </details>
+            </Card>
 
-            {enrolmentHistory.some((entry) => entry.status !== "DELETED") && !deletionRequests.some((entry) => ["PENDING_APPROVAL", "APPROVED", "IN_RECOVERY"].includes(entry.status)) && (
-              <form onSubmit={requestTemplateDeletion} className="mt-5 space-y-2 border-t border-slate-200 pt-4">
-                <label htmlFor="biometric-deletion-reason" className="block text-sm font-medium text-slate-800">Request biometric material deletion</label>
-                <p className="text-xs text-slate-600">A different authorized user must approve. Material is erased only after the 30-day recovery window; safe chronology remains.</p>
-                <div className="flex flex-wrap gap-2">
-                  <input id="biometric-deletion-reason" required minLength={10} value={deletionReason} onChange={(event) => setDeletionReason(event.target.value)} placeholder="Required deletion reason" className="min-h-11 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm" />
-                  <button type="submit" className="min-h-11 rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-800">Request deletion</button>
-                </div>
-              </form>
-            )}
-
-            {deletionRequests.length > 0 && (
-              <div className="mt-4 space-y-2" aria-label="Biometric deletion requests">
-                {deletionRequests.map((request) => (
-                  <div key={request.id} className="rounded-md border border-slate-200 p-3 text-xs text-slate-700">
-                    <p><span className="font-semibold">{humanizeStatus(request.status)}</span> — {request.reason}</p>
-                    <p>Requested {new Date(request.initiatedAt).toLocaleString()}{request.recoveryExpiresAt ? ` · deletion eligible after ${new Date(request.recoveryExpiresAt).toLocaleString()}` : ""}</p>
-                    {request.status === "PENDING_APPROVAL" && <button type="button" onClick={() => decideTemplateDeletion(request.id, "APPROVE")} className="mt-2 min-h-11 rounded-md border border-amber-300 px-3 py-2 font-medium text-amber-900">Approve as independent reviewer</button>}
-                    {request.status === "APPROVED" && <button type="button" onClick={() => decideTemplateDeletion(request.id, "COMPLETE")} className="mt-2 min-h-11 rounded-md border border-red-300 px-3 py-2 font-medium text-red-800">Complete after recovery window</button>}
-                    {request.completedAt && <p>Material deleted {new Date(request.completedAt).toLocaleString()}</p>}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <PrivateProfileUpload ownerType="DRIVER_PORTRAIT" ownerId={driver.id} currentMediaAssetId={driver.portraitMediaAssetId} linkEndpoint={`/api/drivers/${driver.id}`} linkField="portraitMediaAssetId" label={`Driver profile image for ${driver.name}`} onChanged={load} />
+              {rating && (
+                <Card>
+                  <h2 className="text-[15px] font-semibold text-ink">Operational governance rating</h2>
+                  <div className="mt-2 flex items-center gap-2">
+                    <StatusBadge status={RATING_STATUS_KEY[rating.status]} label={`${rating.label} · ${rating.score}/100`} />
                   </div>
-                ))}
-              </div>
-            )}
+                  <p className="mt-2 text-[11.5px] text-ink-3">{rating.disclaimer}</p>
+                  <ul className="mt-3 space-y-2 text-[13px]">
+                    {rating.factors.map((factor) => (
+                      <li key={factor.code} className="text-ink">
+                        <strong className={factor.impact < 0 ? "text-crit-dark" : "text-ok-dark"}>{factor.impact < 0 ? `${factor.impact}: ` : "✓ "}</strong>{factor.label}
+                        {factor.action && <span className="block text-[11.5px] text-ink-3">Action: {factor.action}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-[11.5px] text-ink-3">Rule {rating.ruleVersion} · calculated {new Date(rating.calculatedAt).toLocaleString()}</p>
+                </Card>
+              )}
+            </div>
           </div>
-        )}
+        </TabPanel>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900">Synthetic facial-verification scenarios</h2>
-          <p className="mb-3 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900" role="note">
-            SYNTHETIC BIOMETRIC TEST — NOT REAL FACIAL VERIFICATION
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => runMockVerification()} className="rounded-md border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">
-              Verify (should pass)
-            </button>
-            <button onClick={() => runMockVerification("not_verified")} className="rounded-md border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">
-              Force not verified
-            </button>
-            <button onClick={() => runMockVerification("liveness_failed")} className="rounded-md border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">
-              Force liveness failed
-            </button>
-            <button onClick={() => runMockVerification("unavailable")} className="rounded-md border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">
-              Force provider unavailable
-            </button>
-          </div>
-          {verifyResult && <p className="mt-3 text-sm text-slate-700">Result: {verifyResult}</p>}
-
-          <form onSubmit={requestFallback} className="mt-4 flex gap-2">
-            <input
-              value={fallbackReason}
-              onChange={(e) => setFallbackReason(e.target.value)}
-              placeholder="Reason for manual fallback"
-              required
-              className="flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-            />
-            <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800">
-              Request manual fallback
-            </button>
-          </form>
-
-          {fallbacks.length > 0 && (
-            <ul className="mt-4 space-y-2 text-sm">
-              {fallbacks.map((f) => (
-                <li key={f.id} className="rounded-md border border-slate-100 p-2">
-                  <div className="flex items-center justify-between">
-                    <span>{f.reason}</span>
-                    <span
-                      className={
-                        f.status === "APPROVED" ? "text-emerald-700" : f.status === "DENIED" ? "text-red-700" : "text-amber-700"
-                      }
-                    >
-                      {humanizeStatus(f.status)}
-                    </span>
-                  </div>
-                  {f.status === "PENDING" && (
-                    <div className="mt-2 flex gap-2">
-                      <button onClick={() => resolveFallback(f.id, "APPROVED")} className="rounded-md border border-emerald-200 px-2 py-0.5 text-xs text-emerald-700 hover:bg-emerald-50">
-                        Approve
-                      </button>
-                      <button onClick={() => resolveFallback(f.id, "DENIED")} className="rounded-md border border-red-200 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50">
-                        Deny
-                      </button>
-                    </div>
-                  )}
+        <TabPanel active={activeTab === "assignment"}>
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold text-ink">Vehicle assignment history</h2>
+              <Link href="/admin/assignments" className="text-[11.5px] font-semibold text-accent hover:underline">Manage assignments</Link>
+            </div>
+            <ul className="mt-3 space-y-2 text-[13px]">
+              {assignments.map((assignment) => (
+                <li key={assignment.id} className="rounded-control bg-sunken p-md">
+                  <Link href={`/admin/vehicles/${assignment.vehicle.id}`} className="font-medium text-ink hover:underline">{assignment.vehicle.registrationNumber}</Link> · {assignment.vehicle.category.replaceAll("_", " ")} · <strong className="text-ink">{humanizeStatus(assignment.status)}</strong>
+                  <span className="block text-[11.5px] text-ink-3">{new Date(assignment.effectiveFrom).toLocaleString()} — {assignment.effectiveTo ? new Date(assignment.effectiveTo).toLocaleString() : "current"} · {assignment.assignedBy.name} · {assignment.reason}</span>
                 </li>
               ))}
+              {assignments.length === 0 && <li className="text-ink-3">No assignment history.</li>}
             </ul>
-          )}
-        </div>
+          </Card>
+        </TabPanel>
+
+        <TabPanel active={activeTab === "documents"}>
+          <ComplianceDocumentsPanel ownerType="DRIVER" ownerId={driver.id} documents={documents} onChanged={load} />
+        </TabPanel>
+
+        <TabPanel active={activeTab === "movements"}>
+          <Card>
+            <h2 className="text-[15px] font-semibold text-ink">Recent gate activity and exceptions</h2>
+            <ul className="mt-3 space-y-2 text-[13px]">
+              {gateActivity.map((event) => (
+                <li key={event.id} className="border-b border-line-soft pb-2">
+                  <Link href={`/gate/events/${event.id}`} className="font-medium text-ink hover:underline">{event.direction} · {event.vehicle.registrationNumber}</Link>
+                  <span className="block text-[11.5px] text-ink-3">{event.gate.name} · {humanizeStatus(event.status)} · {new Date(event.createdAt).toLocaleString()}</span>
+                  {event.exceptions.map((exception) => <span key={exception.id} className="block text-[11.5px] text-crit-dark">{humanizeStatus(exception.severity)}: {exception.description} · {exception.resolvedAt ? "resolved" : "open"}</span>)}
+                </li>
+              ))}
+              {gateActivity.length === 0 && <li className="text-ink-3">No gate activity.</li>}
+            </ul>
+          </Card>
+        </TabPanel>
+
+        <TabPanel active={activeTab === "biometric"}>
+          <div className="space-y-6">
+            {enrolmentStatus && (
+              <Card>
+                <h2 className="mb-3 text-[15px] font-semibold text-ink">Biometric enrolment</h2>
+                <p className="mb-3 text-[13px] text-ink-2">
+                  Status: <span className={enrolmentStatus.enrolled ? "font-medium text-ok-dark" : "text-ink-3"}>{enrolmentStatus.enrolled ? "Enrolled" : "Not enrolled"}</span>
+                  {enrolmentStatus.enrolledAt && ` · enrolled ${new Date(enrolmentStatus.enrolledAt).toLocaleString()}`}
+                </p>
+
+                {!showEnrolmentCapture && (
+                  <Button onClick={() => setShowEnrolmentCapture(true)}>
+                    {enrolmentStatus.enrolled ? "Re-enrol" : "Enrol driver"}
+                  </Button>
+                )}
+                {showEnrolmentCapture && (
+                  <DriverFacialEnrolmentCapture
+                    driverId={driver.id}
+                    onEnrolled={() => {
+                      setShowEnrolmentCapture(false);
+                      loadEnrolment();
+                    }}
+                  />
+                )}
+
+                {enrolmentStatus.enrolled && (
+                  <div className="mt-4 flex gap-2">
+                    <Input
+                      value={revokeReason}
+                      onChange={(e) => setRevokeReason(e.target.value)}
+                      placeholder="Reason for revocation"
+                      className="flex-1"
+                    />
+                    <Button variant="destructive-secondary" onClick={revokeEnrolment}>
+                      Revoke
+                    </Button>
+                  </div>
+                )}
+
+                {enrolmentHistory.length > 0 && (
+                  <ul className="mt-4 space-y-1 text-[11.5px] text-ink-2">
+                    {enrolmentHistory.map((h) => (
+                      <li key={h.id} className="border-b border-line-soft pb-1">
+                        {humanizeStatus(h.status)} — enrolled {new Date(h.enrolledAt).toLocaleString()}
+                        {h.revokedAt && ` · revoked ${new Date(h.revokedAt).toLocaleString()}${h.revokedReason ? ` (${h.revokedReason})` : ""}`}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {enrolmentHistory.some((entry) => entry.status !== "DELETED") && !deletionRequests.some((entry) => ["PENDING_APPROVAL", "APPROVED", "IN_RECOVERY"].includes(entry.status)) && (
+                  <form onSubmit={requestTemplateDeletion} className="mt-5 space-y-2 border-t border-line-soft pt-4">
+                    <label htmlFor="biometric-deletion-reason" className="block text-[13px] font-medium text-ink">Request biometric material deletion</label>
+                    <p className="text-[11.5px] text-ink-2">A different authorized user must approve. Material is erased only after the 30-day recovery window; safe chronology remains.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Input id="biometric-deletion-reason" required minLength={10} value={deletionReason} onChange={(event) => setDeletionReason(event.target.value)} placeholder="Required deletion reason" className="min-h-11 flex-1" />
+                      <Button type="submit" variant="destructive-secondary">Request deletion</Button>
+                    </div>
+                  </form>
+                )}
+
+                {deletionRequests.length > 0 && (
+                  <div className="mt-4 space-y-2" aria-label="Biometric deletion requests">
+                    {deletionRequests.map((request) => (
+                      <div key={request.id} className="rounded-control border border-line p-md text-[11.5px] text-ink-2">
+                        <p><span className="font-semibold text-ink">{humanizeStatus(request.status)}</span> — {request.reason}</p>
+                        <p>Requested {new Date(request.initiatedAt).toLocaleString()}{request.recoveryExpiresAt ? ` · deletion eligible after ${new Date(request.recoveryExpiresAt).toLocaleString()}` : ""}</p>
+                        {request.status === "PENDING_APPROVAL" && <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => decideTemplateDeletion(request.id, "APPROVE")}>Approve as independent reviewer</Button>}
+                        {request.status === "APPROVED" && <Button type="button" variant="destructive-secondary" size="sm" className="mt-2" onClick={() => decideTemplateDeletion(request.id, "COMPLETE")}>Complete after recovery window</Button>}
+                        {request.completedAt && <p>Material deleted {new Date(request.completedAt).toLocaleString()}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
+
+            <Card>
+              <h2 className="mb-3 text-[15px] font-semibold text-ink">Synthetic facial-verification scenarios</h2>
+              <p className="mb-3 rounded-control border border-pending-line bg-pending-tint px-3 py-2 text-[13px] font-semibold text-pending-dark" role="note">
+                SYNTHETIC BIOMETRIC TEST — NOT REAL FACIAL VERIFICATION
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={() => runMockVerification()}>
+                  Verify (should pass)
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => runMockVerification("not_verified")}>
+                  Force not verified
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => runMockVerification("liveness_failed")}>
+                  Force liveness failed
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => runMockVerification("unavailable")}>
+                  Force provider unavailable
+                </Button>
+              </div>
+              {verifyResult && <p className="mt-3 text-[13px] text-ink-2">Result: {verifyResult}</p>}
+
+              <form onSubmit={requestFallback} className="mt-4 flex gap-2">
+                <Input
+                  value={fallbackReason}
+                  onChange={(e) => setFallbackReason(e.target.value)}
+                  placeholder="Reason for manual fallback"
+                  required
+                  className="flex-1"
+                />
+                <Button type="submit">
+                  Request manual fallback
+                </Button>
+              </form>
+
+              {fallbacks.length > 0 && (
+                <ul className="mt-4 space-y-2 text-[13px]">
+                  {fallbacks.map((f) => (
+                    <li key={f.id} className="rounded-control border border-line p-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-ink">{f.reason}</span>
+                        <StatusBadge status={f.status === "APPROVED" ? "approved" : f.status === "DENIED" ? "rejected" : "pending"} label={humanizeStatus(f.status)} />
+                      </div>
+                      {f.status === "PENDING" && (
+                        <div className="mt-2 flex gap-2">
+                          <Button variant="secondary" size="sm" onClick={() => resolveFallback(f.id, "APPROVED")}>
+                            Approve
+                          </Button>
+                          <Button variant="destructive-secondary" size="sm" onClick={() => resolveFallback(f.id, "DENIED")}>
+                            Deny
+                          </Button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+        </TabPanel>
+
+        <TabPanel active={activeTab === "history"}>
+          <Card>
+            <h2 className="text-[15px] font-semibold text-ink">Audit chronology</h2>
+            <ul className="mt-3 space-y-2 text-[13px]">
+              {auditHistory.map((entry) => (
+                <li key={entry.id} className="border-b border-line-soft pb-2">
+                  <strong className="text-ink">{entry.action}</strong>
+                  <span className="block text-[11.5px] text-ink-3">{new Date(entry.timestamp).toLocaleString()} · {entry.user?.name ?? "System"}{entry.reason ? ` · ${entry.reason}` : ""}</span>
+                </li>
+              ))}
+              {auditHistory.length === 0 && <li className="text-ink-3">No matching audit events.</li>}
+            </ul>
+          </Card>
+        </TabPanel>
       </div>
     </main>
   );

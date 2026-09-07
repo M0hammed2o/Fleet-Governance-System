@@ -49,6 +49,10 @@ test("DriverFacialEnrolmentCapture loads both models and runs its detection loop
   test.skip(!drivers || drivers.length === 0, "No seeded drivers to enrol.");
 
   await page.goto(`/admin/drivers/${drivers[0].id}`);
+  // Biometric enrolment now lives in its own record tab (design-system Phase
+  // 2 usability/IA pass on the driver record) rather than always-visible on
+  // one long page.
+  await page.getByRole("tab", { name: "Biometric" }).click();
   await expect(page.getByRole("heading", { name: "Biometric enrolment" })).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("button", { name: /enrol driver|re-enrol/i }).click();

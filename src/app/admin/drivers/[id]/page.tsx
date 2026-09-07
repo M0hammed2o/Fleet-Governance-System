@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { DriverDetailClient } from "./driver-detail-client";
 import { getSession } from "@/lib/auth/session";
@@ -18,5 +19,9 @@ export default async function DriverDetailPage({ params }: { params: Promise<{ i
   const { id } = await params;
   if (!(await getDriverInTenant(session.tenantId, id))) notFound();
 
-  return <DriverDetailClient id={id} />;
+  return (
+    <Suspense fallback={<main className="p-8 text-[13px] text-ink-3">Loading…</main>}>
+      <DriverDetailClient id={id} />
+    </Suspense>
+  );
 }
