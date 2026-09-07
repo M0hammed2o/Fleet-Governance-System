@@ -97,3 +97,43 @@ describe("calculateRatingsForTenant — per-driver signal isolation", () => {
     expect(codesFor(driverC.id)).not.toContain("OPEN_DISCREPANCIES");
   });
 });
+
+describe("calculateRatingsForTenant — performance tripwire", () => {
+  it("stays fast as driver/exception count grows (guards against reintroducing O(drivers x rows) filtering)", async () => {
+    const tenant = await createTenant();
+    const site = await createSite(tenant.id);
+    const gate = await createGate(tenant.id, site.id);
+    const vehicle = await createVehicle(tenant.id);
+    const role = await createRole(tenant.id);
+    const user = await createUser({ tenantId: tenant.id, roleId: role.id, email: `${crypto.randomUUID()}@example.test` });
+    // One shared movement authorisation backs every synthetic gate event
+    // below — its own driver is irrelevant to the assertion, this just
+    // avoids the cost of one movement per driver for a scenario that only
+    // needs realistic row *counts*, not realistic movement/reconciliation
+    // chains (the isolation test above already covers discrepancy dedup).
+    const sharedMovement = await movementFor(tenant.id, site.id, vehicle.id, (await createDriver(tenant.id)).id, user.id);
+
+    const DRIVER_COUNT = 60;
+    const drivers = await Promise.all(Array.from({ length: DRIVER_COUNT }, () => createDriver(tenant.id)));
+    for (const driver of drivers) {
+      const gateEvent = await prisma.gateEvent.create({
+        data: { tenantId: tenant.id, siteId: site.id, gateId: gate.id, vehicleId: vehicle.id, driverId: driver.id, direction: "EXIT", status: "COMPLETED", movementAuthorisationId: sharedMovement.id, securityOfficerUserId: user.id },
+      });
+      await prisma.exception.create({ data: { tenantId: tenant.id, gateEventId: gateEvent.id, severity: "HIGH", violationType: "UNAUTHORISED_MOVEMENT", description: "Perf tripwire exception.", raisedByUserId: user.id } });
+    }
+
+    const startedAt = Date.now();
+    const ratings = await calculateRatingsForTenant(tenant.id);
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(ratings.length).toBeGreaterThanOrEqual(DRIVER_COUNT);
+    expect(ratings.filter((r) => r.rating.factors.some((f) => f.code === "HIGH_EXCEPTIONS")).length).toBe(DRIVER_COUNT);
+    // Deliberately generous, not an SLA: this machine's absolute timings are
+    // not trustworthy (see project memory on shared-machine contention) — the
+    // point is to catch an accidental return to O(drivers x rows) repeated
+    // .filter() calls, which would make this scale quadratically, not to
+    // enforce a tight budget. On a quiet machine this runs in well under a
+    // second for 60 drivers.
+    expect(elapsedMs).toBeLessThan(20_000);
+  }, 120_000);
+});
