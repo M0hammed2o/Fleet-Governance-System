@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { humanizeStatus } from "@/lib/format/status-labels";
+import { Button, Card, Input, StatusBadge, Table, TableHead, TableHeaderCell, TableRow, TableCell } from "@/components/ui";
+import type { StatusKey } from "@/components/ui";
 
 interface DriverRow {
   id: string;
@@ -11,6 +13,12 @@ interface DriverRow {
   status: "ACTIVE" | "SUSPENDED" | "BLACKLISTED";
   licenceExpiry: string | null;
 }
+
+const STATUS_KEY: Record<DriverRow["status"], StatusKey> = {
+  ACTIVE: "active",
+  SUSPENDED: "inactive",
+  BLACKLISTED: "critical",
+};
 
 export default function DriversPage() {
   const [drivers, setDrivers] = useState<DriverRow[]>([]);
@@ -74,119 +82,101 @@ export default function DriversPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8">
+    <main className="min-h-screen bg-canvas p-8">
       <div className="mx-auto max-w-3xl space-y-6">
-        <h1 className="text-lg font-semibold text-slate-900">Drivers</h1>
+        <h1 className="text-[30px] font-semibold text-ink">Drivers</h1>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">Add a driver</h2>
+        <Card>
+          <h2 className="mb-4 text-[15px] font-semibold text-ink">Add a driver</h2>
           <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
-            <input
+            <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Full name"
               required
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
-            <input
+            <Input
               value={employeeNumber}
               onChange={(e) => setEmployeeNumber(e.target.value)}
               placeholder="Employee number (optional)"
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
-            <button
-              type="submit"
-              disabled={creating}
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              {creating ? "Adding…" : "Add driver"}
-            </button>
+            <Button type="submit" disabled={creating} loading={creating} loadingText="Adding…">
+              Add driver
+            </Button>
           </form>
-          {error && <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        </section>
+          {error && <div role="alert" className="mt-3 rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-md"><p className="text-[13px] font-semibold text-crit-dark">{error}</p></div>}
+        </Card>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <input
+        <Card>
+          <Input
+            className="mb-4"
             value={search}
             onChange={(e) => {
               setPage(1);
               setSearch(e.target.value);
             }}
             placeholder="Search by name, employee number, or licence number…"
-            className="mb-4 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
           />
 
-          {loading && <p className="text-sm text-slate-500">Loading…</p>}
+          {loading && <p className="text-[13px] text-ink-3">Loading…</p>}
           {!loading && (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-2">Name</th>
-                    <th className="pb-2">Employee #</th>
-                    <th className="pb-2">Status</th>
-                    <th className="pb-2">Licence expiry</th>
+            <Table minWidth={480}>
+              <TableHead>
+                <tr>
+                  <TableHeaderCell>Name</TableHeaderCell>
+                  <TableHeaderCell>Employee #</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Licence expiry</TableHeaderCell>
+                </tr>
+              </TableHead>
+              <tbody>
+                {drivers.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell>
+                      <Link href={`/admin/drivers/${d.id}`} className="font-medium text-ink hover:underline">
+                        {d.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-ink-2">{d.employeeNumber ?? "—"}</TableCell>
+                    <TableCell><StatusBadge status={STATUS_KEY[d.status]} label={humanizeStatus(d.status)} /></TableCell>
+                    <TableCell className="text-ink-2">{d.licenceExpiry ? new Date(d.licenceExpiry).toLocaleDateString() : "—"}</TableCell>
+                  </TableRow>
+                ))}
+                {drivers.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-4 text-center text-[13px] text-ink-3">
+                      No drivers found
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {drivers.map((d) => (
-                    <tr key={d.id} className="border-b border-slate-100">
-                      <td className="py-2">
-                        <Link href={`/admin/drivers/${d.id}`} className="text-slate-900 underline">
-                          {d.name}
-                        </Link>
-                      </td>
-                      <td className="py-2">{d.employeeNumber ?? "—"}</td>
-                      <td className="py-2">
-                        <span
-                          className={
-                            d.status === "ACTIVE"
-                              ? "text-emerald-700"
-                              : d.status === "SUSPENDED"
-                                ? "text-amber-700"
-                                : "text-red-700"
-                          }
-                        >
-                          {humanizeStatus(d.status)}
-                        </span>
-                      </td>
-                      <td className="py-2">{d.licenceExpiry ? new Date(d.licenceExpiry).toLocaleDateString() : "—"}</td>
-                    </tr>
-                  ))}
-                  {drivers.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="py-4 text-center text-slate-400">
-                        No drivers found
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                )}
+              </tbody>
+            </Table>
           )}
 
           {totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-between text-sm">
-              <button
+            <div className="mt-4 flex items-center justify-between text-[13px]">
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-md border border-slate-200 px-2 py-1 disabled:opacity-40"
               >
                 Previous
-              </button>
-              <span className="text-slate-500">
+              </Button>
+              <span className="text-ink-3">
                 Page {page} of {totalPages}
               </span>
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-md border border-slate-200 px-2 py-1 disabled:opacity-40"
               >
                 Next
-              </button>
+              </Button>
             </div>
           )}
-        </section>
+        </Card>
       </div>
     </main>
   );
