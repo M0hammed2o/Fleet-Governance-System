@@ -65,7 +65,7 @@ export async function buildTenantNotices(session: AuthenticatedSession): Promise
       : Promise.resolve([]),
     prisma.movementAuthorisation.findMany({ where: tenantWhere(session.tenantId, { requesterUserId: session.userId, status: { in: ["APPROVED", "REJECTED"] } } satisfies Prisma.MovementAuthorisationWhereInput), orderBy: { updatedAt: "desc" }, take: 20, select: { id: true, referenceCode: true, status: true, updatedAt: true } }),
     canViewExceptions
-      ? prisma.exception.findMany({ where: tenantWhere(session.tenantId, { resolvedAt: null } satisfies Prisma.ExceptionWhereInput), orderBy: { raisedAt: "desc" }, take: 50, select: { id: true, description: true, severity: true, raisedAt: true, gateEventId: true } })
+      ? prisma.exception.findMany({ where: tenantWhere(session.tenantId, { resolvedAt: null } satisfies Prisma.ExceptionWhereInput), orderBy: { raisedAt: "desc" }, take: 50, select: { id: true, description: true, severity: true, raisedAt: true, gateEventId: true, vehicleId: true, violationType: true } })
       : Promise.resolve([]),
     canViewAnalytics
       ? prisma.analyticsIndicator.findMany({ where: tenantWhere(session.tenantId, { status: { not: "DISMISSED" } } satisfies Prisma.AnalyticsIndicatorWhereInput), orderBy: { lastDetectedAt: "desc" }, take: 50, select: { id: true, title: true, severity: true, lastDetectedAt: true } })
@@ -101,14 +101,25 @@ export async function buildTenantNotices(session: AuthenticatedSession): Promise
       title: item.status === "APPROVED" ? "Movement approved" : "Movement denied", body: `Movement ${item.referenceCode} was ${item.status.toLowerCase()}.`,
       occurredAt: item.updatedAt.toISOString(), mobileDeepLink: `/owner/movements/${item.id}`, webDeepLink: `/admin/movements/${item.id}`,
     })),
-    ...exceptions.map((item) => ({
-      id: `exception:${item.id}`, category: "GATE_EXCEPTION",
-      severity: item.severity === "CRITICAL" ? "CRITICAL" as const : item.severity === "HIGH" ? "HIGH" as const : "WARNING" as const,
-      title: "Open gate exception", body: item.description.slice(0, 180),
-      occurredAt: item.raisedAt.toISOString(),
-      mobileDeepLink: item.gateEventId ? `/guard/events/${item.gateEventId}` : null,
-      webDeepLink: item.gateEventId ? `/gate/events/${item.gateEventId}` : null,
-    })),
+    ...exceptions.map((item) => {
+      // Telematics/policy-violation exceptions (Phase 6, this vehicle-scoped
+      // instead of gate-event-scoped) are a distinct category from a
+      // gate-raised exception — "Open gate exception" would be a wrong label
+      // for e.g. a stop-dwell or geofence violation, and Phase 8's WhatsApp
+      // routing needs to tell them apart.
+      const isStopViolation = item.violationType?.startsWith("STOPPED_") || item.violationType === "ENGINE_OFF_DURING_ACTIVE_DISPATCH";
+      const isOtherPolicyViolation = Boolean(item.violationType) && !isStopViolation;
+      const category = isStopViolation ? "UNEXPECTED_STOP" : isOtherPolicyViolation ? "VEHICLE_POLICY_VIOLATION" : "GATE_EXCEPTION";
+      const title = isStopViolation ? "Unexpected stop" : isOtherPolicyViolation ? "Vehicle policy violation" : "Open gate exception";
+      return {
+        id: `exception:${item.id}`, category,
+        severity: item.severity === "CRITICAL" ? "CRITICAL" as const : item.severity === "HIGH" ? "HIGH" as const : "WARNING" as const,
+        title, body: item.description.slice(0, 180),
+        occurredAt: item.raisedAt.toISOString(),
+        mobileDeepLink: item.gateEventId ? `/guard/events/${item.gateEventId}` : item.vehicleId ? `/owner/vehicles/${item.vehicleId}` : null,
+        webDeepLink: item.gateEventId ? `/gate/events/${item.gateEventId}` : item.vehicleId ? `/admin/vehicles/${item.vehicleId}` : null,
+      };
+    }),
     ...indicators.map((item) => ({
       id: `indicator:${item.id}`, category: "GOVERNANCE_INDICATOR",
       severity: item.severity === "CRITICAL" ? "CRITICAL" as const : item.severity === "HIGH" ? "HIGH" as const : "INFO" as const,
