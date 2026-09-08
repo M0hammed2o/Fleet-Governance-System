@@ -144,6 +144,51 @@ export const DEFAULT_ANALYTICS_RULES: readonly DefaultAnalyticsRule[] = [
     severity: "MEDIUM",
     cooldownDays: 14,
   },
+  // --- Phase 5: Driving Risk (built from raw TelematicsEvent samples —
+  // speed/ignition/position only; see analytics-calculation-repository.ts
+  // for why harsh braking/acceleration/cornering and "unexpected stop" are
+  // deliberately not among these) -------------------------------------
+  {
+    code: "SPEEDING",
+    label: "Repeated speeding",
+    description: "Finds recorded tracker speed readings exceeding a configured km/h threshold.",
+    evaluationPeriodDays: 14,
+    minimumOccurrenceCount: 3,
+    numericThreshold: 120,
+    severity: "HIGH",
+    cooldownDays: 3,
+  },
+  {
+    code: "EXCESSIVE_IDLING",
+    label: "Excessive idling",
+    description: "Finds continuous ignition-on, near-zero-speed periods exceeding a configured minute threshold.",
+    evaluationPeriodDays: 14,
+    minimumOccurrenceCount: 3,
+    numericThreshold: 15,
+    severity: "LOW",
+    cooldownDays: 3,
+  },
+  {
+    code: "AFTER_HOURS_DRIVING_ACTIVITY",
+    label: "Driving activity outside expected operating hours",
+    description: "Finds tracked vehicle movement (not just gate activity) outside the tenant-configured review window.",
+    evaluationPeriodDays: 14,
+    minimumOccurrenceCount: 3,
+    operatingHourStart: "06:00",
+    operatingHourEnd: "20:00",
+    severity: "MEDIUM",
+    cooldownDays: 3,
+  },
+  {
+    code: "UNAUTHORISED_MOVEMENT",
+    label: "Unauthorised movement",
+    description: "Finds tracked vehicle movement with no in-progress or completed movement authorisation covering that time.",
+    evaluationPeriodDays: 14,
+    minimumOccurrenceCount: 1,
+    minimumSampleSize: 1,
+    severity: "HIGH",
+    cooldownDays: 1,
+  },
 ] as const;
 
 export class AnalyticsRuleNotFoundError extends Error {

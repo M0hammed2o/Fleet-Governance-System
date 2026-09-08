@@ -118,7 +118,7 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
   const maximumDays = Math.max(...rules.map((rule) => rule.evaluationPeriodDays + (rule.baselinePeriodDays ?? 0)), 1);
   const historyStart = subtractTenantCalendarDays(evaluationEnd, maximumDays, timezone);
   const lateReturnToleranceMs = (await getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES)) * 60_000;
-  const [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles] = await Promise.all([
+  const [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles, telematicsSamples, movementWindows] = await Promise.all([
     prisma.exception.findMany({
       where: { tenantId, raisedAt: { gte: historyStart, lt: evaluationEnd } },
       select: {
@@ -182,15 +182,60 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
       orderBy: { id: "asc" },
       take: QUERY_ROW_LIMIT + 1,
     }),
+    // Phase 5: raw normalized samples driving Driving Risk. Ordered per
+    // vehicle by recordedAt so idling-run detection below can walk each
+    // vehicle's samples chronologically without a second sort pass.
+    prisma.telematicsEvent.findMany({
+      where: { tenantId, recordedAt: { gte: historyStart, lt: evaluationEnd } },
+      select: { id: true, vehicleId: true, vehicle: { select: { registrationNumber: true } }, speedKmh: true, ignitionOn: true, recordedAt: true, source: true, providerReference: true },
+      orderBy: [{ vehicleId: "asc" }, { recordedAt: "asc" }],
+      take: QUERY_ROW_LIMIT + 1,
+    }),
+    // Phase 5 (UNAUTHORISED_MOVEMENT): the authorised window per movement is
+    // [first completed EXIT gate event, last completed ENTRY gate event] —
+    // same "gate events are the real bounds, not the request timestamps"
+    // pattern already used by UNUSUALLY_LONG_MOVEMENTS above. An IN_PROGRESS
+    // movement with no return leg yet is still open-ended at evaluationEnd.
+    prisma.movementAuthorisation.findMany({
+      where: { tenantId, status: { in: ["IN_PROGRESS", "COMPLETED"] }, gateEvents: { some: { completedAt: { not: null } } } },
+      select: {
+        vehicleId: true,
+        status: true,
+        gateEvents: { where: { completedAt: { not: null } }, select: { completedAt: true, direction: true }, orderBy: { completedAt: "asc" } },
+      },
+      take: QUERY_ROW_LIMIT + 1,
+    }),
   ]);
 
-  const truncated = [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles].some((rows) => rows.length > QUERY_ROW_LIMIT);
+  const truncated = [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles, telematicsSamples, movementWindows].some((rows) => rows.length > QUERY_ROW_LIMIT);
   const clippedExceptions = exceptions.slice(0, QUERY_ROW_LIMIT);
   const clippedFailures = failures.slice(0, QUERY_ROW_LIMIT);
   const clippedGateEvents = completedGateEvents.slice(0, QUERY_ROW_LIMIT);
   const clippedMovements = completedMovements.slice(0, QUERY_ROW_LIMIT);
   const clippedDiscrepancies = discrepancies.slice(0, QUERY_ROW_LIMIT);
   const clippedVehicles = vehicles.slice(0, QUERY_ROW_LIMIT);
+  const clippedTelematicsSamples = telematicsSamples.slice(0, QUERY_ROW_LIMIT);
+  const clippedMovementWindows = movementWindows.slice(0, QUERY_ROW_LIMIT);
+
+  // Per-vehicle list of [start, end] windows during which movement is
+  // authorised, built once and reused by UNAUTHORISED_MOVEMENT below.
+  const authorisedWindowsByVehicle = new Map<string, Array<{ start: number; end: number }>>();
+  for (const movement of clippedMovementWindows) {
+    const exit = movement.gateEvents.find((e) => e.direction === "EXIT")?.completedAt;
+    if (!exit) continue;
+    const lastEntry = [...movement.gateEvents].reverse().find((e) => e.direction === "ENTRY")?.completedAt;
+    const end = lastEntry ?? (movement.status === "IN_PROGRESS" ? evaluationEnd : movement.gateEvents.at(-1)!.completedAt!);
+    const list = authorisedWindowsByVehicle.get(movement.vehicleId) ?? [];
+    list.push({ start: exit.getTime(), end: end!.getTime() });
+    authorisedWindowsByVehicle.set(movement.vehicleId, list);
+  }
+  function isAuthorisedMovement(vehicleId: string, at: Date): boolean {
+    const windows = authorisedWindowsByVehicle.get(vehicleId);
+    if (!windows) return false;
+    const t = at.getTime();
+    return windows.some((w) => t >= w.start && t <= w.end);
+  }
+
   const candidates: Candidate[] = [];
 
   for (const rule of rules) {
@@ -361,6 +406,106 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
           dataQuality: truncated ? "INCOMPLETE" : "COMPLETE",
         });
       }
+    }
+
+    // --- Phase 5: Driving Risk — built from raw normalized TelematicsEvent
+    // samples only (speed/ignition/position), never from a provider-emitted
+    // discrete event type. No connected/synthetic provider in this codebase
+    // currently emits harsh-braking/acceleration/cornering events (see
+    // TelematicsEvent's field list — no eventType, no acceleration/lateral-G
+    // reading), so those three "possible signals" from the build brief are
+    // deliberately NOT implemented here rather than crudely inferred from
+    // consecutive speed deltas, which would risk mislabeling normal driving
+    // as harsh — "unsupported provider capabilities must render as
+    // unavailable... never inferred". "Unexpected stop" is Phase 6's own
+    // dedicated scope (configurable dwell rules) — not duplicated here.
+    // None of the four signals below ever characterise the driver as
+    // negligent; every explanation states the observed reading and
+    // configured threshold only.
+    const samplesInPeriod = clippedTelematicsSamples.filter((s) => within(s.recordedAt, periodStart, evaluationEnd));
+    const telematicsQuality = worstDataQuality([
+      truncated ? "INCOMPLETE" : "COMPLETE",
+      ...samplesInPeriod.map((s) => trackerQuality(s.providerReference, s.source)),
+    ]);
+
+    if (rule.code === "SPEEDING") {
+      const thresholdKmh = rule.numericThreshold ?? 120;
+      const entries = samplesInPeriod
+        .filter((s) => s.speedKmh !== null && s.speedKmh > thresholdKmh)
+        .map((s): GroupEntry => ({
+          id: s.vehicleId,
+          label: s.vehicle.registrationNumber,
+          occurredAt: s.recordedAt,
+          record: { type: "TELEMATICS_EVENT", id: s.id, occurredAt: s.recordedAt.toISOString(), summary: `Speed reading of ${s.speedKmh!.toFixed(0)} km/h exceeded the configured ${thresholdKmh} km/h threshold` },
+        }));
+      candidates.push(...candidateForGroups({ rule, groups: groupEntries(entries), subjectType: "VEHICLE", title: "Repeated speeding requires review", periodStart, periodEnd: evaluationEnd, condition: `a recorded speed exceeded ${thresholdKmh} km/h`, quality: telematicsQuality }));
+    }
+
+    if (rule.code === "EXCESSIVE_IDLING") {
+      const idleMinutesThreshold = rule.numericThreshold ?? 15;
+      // Beyond this gap between two consecutive same-vehicle idle samples,
+      // the data is too sparse to confirm continuous idling — the run ends
+      // rather than extrapolating idle time across an observation gap.
+      const maxSampleGapMinutes = 10;
+      type Sample = (typeof samplesInPeriod)[number];
+      const isIdleSample = (s: Sample) => s.ignitionOn === true && s.speedKmh !== null && s.speedKmh <= 2;
+      const entries: GroupEntry[] = [];
+      const closeRun = (start: Sample, end: Sample) => {
+        if (start.id === end.id) return; // a single-sample "run" has no measurable duration
+        const minutes = (end.recordedAt.getTime() - start.recordedAt.getTime()) / 60_000;
+        if (minutes < idleMinutesThreshold) return;
+        entries.push({
+          id: start.vehicleId,
+          label: start.vehicle.registrationNumber,
+          occurredAt: end.recordedAt,
+          record: { type: "TELEMATICS_EVENT", id: end.id, occurredAt: end.recordedAt.toISOString(), summary: `Ignition-on, near-zero-speed period of ${minutes.toFixed(0)} minutes exceeded the configured ${idleMinutesThreshold}-minute threshold` },
+        });
+      };
+      let runStart: Sample | null = null;
+      let runEnd: Sample | null = null;
+      for (const sample of samplesInPeriod) {
+        const gapMinutes = runEnd ? (sample.recordedAt.getTime() - runEnd.recordedAt.getTime()) / 60_000 : Infinity;
+        const continuesRun = runEnd !== null && runEnd.vehicleId === sample.vehicleId && isIdleSample(sample) && gapMinutes <= maxSampleGapMinutes;
+        if (continuesRun) {
+          runEnd = sample;
+          continue;
+        }
+        if (runStart && runEnd) closeRun(runStart, runEnd);
+        runStart = isIdleSample(sample) ? sample : null;
+        runEnd = runStart;
+      }
+      if (runStart && runEnd) closeRun(runStart, runEnd);
+      candidates.push(...candidateForGroups({ rule, groups: groupEntries(entries), subjectType: "VEHICLE", title: "Repeated excessive idling requires review", periodStart, periodEnd: evaluationEnd, condition: `a continuous ignition-on, near-zero-speed period exceeded ${idleMinutesThreshold} minutes`, quality: telematicsQuality }));
+    }
+
+    if (rule.code === "AFTER_HOURS_DRIVING_ACTIVITY") {
+      const start = rule.operatingHourStart ?? "06:00";
+      const end = rule.operatingHourEnd ?? "20:00";
+      const entries = samplesInPeriod
+        .filter((s) => s.speedKmh !== null && s.speedKmh > 5)
+        .filter((s) => {
+          const time = localHourMinute(s.recordedAt, timezone);
+          return start <= end ? time < start || time >= end : time >= end && time < start;
+        })
+        .map((s): GroupEntry => ({
+          id: s.vehicleId,
+          label: s.vehicle.registrationNumber,
+          occurredAt: s.recordedAt,
+          record: { type: "TELEMATICS_EVENT", id: s.id, occurredAt: s.recordedAt.toISOString(), summary: `Vehicle in motion outside ${start}–${end} tenant-local review hours` },
+        }));
+      candidates.push(...candidateForGroups({ rule, groups: groupEntries(entries), subjectType: "VEHICLE", title: "Repeated driving activity outside expected operating hours requires review", periodStart, periodEnd: evaluationEnd, condition: `tracked movement occurred outside ${start}–${end} in the tenant time zone`, quality: telematicsQuality }));
+    }
+
+    if (rule.code === "UNAUTHORISED_MOVEMENT") {
+      const entries = samplesInPeriod
+        .filter((s) => s.speedKmh !== null && s.speedKmh > 5 && !isAuthorisedMovement(s.vehicleId, s.recordedAt))
+        .map((s): GroupEntry => ({
+          id: s.vehicleId,
+          label: s.vehicle.registrationNumber,
+          occurredAt: s.recordedAt,
+          record: { type: "TELEMATICS_EVENT", id: s.id, occurredAt: s.recordedAt.toISOString(), summary: `Vehicle in motion (${s.speedKmh!.toFixed(0)} km/h) with no in-progress or completed movement authorisation covering this time` },
+        }));
+      candidates.push(...candidateForGroups({ rule, groups: groupEntries(entries), subjectType: "VEHICLE", title: "Unauthorised movement requires review", periodStart, periodEnd: evaluationEnd, condition: "tracked movement occurred outside any authorised movement window", quality: telematicsQuality }));
     }
   }
 
