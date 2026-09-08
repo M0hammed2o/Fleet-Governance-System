@@ -1,6 +1,7 @@
 import "server-only";
 import { runJob } from "@/lib/jobs/run-job";
 import { generateDueRetentionNotifications, deliverPendingRetentionNotifications } from "@/lib/repositories/retention-notification-repository";
+import { generateDueDocumentExpiryNotifications, deliverPendingDocumentExpiryNotifications } from "@/lib/repositories/document-expiry-notification-repository";
 import { completeDueDeletionRequests, expireOldExportRequests, reportArchiveUsageForAllTenants } from "@/lib/repositories/retention-repository";
 import { cleanupFailedUploads } from "@/lib/repositories/media-asset-repository";
 import { expireDueSupportAccessSessions } from "@/lib/repositories/support-access-repository";
@@ -36,6 +37,8 @@ export const JOB_NAMES = [
   "investigation.notifyExpiringExternalAccess",
   "analytics.calculateIndicators",
   "reconciliation.backfillTrackerData",
+  "documentExpiry.generateNotifications",
+  "documentExpiry.deliverNotifications",
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
@@ -98,6 +101,14 @@ export function backfillTrackerReconciliationsJob() {
   return runJob("reconciliation.backfillTrackerData", () => backfillTrackerReconciliations());
 }
 
+export function generateDocumentExpiryNotificationsJob() {
+  return runJob("documentExpiry.generateNotifications", () => generateDueDocumentExpiryNotifications());
+}
+
+export function deliverDocumentExpiryNotificationsJob() {
+  return runJob("documentExpiry.deliverNotifications", () => deliverPendingDocumentExpiryNotifications());
+}
+
 export const JOB_FUNCTIONS: Record<JobName, () => Promise<unknown>> = {
   "retention.generateNotifications": generateRetentionNotificationsJob,
   "retention.deliverNotifications": deliverRetentionNotificationsJob,
@@ -113,4 +124,6 @@ export const JOB_FUNCTIONS: Record<JobName, () => Promise<unknown>> = {
   "investigation.notifyExpiringExternalAccess": notifyExpiringExternalAccessJob,
   "analytics.calculateIndicators": calculateAnalyticsIndicatorsJob,
   "reconciliation.backfillTrackerData": backfillTrackerReconciliationsJob,
+  "documentExpiry.generateNotifications": generateDocumentExpiryNotificationsJob,
+  "documentExpiry.deliverNotifications": deliverDocumentExpiryNotificationsJob,
 };

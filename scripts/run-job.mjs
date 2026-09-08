@@ -34,6 +34,8 @@ const JOB_ROUTES = {
   "investigation.notifyExpiringExternalAccess": "/api/jobs/investigations/notify-expiring-external-access",
   "analytics.calculateIndicators": "/api/jobs/analytics/calculate-indicators",
   "reconciliation.backfillTrackerData": "/api/jobs/reconciliation/backfill-tracker-data",
+  "documentExpiry.generateNotifications": "/api/jobs/document-expiry/generate",
+  "documentExpiry.deliverNotifications": "/api/jobs/document-expiry/deliver",
 };
 
 const jobName = process.argv[2];

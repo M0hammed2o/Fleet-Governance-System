@@ -24,7 +24,7 @@ export async function PUT(request: Request) {
     const parsed = upsertExpiryRuleSchema.safeParse(body);
     if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Invalid input");
 
-    const rule = await upsertExpiryRule(session.tenantId, parsed.data.documentType, parsed.data.action);
+    const rule = await upsertExpiryRule(session.tenantId, parsed.data.documentType, parsed.data.action, parsed.data.reminderMilestoneDays);
 
     await recordAudit({
       tenantId: session.tenantId,
@@ -32,7 +32,7 @@ export async function PUT(request: Request) {
       action: "documentExpiryRule.updated",
       entityType: "DocumentExpiryRule",
       entityId: rule.id,
-      afterValue: { documentType: rule.documentType, action: rule.action },
+      afterValue: { documentType: rule.documentType, action: rule.action, reminderMilestoneDays: rule.reminderMilestoneDays },
     });
 
     return NextResponse.json({ rule });

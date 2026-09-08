@@ -7,11 +7,21 @@ export async function listExpiryRulesInTenant(tenantId: string) {
   return prisma.documentExpiryRule.findMany({ where: tenantWhere(tenantId), orderBy: { documentType: "asc" } });
 }
 
-export async function upsertExpiryRule(tenantId: string, documentType: ComplianceDocumentType, action: ExpiryRuleAction) {
+export async function upsertExpiryRule(
+  tenantId: string,
+  documentType: ComplianceDocumentType,
+  action: ExpiryRuleAction,
+  reminderMilestoneDays?: number[],
+) {
   return prisma.documentExpiryRule.upsert({
     where: { tenantId_documentType: { tenantId, documentType } },
-    update: { action },
-    create: { tenantId, documentType, action },
+    update: { action, ...(reminderMilestoneDays !== undefined ? { reminderMilestoneDays } : {}) },
+    create: {
+      tenantId,
+      documentType,
+      action,
+      ...(reminderMilestoneDays !== undefined ? { reminderMilestoneDays } : {}),
+    },
   });
 }
 

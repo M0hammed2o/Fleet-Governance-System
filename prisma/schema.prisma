@@ -96,6 +96,7 @@ model Tenant {
   deletionCertificates                  DeletionCertificate[]
   exportRequests                        ExportRequest[]
   retentionNotificationRecords          RetentionNotificationRecord[]
+  documentExpiryNotificationRecords     DocumentExpiryNotificationRecord[]
   driverFacialTemplates                 DriverFacialTemplate[]
   biometricTemplateDeletionRequests     BiometricTemplateDeletionRequest[]
   facialVerificationAttempts            FacialVerificationAttempt[]
@@ -1346,6 +1347,8 @@ model ComplianceDocument {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
+  expiryNotifications DocumentExpiryNotificationRecord[]
+
   @@index([tenantId])
   @@index([driverId])
   @@index([vehicleId])
@@ -1370,12 +1373,67 @@ model DocumentExpiryRule {
   documentType ComplianceDocumentType
   action       ExpiryRuleAction
 
+  // Days-before-expiry reminder milestones (Phase 4 default: 30/14/7/1/0,
+  // where 0 means "expired") — tenant-configurable per document type, same
+  // governance surface as `action` above. Empty array is valid (a tenant
+  // that wants zero proactive reminders for this document type, relying on
+  // the always-on in-app "expiring soon" notice from
+  // lib/notifications/tenant-notices.ts instead).
+  reminderMilestoneDays Int[] @default([30, 14, 7, 1, 0])
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([tenantId, documentType])
   @@index([tenantId])
   @@map("document_expiry_rules")
+}
+
+enum DocumentExpiryNotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum DocumentExpiryNotificationChannel {
+  DEV_CONSOLE
+  NOOP
+  WHATSAPP
+}
+
+// Same "one row per subject for idempotency, grouped at delivery time"
+// pattern as RetentionNotificationRecord (see that model's doc comment) —
+// one row per (complianceDocumentId, milestone, expiryDate) so a document
+// crossing a reminder milestone gets exactly one notice, and a later expiry
+// date change (renewal, correction) is a new combination that deliberately
+// gets a fresh notice rather than being silently suppressed.
+model DocumentExpiryNotificationRecord {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  complianceDocumentId String
+  complianceDocument   ComplianceDocument @relation(fields: [complianceDocumentId], references: [id], onDelete: Cascade)
+
+  // 30 | 14 | 7 | 1 | 0 days-until-expiry (0 = expired) — see
+  // DOCUMENT_EXPIRY_NOTIFICATION_MILESTONES in lib/documents/expiry-rules.ts.
+  milestone  Int
+  expiryDate DateTime
+
+  status        DocumentExpiryNotificationStatus  @default(PENDING)
+  // Null until a delivery attempt actually runs.
+  channel       DocumentExpiryNotificationChannel?
+  attemptedAt   DateTime?
+  deliveredAt   DateTime?
+  failureReason String?
+  attemptCount  Int                                @default(0)
+  nextAttemptAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([complianceDocumentId, milestone, expiryDate])
+  @@index([tenantId, status])
+  @@map("document_expiry_notification_records")
 }
 
 // A named, reusable wheel-position layout (e.g. "Standard Passenger 4-wheel").

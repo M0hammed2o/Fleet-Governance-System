@@ -45,7 +45,13 @@ export const attachComplianceDocumentAttachmentSchema = z.object({
 
 export const expiryRuleActionSchema = z.enum(["WARN", "REQUIRE_SUPERVISOR_APPROVAL", "BLOCK_CLEARANCE"]);
 
+// Days-before-expiry reminder milestones (Phase 4) — 0 means "expired".
+// Capped at 10 entries; a tenant wanting zero proactive reminders for a
+// document type passes an empty array rather than omitting the field.
+export const reminderMilestoneDaysSchema = z.array(z.number().int().min(0).max(365)).max(10);
+
 export const upsertExpiryRuleSchema = z.object({
   documentType: complianceDocumentTypeSchema,
   action: expiryRuleActionSchema,
+  reminderMilestoneDays: reminderMilestoneDaysSchema.optional(),
 });
