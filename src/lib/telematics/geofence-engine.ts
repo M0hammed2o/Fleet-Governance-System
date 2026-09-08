@@ -84,7 +84,17 @@ export type PolicyViolationType =
   // repositories/telematics-repository.ts (detectUnauthorisedMovement),
   // reconciled through the same dedup/escalation machinery as every other
   // policy violation here.
-  | "UNAUTHORISED_MOVEMENT";
+  | "UNAUTHORISED_MOVEMENT"
+  // Phase 6 (stop/ignition events) — detected in
+  // repositories/telematics-repository.ts (detectStopDwellViolations) using
+  // lib/telematics/stop-detection.ts's dwell-run confirmation. "Stopped
+  // outside an approved location" is deliberately not a separate type here
+  // — OUTSIDE_APPROVED_GEOFENCE above already fires on any reading (stopped
+  // or moving) outside the geofence, so a dedicated stopped-variant would
+  // duplicate it for no added signal.
+  | "STOPPED_BEYOND_DWELL_LIMIT"
+  | "STOPPED_DURING_ACTIVE_DELIVERY"
+  | "ENGINE_OFF_DURING_ACTIVE_DISPATCH";
 
 export interface PolicyViolation {
   type: PolicyViolationType;

@@ -20,6 +20,7 @@ export const GOVERNANCE_SETTING_KEYS = {
   TRACKER_ODOMETER_VARIANCE_KM: "TRACKER_ODOMETER_VARIANCE_KM",
   DOCUMENT_EXPIRY_WARNING_DAYS: "DOCUMENT_EXPIRY_WARNING_DAYS",
   TRACKER_BACKFILL_WINDOW_HOURS: "TRACKER_BACKFILL_WINDOW_HOURS",
+  STOPPED_DWELL_MINUTES: "STOPPED_DWELL_MINUTES",
 } as const;
 
 export type GovernanceSettingKey = (typeof GOVERNANCE_SETTING_KEYS)[keyof typeof GOVERNANCE_SETTING_KEYS];
@@ -97,6 +98,15 @@ export const GOVERNANCE_SETTING_DEFAULTS: readonly GovernanceSettingDefault[] = 
     unit: "hours",
     minimum: 1,
     maximum: 336,
+  },
+  {
+    key: "STOPPED_DWELL_MINUTES",
+    label: "Stop dwell threshold",
+    description: "How long a vehicle must show a continuous near-zero-speed reading before a stop-too-long alert is raised. A single reading never triggers this on its own.",
+    numericValue: 15,
+    unit: "minutes",
+    minimum: 1,
+    maximum: 480,
   },
 ] as const;
 

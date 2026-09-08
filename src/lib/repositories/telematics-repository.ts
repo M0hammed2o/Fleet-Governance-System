@@ -4,6 +4,8 @@ import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
 import { evaluatePolicyCompliance, type PolicyViolation } from "@/lib/telematics/geofence-engine";
 import { computeDistanceSoFar } from "@/lib/telematics/distance-engine";
+import { computeCurrentStopDwellMinutes, isIgnitionOffTransition } from "@/lib/telematics/stop-detection";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 import { MockTelematicsProvider } from "@/lib/telematics/mock-provider";
 import { DisabledTelematicsProvider, TelematicsProviderUnavailableError, type TelematicsProvider } from "@/lib/telematics/provider";
 import type { Prisma } from "@/generated/prisma/client";
@@ -336,6 +338,71 @@ async function detectUnauthorisedMovement(
   ];
 }
 
+// How far back to look for a vehicle's recent samples when confirming a
+// continuous stop — generous enough to span a long dwell but bounded so a
+// vehicle parked for days doesn't pull an unbounded sample history.
+const STOP_DWELL_LOOKBACK_HOURS = 12;
+
+/**
+ * Phase 6 — stop/ignition dwell rules. Confirms a continuous stop from
+ * recent sample history (never a single reading — see stop-detection.ts's
+ * docstring) and correlates it with any currently IN_PROGRESS movement for
+ * the vehicle. At most one stop-dwell violation is returned: the
+ * delivery-specific one supersedes the generic one when both would apply,
+ * so a driver on an active delivery who stops too long gets one specific
+ * alert, not two ("avoid alert spam" per the build brief). Engine-off is a
+ * separate, independent trusted-transition check.
+ */
+async function detectStopDwellViolations(
+  tenantId: string,
+  vehicleId: string,
+  event: { recordedAt: Date; speedKmh: number | null; ignitionOn: boolean | null },
+): Promise<PolicyViolation[]> {
+  const violations: PolicyViolation[] = [];
+  const lookbackStart = new Date(event.recordedAt.getTime() - STOP_DWELL_LOOKBACK_HOURS * 60 * 60 * 1000);
+  const recentSamples = await prisma.telematicsEvent.findMany({
+    where: { tenantId, vehicleId, recordedAt: { gte: lookbackStart, lte: event.recordedAt } },
+    orderBy: { recordedAt: "asc" },
+    select: { recordedAt: true, speedKmh: true, ignitionOn: true },
+  });
+
+  const activeMovement = await prisma.movementAuthorisation.findFirst({
+    where: { tenantId, vehicleId, status: "IN_PROGRESS" },
+    select: { movementType: true },
+  });
+
+  const dwellMinutes = computeCurrentStopDwellMinutes(recentSamples);
+  if (dwellMinutes > 0) {
+    const thresholdMinutes = await getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.STOPPED_DWELL_MINUTES);
+    if (dwellMinutes >= thresholdMinutes) {
+      if (activeMovement?.movementType === "DELIVERY") {
+        violations.push({
+          type: "STOPPED_DURING_ACTIVE_DELIVERY",
+          severity: "MEDIUM",
+          description: `Vehicle has been stopped for ${Math.round(dwellMinutes)} minutes (configured threshold ${thresholdMinutes}) during an in-progress delivery.`,
+        });
+      } else {
+        violations.push({
+          type: "STOPPED_BEYOND_DWELL_LIMIT",
+          severity: "MEDIUM",
+          description: `Vehicle has been stopped for ${Math.round(dwellMinutes)} minutes, exceeding the configured ${thresholdMinutes}-minute dwell threshold.`,
+        });
+      }
+    }
+  }
+
+  const previous = recentSamples.length > 1 ? recentSamples[recentSamples.length - 2] : null;
+  if (activeMovement && isIgnitionOffTransition(previous, event)) {
+    violations.push({
+      type: "ENGINE_OFF_DURING_ACTIVE_DISPATCH",
+      severity: "MEDIUM",
+      description: "Ignition switched off while a movement authorisation for this vehicle is in progress.",
+    });
+  }
+
+  return violations;
+}
+
 /**
  * GPS-004/POLICY-002: compares one TelematicsEvent against the vehicle's
  * currently ACTIVE VehicleUsePolicy (if any), plus the unauthorised-movement
@@ -401,6 +468,13 @@ export async function evaluateVehiclePolicyCompliance(
     speedKmh: event.speedKmh ?? null,
   });
   violations = [...violations, ...unauthorisedMovement];
+
+  const stopDwellViolations = await detectStopDwellViolations(tenantId, vehicleId, {
+    recordedAt: event.recordedAt,
+    speedKmh: event.speedKmh ?? null,
+    ignitionOn: event.ignitionOn ?? null,
+  });
+  violations = [...violations, ...stopDwellViolations];
 
   // Always reconciled, even with an empty violations list — that's exactly
   // what auto-clears any previously-open episode when the vehicle no longer
