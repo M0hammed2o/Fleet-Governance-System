@@ -6,7 +6,7 @@ import { VideoCaptureRecorder } from "@/components/video-capture-recorder";
 import type { CapturedVideoMetadata } from "@/lib/media/video-capture-policy";
 import { GateFacialVerification } from "@/components/gate-facial-verification";
 import { humanizeStatus } from "@/lib/format/status-labels";
-import { Button, Card, Input, Select } from "@/components/ui";
+import { Button, Card, Input, Select, BinaryChoice } from "@/components/ui";
 
 interface InspectionItem {
   id: string;
@@ -351,16 +351,48 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
                           </p>
                         )}
                         <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <Select
-                            className="w-auto"
-                            value={input.outcome}
-                            onChange={(e) => setItemInputs((s) => ({ ...s, [item.id]: { ...input, outcome: e.target.value } }))}
+                          <div className="w-[140px]">
+                            <BinaryChoice
+                              name={item.label}
+                              value={input.outcome === "PASS" ? true : input.outcome === "FAIL" ? false : null}
+                              onChange={(ok) =>
+                                setItemInputs((s) => ({ ...s, [item.id]: { ...input, outcome: ok ? "PASS" : "FAIL" } }))
+                              }
+                            />
+                          </div>
+                          {(input.outcome === "NOT_APPLICABLE" || input.outcome === "UNABLE_TO_VERIFY") && (
+                            <span className="text-[11px] font-semibold text-ink-3">{humanizeStatus(input.outcome)}</span>
+                          )}
+                          <button
+                            type="button"
+                            className="text-[11px] font-medium text-ink-3 underline decoration-dotted underline-offset-2 hover:text-ink-2"
+                            onClick={() =>
+                              setItemInputs((s) => ({
+                                ...s,
+                                [item.id]: {
+                                  ...input,
+                                  outcome: input.outcome === "NOT_APPLICABLE" ? "PASS" : "NOT_APPLICABLE",
+                                },
+                              }))
+                            }
                           >
-                            <option value="PASS">Pass</option>
-                            <option value="FAIL">Fail</option>
-                            <option value="NOT_APPLICABLE">Not applicable</option>
-                            <option value="UNABLE_TO_VERIFY">Unable to verify</option>
-                          </Select>
+                            N/A
+                          </button>
+                          <button
+                            type="button"
+                            className="text-[11px] font-medium text-ink-3 underline decoration-dotted underline-offset-2 hover:text-ink-2"
+                            onClick={() =>
+                              setItemInputs((s) => ({
+                                ...s,
+                                [item.id]: {
+                                  ...input,
+                                  outcome: input.outcome === "UNABLE_TO_VERIFY" ? "PASS" : "UNABLE_TO_VERIFY",
+                                },
+                              }))
+                            }
+                          >
+                            Can&apos;t verify
+                          </button>
                           {item.responseType === "READING" && (
                             <Input
                               className="w-24"

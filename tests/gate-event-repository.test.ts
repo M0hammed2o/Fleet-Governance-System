@@ -23,10 +23,12 @@ import {
   ExceptionNotEscalatedError,
   GateEventPreconditionError,
   InspectionItemNotFoundError,
+  EvidenceRequiredError,
 } from "@/lib/repositories/gate-event-repository";
+import { uploadMediaAsset } from "@/lib/repositories/media-asset-repository";
 import { createMovement } from "@/lib/repositories/movement-repository";
 import { InvalidGateEventTransitionError } from "@/lib/gate-events/state-machine";
-import { createTenant, createRole, createUser, createSite, createGate, createDriver, createVehicle } from "./helpers/fixtures";
+import { createTenant, createRole, createUser, createSite, createGate, createDriver, createVehicle, fakeImageBytes } from "./helpers/fixtures";
 
 async function baseSetup() {
   const tenant = await createTenant();
@@ -185,6 +187,32 @@ describe("guided inspection and automatic exception raising", () => {
     await beginVehicleChecks(tenant.id, gateEvent!.id, officer.id);
 
     const tyreItem = tpl.items.find((i) => i.label === "Tyre tread depth")!;
+
+    // Tyre tread depth defaults to ON_PROBLEM evidence (schema default) —
+    // a FAIL outcome requires a photo/video before it's accepted, per the
+    // Pilot V1 evidence policy ("detailed evidence only on problem").
+    await expect(
+      recordInspectionResult({
+        tenantId: tenant.id,
+        gateEventId: gateEvent!.id,
+        actorUserId: officer.id,
+        inspectionItemId: tyreItem.id,
+        outcome: "FAIL",
+        readingValue: "1.0",
+      }),
+    ).rejects.toBeInstanceOf(EvidenceRequiredError);
+
+    const evidence = await uploadMediaAsset({
+      tenantId: tenant.id,
+      actorUserId: officer.id,
+      ownerType: "GATE_EVENT_INSPECTION_ITEM",
+      ownerId: gateEvent!.id,
+      fileName: "tyre-tread.jpg",
+      contentType: "image/jpeg",
+      data: await fakeImageBytes(201),
+      idempotencyKey: crypto.randomUUID(),
+    });
+
     const { result, exception } = (await recordInspectionResult({
       tenantId: tenant.id,
       gateEventId: gateEvent!.id,
@@ -192,6 +220,7 @@ describe("guided inspection and automatic exception raising", () => {
       inspectionItemId: tyreItem.id,
       outcome: "FAIL",
       readingValue: "1.0",
+      evidenceMediaAssetId: evidence.id,
     }))!;
 
     expect(result.outcome).toBe("FAIL");
@@ -201,6 +230,31 @@ describe("guided inspection and automatic exception raising", () => {
 
     const reloaded = await getGateEventInTenant(tenant.id, gateEvent!.id);
     expect(reloaded?.status).toBe("EXCEPTION_RAISED");
+  });
+
+  it("never requires evidence for a routine PASS outcome, even on an ON_PROBLEM-evidence item (Pilot V1: no routine evidence)", async () => {
+    const { tenant, requester, officer, site, gate, driver, vehicle } = await baseSetup();
+    const tpl = await template(tenant.id);
+    await prisma.vehicle.update({ where: { id: vehicle.id }, data: { tyrePositionConfigId: null } });
+    const movement = await approvedMovement(tenant.id, site.id, vehicle.id, driver.id, requester.id);
+    const gateEvent = await startGateEvent({ tenantId: tenant.id, movementAuthorisationId: movement.id, gateId: gate.id, direction: "ENTRY", securityOfficerUserId: officer.id });
+    await prisma.gateEvent.update({ where: { id: gateEvent!.id }, data: { inspectionTemplateId: tpl.id } });
+    await moveToIdentityPending(tenant.id, gateEvent!.id, officer.id);
+    await verifyIdentityForGateEvent(tenant.id, gateEvent!.id, officer.id, "normal-capture");
+    await beginVehicleChecks(tenant.id, gateEvent!.id, officer.id);
+
+    const tyreItem = tpl.items.find((i) => i.label === "Tyre tread depth")!;
+    const { result, exception } = (await recordInspectionResult({
+      tenantId: tenant.id,
+      gateEventId: gateEvent!.id,
+      actorUserId: officer.id,
+      inspectionItemId: tyreItem.id,
+      outcome: "PASS",
+      readingValue: "8.0",
+    }))!;
+
+    expect(result.outcome).toBe("PASS");
+    expect(exception).toBeNull();
   });
 });
 
@@ -243,6 +297,19 @@ describe("exception resolution — hard self-approval rule (not tenant-configura
     await expect(
       resolveException({ tenantId: tenant.id, exceptionId: exception.id, actorUserId: supervisor.id, outcomeAction: "SUPERVISOR_APPROVAL" }),
     ).rejects.toBeInstanceOf(ExceptionNotEscalatedError);
+  });
+
+  it("rejects clearing the vehicle directly while a serious exception sits in SUPERVISOR_REVIEW — clearance must go through resolveException()'s self-approval check, not around it", async () => {
+    const { tenant, officer, supervisor, gateEvent } = await toExceptionRaised();
+    await escalateExceptionToSupervisor(tenant.id, gateEvent.id, supervisor.id);
+
+    await expect(
+      clearGateEvent({ tenantId: tenant.id, gateEventId: gateEvent.id, actorUserId: supervisor.id, reason: "Attempting to skip resolution" }),
+    ).rejects.toBeInstanceOf(InvalidGateEventTransitionError);
+    // Also true for the officer who raised it (would be a self-approval bypass on top of the state bypass).
+    await expect(
+      clearGateEvent({ tenantId: tenant.id, gateEventId: gateEvent.id, actorUserId: officer.id, reason: "Attempting to skip resolution" }),
+    ).rejects.toBeInstanceOf(InvalidGateEventTransitionError);
   });
 
   it("allows a different (supervisor) user to resolve after escalation, returning the gate event to VEHICLE_CHECKS_IN_PROGRESS on a continue outcome", async () => {

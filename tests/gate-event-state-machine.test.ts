@@ -31,7 +31,7 @@ const EXPECTED_VALID: Record<GateEventStatus, GateEventStatus[]> = {
   IDENTITY_VERIFIED: ["VEHICLE_CHECKS_IN_PROGRESS", "CANCELLED"],
   VEHICLE_CHECKS_IN_PROGRESS: ["EXCEPTION_RAISED", "CLEARED", "DENIED", "CANCELLED"],
   EXCEPTION_RAISED: ["SUPERVISOR_REVIEW", "VEHICLE_CHECKS_IN_PROGRESS", "CANCELLED"],
-  SUPERVISOR_REVIEW: ["VEHICLE_CHECKS_IN_PROGRESS", "CLEARED", "DENIED", "CANCELLED"],
+  SUPERVISOR_REVIEW: ["VEHICLE_CHECKS_IN_PROGRESS", "DENIED", "CANCELLED"],
   CLEARED: ["COMPLETED"],
   DENIED: ["COMPLETED"],
   CANCELLED: [],
@@ -78,6 +78,10 @@ describe("gate event state machine — documented flows", () => {
 
   it("allows a non-serious exception to resolve directly back to checks without supervisor review", () => {
     expect(isValidGateEventTransition("EXCEPTION_RAISED", "VEHICLE_CHECKS_IN_PROGRESS")).toBe(true);
+  });
+
+  it("rejects clearing a vehicle directly from SUPERVISOR_REVIEW — a serious exception must resolve back to VEHICLE_CHECKS_IN_PROGRESS first, so resolveException()'s self-approval check always runs", () => {
+    expect(isValidGateEventTransition("SUPERVISOR_REVIEW", "CLEARED")).toBe(false);
   });
 
   it("allows cancellation from every in-flight (non-terminal, non-decided) state", () => {

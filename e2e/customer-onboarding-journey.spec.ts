@@ -464,6 +464,14 @@ test.describe.serial("customer onboarding journey — a fresh tenant's full V1 l
       const items: Array<{ id: string; label: string }> = gateEvent.inspectionTemplate.items;
       const byLabel = new Map(items.map((i) => [i.label, i.id]));
 
+      // Pilot V1 acceptance: a healthy departure only presents what's
+      // currently due (all 3 items here are EVERY_MOVEMENT/BOTH-direction),
+      // never the template's full historical item set — the guided flow
+      // must stay bounded, not balloon into an exhaustive checklist.
+      const dueInspectionItems: Array<{ item: { id: string } }> = gateEvent.dueInspectionItems;
+      expect(dueInspectionItems).toHaveLength(items.length);
+      expect(new Set(dueInspectionItems.map((entry) => entry.item.id))).toEqual(new Set(items.map((i) => i.id)));
+
       for (const [label, readingValue, readingUnit] of [
         ["Odometer reading", "15000", "km"],
         ["Fuel level", "90", "%"],

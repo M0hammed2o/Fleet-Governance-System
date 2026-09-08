@@ -41,7 +41,14 @@ const VALID_TRANSITIONS: Record<GateEventStatus, GateEventStatus[]> = {
   IDENTITY_VERIFIED: ["VEHICLE_CHECKS_IN_PROGRESS", "CANCELLED"],
   VEHICLE_CHECKS_IN_PROGRESS: ["EXCEPTION_RAISED", "CLEARED", "DENIED", "CANCELLED"],
   EXCEPTION_RAISED: ["SUPERVISOR_REVIEW", "VEHICLE_CHECKS_IN_PROGRESS", "CANCELLED"],
-  SUPERVISOR_REVIEW: ["VEHICLE_CHECKS_IN_PROGRESS", "CLEARED", "DENIED", "CANCELLED"],
+  // CLEARED is deliberately NOT reachable directly from here: a serious
+  // exception must resolve back through VEHICLE_CHECKS_IN_PROGRESS (via
+  // resolveException()'s self-approval check) before a clearance decision
+  // can be made — otherwise clearGateEvent()'s own precondition (vehicle
+  // lockout only) would be the sole guard against clearing a vehicle with
+  // an unresolved, supervisor-escalated exception. See
+  // gate-event-repository.ts's resolveException() doc comment.
+  SUPERVISOR_REVIEW: ["VEHICLE_CHECKS_IN_PROGRESS", "DENIED", "CANCELLED"],
   CLEARED: ["COMPLETED"],
   DENIED: ["COMPLETED"],
   CANCELLED: [],
