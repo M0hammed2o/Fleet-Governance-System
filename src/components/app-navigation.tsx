@@ -54,6 +54,7 @@ const NAV_STRUCTURE: NavEntry[] = [
   {
     label: "Tracker",
     items: [
+      { label: "Fleet map", href: "/admin/fleet-map", permission: ["telematics", "VIEW"] },
       { label: "Tracker provider", href: "/admin/tracker-configuration", permission: ["telematics", "VIEW"] },
       { label: "Geofences", href: "/admin/geofences", permission: ["telematics", "VIEW"] },
     ],
