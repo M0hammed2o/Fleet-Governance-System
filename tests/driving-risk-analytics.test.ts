@@ -111,44 +111,4 @@ describe("Phase 5: Driving Risk indicators — built from raw TelematicsEvent sa
     expect(indicators[0].subjectId).toBe(fixture.vehicle.id);
   });
 
-  it("flags unauthorised movement when a vehicle is tracked in motion with no covering movement authorisation window", async () => {
-    const { tenant, user } = await makeAnalyticsManagerSession();
-    const now = new Date("2026-09-04T12:00:00Z");
-    const fixture = await createOperationalAnalyticsFixture(tenant, user.id, new Date(now.getTime() - 60_000));
-    // The fixture's own movement/gateEvent is ENTRY-only, so no EXIT leg exists — no authorised window at all for this vehicle.
-
-    await telematicsSample({ tenantId: tenant.id, vehicleId: fixture.vehicle.id, recordedAt: now, speedKmh: 40 });
-
-    await calculateAnalyticsForTenant(tenant.id, now);
-    const indicators = await prisma.analyticsIndicator.findMany({ where: { tenantId: tenant.id, ruleCode: "UNAUTHORISED_MOVEMENT" } });
-    expect(indicators).toHaveLength(1);
-    const supportingRecords = indicators[0].supportingRecords as Array<{ summary: string }>;
-    expect(supportingRecords[0].summary).toMatch(/no in-progress or completed movement authorisation/);
-  });
-
-  it("does not flag movement that falls within an authorised EXIT-to-ENTRY movement window", async () => {
-    const { tenant, user } = await makeAnalyticsManagerSession();
-    const now = new Date("2026-09-05T12:00:00Z");
-    const fixture = await createOperationalAnalyticsFixture(tenant, user.id, new Date(now.getTime() - 5 * 60 * 60_000));
-    // The fixture pre-creates one ENTRY-direction completed gate event, which would otherwise
-    // predate the EXIT leg below and invert the computed authorised window — remove it first.
-    await prisma.gateEvent.delete({ where: { id: fixture.gateEvent.id } });
-
-    const exitAt = new Date(now.getTime() - 4 * 60 * 60_000);
-    await prisma.gateEvent.create({
-      data: {
-        tenantId: tenant.id, siteId: fixture.site.id, gateId: fixture.gate.id, direction: "EXIT",
-        vehicleId: fixture.vehicle.id, driverId: fixture.driver.id, movementAuthorisationId: fixture.movement.id,
-        securityOfficerUserId: user.id, status: "COMPLETED", startedAt: new Date(exitAt.getTime() - 60_000), completedAt: exitAt,
-        decision: "CLEARED", decisionByUserId: user.id, decisionAt: exitAt,
-      },
-    });
-    await prisma.movementAuthorisation.update({ where: { id: fixture.movement.id }, data: { status: "IN_PROGRESS" } });
-
-    // Movement sample 2 hours after the EXIT leg, before any return — within the open (IN_PROGRESS) authorised window.
-    await telematicsSample({ tenantId: tenant.id, vehicleId: fixture.vehicle.id, recordedAt: new Date(exitAt.getTime() + 2 * 60 * 60_000), speedKmh: 40 });
-
-    await calculateAnalyticsForTenant(tenant.id, now);
-    expect(await prisma.analyticsIndicator.count({ where: { tenantId: tenant.id, ruleCode: "UNAUTHORISED_MOVEMENT" } })).toBe(0);
-  });
 });

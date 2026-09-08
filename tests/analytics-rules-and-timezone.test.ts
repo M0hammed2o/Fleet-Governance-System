@@ -44,10 +44,10 @@ describe("versioned analytics rule configuration", () => {
     const tenant = await createTenant("Analytics defaults");
     await Promise.all([ensureDefaultAnalyticsRules(tenant.id), ensureDefaultAnalyticsRules(tenant.id), ensureDefaultAnalyticsRules(tenant.id)]);
     const rules = await prisma.analyticsRule.findMany({ where: { tenantId: tenant.id, supersededAt: null } });
-    expect(rules).toHaveLength(16);
+    expect(rules).toHaveLength(15);
     expect(rules.every((rule) => rule.configuredByUserId === null)).toBe(true);
     expect(rules.find((rule) => rule.code === "SUDDEN_EXCEPTION_INCREASE")?.minimumSampleSize).toBe(3);
-    expect(rules.map((rule) => rule.code)).toEqual(expect.arrayContaining(["SPEEDING", "EXCESSIVE_IDLING", "AFTER_HOURS_DRIVING_ACTIVITY", "UNAUTHORISED_MOVEMENT"]));
+    expect(rules.map((rule) => rule.code)).toEqual(expect.arrayContaining(["SPEEDING", "EXCESSIVE_IDLING", "AFTER_HOURS_DRIVING_ACTIVITY"]));
   });
 
   it("creates a new immutable version, records the actor, and preserves the old version", async () => {

@@ -118,7 +118,7 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
   const maximumDays = Math.max(...rules.map((rule) => rule.evaluationPeriodDays + (rule.baselinePeriodDays ?? 0)), 1);
   const historyStart = subtractTenantCalendarDays(evaluationEnd, maximumDays, timezone);
   const lateReturnToleranceMs = (await getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES)) * 60_000;
-  const [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles, telematicsSamples, movementWindows] = await Promise.all([
+  const [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles, telematicsSamples] = await Promise.all([
     prisma.exception.findMany({
       where: { tenantId, raisedAt: { gte: historyStart, lt: evaluationEnd } },
       select: {
@@ -191,23 +191,9 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
       orderBy: [{ vehicleId: "asc" }, { recordedAt: "asc" }],
       take: QUERY_ROW_LIMIT + 1,
     }),
-    // Phase 5 (UNAUTHORISED_MOVEMENT): the authorised window per movement is
-    // [first completed EXIT gate event, last completed ENTRY gate event] —
-    // same "gate events are the real bounds, not the request timestamps"
-    // pattern already used by UNUSUALLY_LONG_MOVEMENTS above. An IN_PROGRESS
-    // movement with no return leg yet is still open-ended at evaluationEnd.
-    prisma.movementAuthorisation.findMany({
-      where: { tenantId, status: { in: ["IN_PROGRESS", "COMPLETED"] }, gateEvents: { some: { completedAt: { not: null } } } },
-      select: {
-        vehicleId: true,
-        status: true,
-        gateEvents: { where: { completedAt: { not: null } }, select: { completedAt: true, direction: true }, orderBy: { completedAt: "asc" } },
-      },
-      take: QUERY_ROW_LIMIT + 1,
-    }),
   ]);
 
-  const truncated = [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles, telematicsSamples, movementWindows].some((rows) => rows.length > QUERY_ROW_LIMIT);
+  const truncated = [exceptions, failures, completedGateEvents, completedMovements, discrepancies, vehicles, telematicsSamples].some((rows) => rows.length > QUERY_ROW_LIMIT);
   const clippedExceptions = exceptions.slice(0, QUERY_ROW_LIMIT);
   const clippedFailures = failures.slice(0, QUERY_ROW_LIMIT);
   const clippedGateEvents = completedGateEvents.slice(0, QUERY_ROW_LIMIT);
@@ -215,26 +201,6 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
   const clippedDiscrepancies = discrepancies.slice(0, QUERY_ROW_LIMIT);
   const clippedVehicles = vehicles.slice(0, QUERY_ROW_LIMIT);
   const clippedTelematicsSamples = telematicsSamples.slice(0, QUERY_ROW_LIMIT);
-  const clippedMovementWindows = movementWindows.slice(0, QUERY_ROW_LIMIT);
-
-  // Per-vehicle list of [start, end] windows during which movement is
-  // authorised, built once and reused by UNAUTHORISED_MOVEMENT below.
-  const authorisedWindowsByVehicle = new Map<string, Array<{ start: number; end: number }>>();
-  for (const movement of clippedMovementWindows) {
-    const exit = movement.gateEvents.find((e) => e.direction === "EXIT")?.completedAt;
-    if (!exit) continue;
-    const lastEntry = [...movement.gateEvents].reverse().find((e) => e.direction === "ENTRY")?.completedAt;
-    const end = lastEntry ?? (movement.status === "IN_PROGRESS" ? evaluationEnd : movement.gateEvents.at(-1)!.completedAt!);
-    const list = authorisedWindowsByVehicle.get(movement.vehicleId) ?? [];
-    list.push({ start: exit.getTime(), end: end!.getTime() });
-    authorisedWindowsByVehicle.set(movement.vehicleId, list);
-  }
-  function isAuthorisedMovement(vehicleId: string, at: Date): boolean {
-    const windows = authorisedWindowsByVehicle.get(vehicleId);
-    if (!windows) return false;
-    const t = at.getTime();
-    return windows.some((w) => t >= w.start && t <= w.end);
-  }
 
   const candidates: Candidate[] = [];
 
@@ -419,9 +385,19 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
     // as harsh — "unsupported provider capabilities must render as
     // unavailable... never inferred". "Unexpected stop" is Phase 6's own
     // dedicated scope (configurable dwell rules) — not duplicated here.
-    // None of the four signals below ever characterise the driver as
-    // negligent; every explanation states the observed reading and
-    // configured threshold only.
+    // "Unauthorised movement" is also deliberately NOT a rule code here — an
+    // earlier version of this change added one, without first finding that
+    // lib/repositories/telematics-repository.ts's evaluateVehiclePolicyCompliance()
+    // already raises/escalates/auto-clears a real per-vehicle Exception
+    // (violationType "UNAUTHORISED_MOVEMENT") on every live tracker sync,
+    // which the pre-existing REPEATED_VEHICLE_EXCEPTIONS rule above already
+    // aggregates into a governance-review pattern. A second, disconnected
+    // batch-only indicator with no resolution/escalation lifecycle would
+    // have duplicated and could have drifted from that real signal — removed
+    // once found; see project memory for the full correction.
+    // None of the signals below ever characterise the driver as negligent;
+    // every explanation states the observed reading and configured
+    // threshold only.
     const samplesInPeriod = clippedTelematicsSamples.filter((s) => within(s.recordedAt, periodStart, evaluationEnd));
     const telematicsQuality = worstDataQuality([
       truncated ? "INCOMPLETE" : "COMPLETE",
@@ -496,17 +472,6 @@ async function buildCandidates(tenantId: string, rules: AnalyticsRule[], evaluat
       candidates.push(...candidateForGroups({ rule, groups: groupEntries(entries), subjectType: "VEHICLE", title: "Repeated driving activity outside expected operating hours requires review", periodStart, periodEnd: evaluationEnd, condition: `tracked movement occurred outside ${start}–${end} in the tenant time zone`, quality: telematicsQuality }));
     }
 
-    if (rule.code === "UNAUTHORISED_MOVEMENT") {
-      const entries = samplesInPeriod
-        .filter((s) => s.speedKmh !== null && s.speedKmh > 5 && !isAuthorisedMovement(s.vehicleId, s.recordedAt))
-        .map((s): GroupEntry => ({
-          id: s.vehicleId,
-          label: s.vehicle.registrationNumber,
-          occurredAt: s.recordedAt,
-          record: { type: "TELEMATICS_EVENT", id: s.id, occurredAt: s.recordedAt.toISOString(), summary: `Vehicle in motion (${s.speedKmh!.toFixed(0)} km/h) with no in-progress or completed movement authorisation covering this time` },
-        }));
-      candidates.push(...candidateForGroups({ rule, groups: groupEntries(entries), subjectType: "VEHICLE", title: "Unauthorised movement requires review", periodStart, periodEnd: evaluationEnd, condition: "tracked movement occurred outside any authorised movement window", quality: telematicsQuality }));
-    }
   }
 
   return { candidates, dataQuality: worstDataQuality([truncated ? "INCOMPLETE" : "COMPLETE", ...candidates.map((candidate) => candidate.dataQuality)]), localEvaluationDate: localDateKey(new Date(evaluationEnd.getTime() - 1), timezone) };

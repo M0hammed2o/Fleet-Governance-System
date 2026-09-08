@@ -179,16 +179,6 @@ export const DEFAULT_ANALYTICS_RULES: readonly DefaultAnalyticsRule[] = [
     severity: "MEDIUM",
     cooldownDays: 3,
   },
-  {
-    code: "UNAUTHORISED_MOVEMENT",
-    label: "Unauthorised movement",
-    description: "Finds tracked vehicle movement with no in-progress or completed movement authorisation covering that time.",
-    evaluationPeriodDays: 14,
-    minimumOccurrenceCount: 1,
-    minimumSampleSize: 1,
-    severity: "HIGH",
-    cooldownDays: 1,
-  },
 ] as const;
 
 export class AnalyticsRuleNotFoundError extends Error {
