@@ -15,6 +15,14 @@ interface InspectionItem {
   responseType: "CHECK" | "READING" | "TEXT";
   unit: string | null;
   isRequired: boolean;
+  evidenceRequirement: "NEVER" | "ON_PROBLEM" | "ALWAYS";
+}
+
+interface DueInspectionItemEntry {
+  item: InspectionItem;
+  due: boolean;
+  lastCompletedAt: string | null;
+  nextDueAt: string | null;
 }
 
 interface InspectionResult {
@@ -51,6 +59,11 @@ interface GateEventDetail {
   site: { name: string };
   movementAuthorisation: { referenceCode: string; approvedCargoSummary: string | null; destination: string | null };
   inspectionTemplate: { items: InspectionItem[] } | null;
+  // The subset of inspectionTemplate.items actually due for this vehicle on
+  // this leg right now (direction + cadence applied server-side) — see
+  // inspection-cadence-repository.ts. The officer only ever sees this, not
+  // every item the template has ever defined.
+  dueInspectionItems: DueInspectionItemEntry[];
   inspectionResults: InspectionResult[];
   exceptions: ExceptionRow[];
 }
@@ -201,9 +214,8 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
     });
   }
 
-  const sections = event.inspectionTemplate
-    ? Array.from(new Set(event.inspectionTemplate.items.map((i) => i.section)))
-    : [];
+  const dueItems = event.dueInspectionItems ?? [];
+  const sections = Array.from(new Set(dueItems.map((entry) => entry.item.section)));
 
   return (
     <main className="min-h-screen bg-canvas p-6">
@@ -309,11 +321,14 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
 
         {event.status === "VEHICLE_CHECKS_IN_PROGRESS" && event.inspectionTemplate && (
           <div className="space-y-4">
+            {dueItems.length === 0 && (
+              <Card><p className="text-[13px] text-ink-2">Nothing is due for this vehicle on this leg right now.</p></Card>
+            )}
             {sections.map((section) => (
               <Card key={section}>
                 <h3 className="mb-3 text-[13px] font-semibold text-ink">{SECTION_LABELS[section] ?? section}</h3>
                 <div className="space-y-3">
-                  {event.inspectionTemplate!.items.filter((i) => i.section === section).map((item) => {
+                  {dueItems.filter((entry) => entry.item.section === section).map(({ item, lastCompletedAt, nextDueAt }) => {
                     const existing = resultByItemId.get(item.id);
                     const input = itemInput(item.id);
                     return (
@@ -328,6 +343,13 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
                             </span>
                           )}
                         </div>
+                        {(lastCompletedAt || nextDueAt) && (
+                          <p className="mt-0.5 text-[11px] text-ink-3">
+                            {lastCompletedAt && `Last completed ${new Date(lastCompletedAt).toLocaleDateString()}`}
+                            {lastCompletedAt && nextDueAt && " · "}
+                            {nextDueAt && `Next due ${new Date(nextDueAt).toLocaleDateString()}`}
+                          </p>
+                        )}
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <Select
                             className="w-auto"
@@ -361,6 +383,9 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
                             {uploadingItemId === item.id ? "Uploading…" : "Save"}
                           </Button>
                         </div>
+                        {(item.evidenceRequirement === "ALWAYS" || (item.evidenceRequirement === "ON_PROBLEM" && input.outcome === "FAIL")) && (
+                          <p className="mt-2 text-[11px] font-semibold text-warn-dark">Evidence required for this outcome</p>
+                        )}
                         <div className="mt-2 flex items-center gap-2">
                           <input
                             type="file"

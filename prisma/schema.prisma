@@ -1634,6 +1634,47 @@ enum InspectionResponseType {
   TEXT
 }
 
+// Which gate-event direction(s) an item is even eligible to appear on —
+// Pilot V1 requirement: a departure-only check (e.g. tyre visual check)
+// must never be asked on return, and vice versa. BOTH is the pre-existing
+// behaviour (every item shown on every direction) and is the default so
+// existing templates are unaffected until a tenant configures otherwise.
+enum InspectionItemDirection {
+  BOTH
+  DEPARTURE
+  RETURN
+}
+
+// How often an eligible (direction-matched) item is actually due, not just
+// eligible. EVERY_MOVEMENT preserves pre-existing behaviour (always due) and
+// is the default. TIME_INTERVAL/DISTANCE_INTERVAL/TIME_OR_DISTANCE_INTERVAL
+// consult InspectionItem.cadenceIntervalDays / cadenceIntervalKm against the
+// vehicle's last completion of that specific item (see
+// inspection-cadence-repository.ts) — never against the InspectionTemplate as
+// a whole, since different items on the same template legitimately have
+// different cadences (e.g. "tyre visual check" every departure vs "full tyre
+// check" every 7 days, both TYRES_WHEELS section, same template).
+enum InspectionCadenceType {
+  EVERY_MOVEMENT
+  TIME_INTERVAL
+  DISTANCE_INTERVAL
+  TIME_OR_DISTANCE_INTERVAL
+}
+
+// Governs whether recordInspectionResult() requires evidenceMediaAssetId to
+// be present — Pilot V1 requirement: never require routine video/photo
+// evidence by default; only when a problem is reported, a fixed tenant
+// policy demands it regardless of outcome (e.g. a regulator-mandated
+// photograph), or an audit rule needs it. ALWAYS covers both the
+// policy-required and audit-rule-required cases — this schema does not
+// distinguish them further because nothing downstream currently needs to
+// (both mean "evidence is mandatory on this item, every time").
+enum InspectionEvidenceRequirement {
+  NEVER
+  ON_PROBLEM
+  ALWAYS
+}
+
 enum ExceptionSeverity {
   LOW
   MEDIUM
@@ -1666,6 +1707,25 @@ model InspectionItem {
   // here doesn't automatically raise a formal exception (still recorded).
   defaultExceptionSeverity         ExceptionSeverity?
   requiresSupervisorApprovalOnFail Boolean            @default(false)
+
+  // Scheduling/cadence — see InspectionItemDirection/InspectionCadenceType
+  // doc comments. Defaults reproduce pre-existing behaviour exactly (shown on
+  // every direction, every movement) so existing templates need no migration
+  // to keep working; a tenant opts specific items into a narrower cadence via
+  // the inspection-templates admin screen.
+  direction              InspectionItemDirection @default(BOTH)
+  cadenceType            InspectionCadenceType   @default(EVERY_MOVEMENT)
+  cadenceIntervalDays    Int?
+  cadenceIntervalKm      Int?
+  evidenceRequirement    InspectionEvidenceRequirement @default(ON_PROBLEM)
+  // Informational only ("Typically performed by: Fleet Manager (periodic)")
+  // — deliberately NOT a new enforcement layer. Who may actually submit a
+  // result is still governed by the existing gateEvent:EDIT permission at
+  // the whole-gate-event level; adding real per-item RBAC would need every
+  // submission path to look up and check a second permission, which is a
+  // materially bigger change than this pass's scope. Flagged rather than
+  // silently built as if it were enforced.
+  performedByRoleHint    String?
 
   results                     GateEventInspectionItem[]
   reconciliationDiscrepancies ReconciliationDiscrepancy[]
@@ -1773,6 +1833,16 @@ model GateEventInspectionItem {
   readingValue String?
   readingUnit  String?
   comment      String?
+
+  // Snapshot of the vehicle's odometer at the moment this item was
+  // completed — not a reference to look up later, since the vehicle's own
+  // odometerReading keeps moving. DISTANCE_INTERVAL/TIME_OR_DISTANCE_INTERVAL
+  // cadence (inspection-cadence-repository.ts) compares the vehicle's
+  // *current* odometer against this snapshot from the item's last
+  // completion, so distance-based due calculation never has to cross-
+  // reference a separate "Odometer" reading item within the same gate event.
+  // Null when the vehicle has no odometer reading at completion time.
+  vehicleOdometerAtCompletion Int?
 
   exceptionSeverity          ExceptionSeverity?
   supervisorApprovalRequired Boolean            @default(false)

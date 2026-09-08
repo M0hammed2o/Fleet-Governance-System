@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
-import type { VehicleCategory, InspectionSection, InspectionResponseType, ExceptionSeverity } from "@/generated/prisma/client";
+import type { VehicleCategory, InspectionSection, InspectionResponseType, ExceptionSeverity, InspectionItemDirection, InspectionCadenceType, InspectionEvidenceRequirement } from "@/generated/prisma/client";
 
 export async function listInspectionTemplatesInTenant(tenantId: string, options: { activeOnly?: boolean } = {}) {
   return prisma.inspectionTemplate.findMany({
@@ -51,6 +51,15 @@ export interface InspectionItemInput {
   isRequired?: boolean;
   defaultExceptionSeverity?: ExceptionSeverity | null;
   requiresSupervisorApprovalOnFail?: boolean;
+  /** Which gate-event direction(s) this item is eligible for. Default BOTH. */
+  direction?: InspectionItemDirection;
+  /** How often, within eligible movements, this item is actually due. Default EVERY_MOVEMENT. */
+  cadenceType?: InspectionCadenceType;
+  cadenceIntervalDays?: number | null;
+  cadenceIntervalKm?: number | null;
+  /** When evidence is mandatory. Default ON_PROBLEM (never routine). */
+  evidenceRequirement?: InspectionEvidenceRequirement;
+  performedByRoleHint?: string | null;
 }
 
 export interface CreateInspectionTemplateInput {
@@ -99,6 +108,12 @@ export async function createInspectionTemplate(input: CreateInspectionTemplateIn
         isRequired: item.isRequired ?? true,
         defaultExceptionSeverity: item.defaultExceptionSeverity ?? null,
         requiresSupervisorApprovalOnFail: item.requiresSupervisorApprovalOnFail ?? false,
+        direction: item.direction ?? "BOTH",
+        cadenceType: item.cadenceType ?? "EVERY_MOVEMENT",
+        cadenceIntervalDays: item.cadenceIntervalDays ?? null,
+        cadenceIntervalKm: item.cadenceIntervalKm ?? null,
+        evidenceRequirement: item.evidenceRequirement ?? "ON_PROBLEM",
+        performedByRoleHint: item.performedByRoleHint ?? null,
       })),
     });
     const items = await tx.inspectionItem.findMany({ where: { templateId: created.id }, orderBy: { sortOrder: "asc" } });
@@ -163,6 +178,12 @@ export async function createNewTemplateVersion(
         isRequired: item.isRequired ?? true,
         defaultExceptionSeverity: item.defaultExceptionSeverity ?? null,
         requiresSupervisorApprovalOnFail: item.requiresSupervisorApprovalOnFail ?? false,
+        direction: item.direction ?? "BOTH",
+        cadenceType: item.cadenceType ?? "EVERY_MOVEMENT",
+        cadenceIntervalDays: item.cadenceIntervalDays ?? null,
+        cadenceIntervalKm: item.cadenceIntervalKm ?? null,
+        evidenceRequirement: item.evidenceRequirement ?? "ON_PROBLEM",
+        performedByRoleHint: item.performedByRoleHint ?? null,
       })),
     });
     await tx.inspectionTemplate.update({ where: { id: previous.id }, data: { isActive: false } });

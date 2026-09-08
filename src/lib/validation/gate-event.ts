@@ -78,16 +78,43 @@ export const inspectionSectionSchema = z.enum([
 
 export const inspectionResponseTypeSchema = z.enum(["CHECK", "READING", "TEXT"]);
 
-export const inspectionItemInputSchema = z.object({
-  section: inspectionSectionSchema,
-  label: z.string().trim().min(1).max(200),
-  description: z.string().trim().max(500).optional(),
-  responseType: inspectionResponseTypeSchema.optional(),
-  unit: z.string().trim().max(50).optional(),
-  isRequired: z.boolean().optional(),
-  defaultExceptionSeverity: exceptionSeveritySchema.optional(),
-  requiresSupervisorApprovalOnFail: z.boolean().optional(),
-});
+export const inspectionItemDirectionSchema = z.enum(["BOTH", "DEPARTURE", "RETURN"]);
+export const inspectionCadenceTypeSchema = z.enum(["EVERY_MOVEMENT", "TIME_INTERVAL", "DISTANCE_INTERVAL", "TIME_OR_DISTANCE_INTERVAL"]);
+export const inspectionEvidenceRequirementSchema = z.enum(["NEVER", "ON_PROBLEM", "ALWAYS"]);
+
+export const inspectionItemInputSchema = z
+  .object({
+    section: inspectionSectionSchema,
+    label: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(500).optional(),
+    responseType: inspectionResponseTypeSchema.optional(),
+    unit: z.string().trim().max(50).optional(),
+    isRequired: z.boolean().optional(),
+    defaultExceptionSeverity: exceptionSeveritySchema.optional(),
+    requiresSupervisorApprovalOnFail: z.boolean().optional(),
+    direction: inspectionItemDirectionSchema.optional(),
+    cadenceType: inspectionCadenceTypeSchema.optional(),
+    cadenceIntervalDays: z.number().int().min(1).max(3650).optional(),
+    cadenceIntervalKm: z.number().int().min(1).max(2_000_000).optional(),
+    evidenceRequirement: inspectionEvidenceRequirementSchema.optional(),
+    performedByRoleHint: z.string().trim().max(200).optional(),
+  })
+  // A cadence that references a unit (days/km) without setting it is a
+  // configuration mistake, not something to silently ignore — the interval
+  // would otherwise be a no-op (the field stays null and that half of the
+  // due calculation never fires).
+  .refine((item) => item.cadenceType !== "TIME_INTERVAL" || item.cadenceIntervalDays != null, {
+    message: "cadenceIntervalDays is required when cadenceType is TIME_INTERVAL",
+    path: ["cadenceIntervalDays"],
+  })
+  .refine((item) => item.cadenceType !== "DISTANCE_INTERVAL" || item.cadenceIntervalKm != null, {
+    message: "cadenceIntervalKm is required when cadenceType is DISTANCE_INTERVAL",
+    path: ["cadenceIntervalKm"],
+  })
+  .refine((item) => item.cadenceType !== "TIME_OR_DISTANCE_INTERVAL" || item.cadenceIntervalDays != null || item.cadenceIntervalKm != null, {
+    message: "At least one of cadenceIntervalDays/cadenceIntervalKm is required when cadenceType is TIME_OR_DISTANCE_INTERVAL",
+    path: ["cadenceIntervalDays"],
+  });
 
 export const vehicleCategorySchema = z.enum([
   "PASSENGER",

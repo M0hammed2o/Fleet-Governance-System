@@ -10,6 +10,7 @@ import {
 import { isDriverAvailableForMovement } from "@/lib/repositories/driver-repository";
 import { isVehicleAvailableForMovement } from "@/lib/repositories/vehicle-repository";
 import { getActiveTemplateForCategory } from "@/lib/repositories/inspection-template-repository";
+import { getDueInspectionItemsForGateEvent } from "@/lib/repositories/inspection-cadence-repository";
 import { startMovement, completeMovement } from "@/lib/repositories/movement-repository";
 import { buildReconciliation, ReconciliationNotReadyError } from "@/lib/repositories/reconciliation-repository";
 import type { FacialVerificationProvider } from "@/lib/facial-verification/provider";
@@ -107,6 +108,12 @@ export class EvidenceMediaAssetNotFoundError extends Error {
   constructor() {
     super("The referenced evidence media asset was not found for this gate event.");
     this.name = "EvidenceMediaAssetNotFoundError";
+  }
+}
+export class EvidenceRequiredError extends Error {
+  constructor(itemLabel: string) {
+    super(`Evidence is required for "${itemLabel}" on this outcome — attach a photo/video before submitting.`);
+    this.name = "EvidenceRequiredError";
   }
 }
 /**
@@ -700,6 +707,14 @@ export async function recordInspectionResult(input: RecordInspectionResultInput)
   }
 
   const isFail = input.outcome === "FAIL";
+
+  // Pilot V1: never require routine evidence. ALWAYS means a fixed
+  // policy/audit-rule requirement (see InspectionEvidenceRequirement's doc
+  // comment); ON_PROBLEM only kicks in once a problem is actually reported.
+  const evidenceRequired = item.evidenceRequirement === "ALWAYS" || (item.evidenceRequirement === "ON_PROBLEM" && isFail);
+  if (evidenceRequired && !input.evidenceMediaAssetId) throw new EvidenceRequiredError(item.label);
+
+  const vehicleForOdometer = await prisma.vehicle.findFirst({ where: tenantWhere(input.tenantId, { id: gateEvent.vehicleId }) });
   const severity: ExceptionSeverity | null = isFail ? (item.defaultExceptionSeverity ?? "MEDIUM") : null;
   const requiresSupervisorApproval =
     isFail && (item.requiresSupervisorApprovalOnFail || severity === "HIGH" || severity === "CRITICAL");
@@ -712,6 +727,7 @@ export async function recordInspectionResult(input: RecordInspectionResultInput)
       readingUnit: input.readingUnit ?? null,
       comment: input.comment ?? null,
       evidenceMediaAssetId: input.evidenceMediaAssetId ?? null,
+      vehicleOdometerAtCompletion: vehicleForOdometer?.odometerReading ?? null,
       exceptionSeverity: severity,
       supervisorApprovalRequired: requiresSupervisorApproval,
       recordedByUserId: input.actorUserId,
@@ -726,6 +742,7 @@ export async function recordInspectionResult(input: RecordInspectionResultInput)
       readingUnit: input.readingUnit ?? null,
       comment: input.comment ?? null,
       evidenceMediaAssetId: input.evidenceMediaAssetId ?? null,
+      vehicleOdometerAtCompletion: vehicleForOdometer?.odometerReading ?? null,
       exceptionSeverity: severity,
       supervisorApprovalRequired: requiresSupervisorApproval,
       recordedByUserId: input.actorUserId,
@@ -1031,7 +1048,7 @@ export async function listGateEventsInTenant(tenantId: string, options: ListGate
 }
 
 export async function getGateEventInTenant(tenantId: string, gateEventId: string) {
-  return prisma.gateEvent.findFirst({
+  const gateEvent = await prisma.gateEvent.findFirst({
     where: tenantWhere(tenantId, { id: gateEventId }),
     include: {
       vehicle: true,
@@ -1047,4 +1064,16 @@ export async function getGateEventInTenant(tenantId: string, gateEventId: string
       exceptions: { include: { raisedBy: true, resolvedBy: true, exceptionType: true }, orderBy: { raisedAt: "desc" } },
     },
   });
+  if (!gateEvent) return null;
+
+  // Pilot V1 scheduling requirement: the officer is shown only what's due
+  // for this vehicle on this leg (direction + cadence), not every item the
+  // template has ever defined — see inspection-cadence-repository.ts.
+  // inspectionTemplate.items above is left as the full set (audit/config
+  // views elsewhere may still want it); this is the additive due-only view.
+  const dueInspectionItems = gateEvent.inspectionTemplateId
+    ? await getDueInspectionItemsForGateEvent(tenantId, gateEvent.vehicleId, gateEvent.direction)
+    : [];
+
+  return { ...gateEvent, dueInspectionItems };
 }

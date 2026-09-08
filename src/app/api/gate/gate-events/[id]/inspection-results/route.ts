@@ -5,6 +5,7 @@ import {
   GateEventPreconditionError,
   InspectionItemNotFoundError,
   EvidenceMediaAssetNotFoundError,
+  EvidenceRequiredError,
 } from "@/lib/repositories/gate-event-repository";
 import { recordInspectionResultSchema } from "@/lib/validation/gate-event";
 
@@ -28,6 +29,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (err instanceof GateEventPreconditionError) return apiErrorResponse(new ApiError(409, err.message));
     if (err instanceof InspectionItemNotFoundError) return apiErrorResponse(new ApiError(404, err.message));
     if (err instanceof EvidenceMediaAssetNotFoundError) return apiErrorResponse(new ApiError(404, err.message));
+    if (err instanceof EvidenceRequiredError) return apiErrorResponse(new ApiError(422, err.message));
     return apiErrorResponse(err);
   }
 }

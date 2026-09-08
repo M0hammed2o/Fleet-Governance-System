@@ -31,6 +31,7 @@ const NAV_STRUCTURE: NavEntry[] = [
     label: "Fleet",
     items: [
       { label: "Vehicles", href: "/admin/vehicles", permission: ["vehicle", "VIEW"] },
+      { label: "Inspection schedules", href: "/admin/inspection-templates", permission: ["inspectionTemplate", "VIEW"] },
       { label: "Tyre layouts", href: "/admin/tyre-configs", permission: ["tyrePositionConfig", "VIEW"] },
       { label: "Vehicle-use policies", href: "/admin/vehicle-use-policies", permission: ["vehicleUsePolicy", "VIEW"] },
     ],
