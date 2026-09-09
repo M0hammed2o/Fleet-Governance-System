@@ -90,6 +90,7 @@ const NAV_STRUCTURE: NavEntry[] = [
       { label: "Sites & gates", href: "/admin/organisation", permission: ["site", "VIEW"] },
       { label: "Staff", href: "/admin/users", permission: ["user", "VIEW"] },
       { label: "Billing", href: "/admin/billing", permission: ["tenantBilling", "VIEW"] },
+      { label: "Usage", href: "/admin/usage", permission: ["tenantBilling", "VIEW"] },
       { label: "Import fleet & staff data", href: "/admin/import", permission: ["vehicle", "CREATE"] },
       { label: "Storage & retention", href: "/admin/storage-dashboard", permission: ["retention", "VIEW"] },
     ],
@@ -103,6 +104,7 @@ const NAV_STRUCTURE: NavEntry[] = [
       { label: "Support access", href: "/platform/support-access", permission: ["supportAccessSession", "VIEW"] },
       { label: "Storage dashboard", href: "/platform/storage-dashboard", permission: ["platformTenant", "VIEW"] },
       { label: "Backup visibility", href: "/platform/backup-visibility", permission: ["platformTenant", "VIEW"] },
+      { label: "Usage visibility", href: "/platform/usage-visibility", permission: ["platformTenant", "VIEW"] },
     ],
   },
 ];
