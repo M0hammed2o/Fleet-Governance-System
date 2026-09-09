@@ -134,6 +134,12 @@ export async function setCustomerBillingContactActive(session: AuthenticatedSess
 export interface CreateTenantPricingAgreementInput {
   baseFeeMinorUnits: number;
   perVehicleFeeMinorUnits: number;
+  // Optional — when omitted, defaults to the platform's current
+  // included-users/per-user pricing at creation time, so negotiating a
+  // custom base/vehicle rate for a tenant never silently zeroes out their
+  // user fee unless that's explicitly what's being negotiated too.
+  includedUsers?: number;
+  perUserFeeMinorUnits?: number;
   currency?: string;
   effectiveFrom?: Date;
   note?: string;
@@ -159,12 +165,18 @@ export async function createTenantPricingAgreement(session: AuthenticatedSession
 
   if (!Number.isInteger(input.baseFeeMinorUnits) || input.baseFeeMinorUnits < 0) throw new InvalidPricingAmountError();
   if (!Number.isInteger(input.perVehicleFeeMinorUnits) || input.perVehicleFeeMinorUnits < 0) throw new InvalidPricingAmountError();
+  if (input.includedUsers != null && (!Number.isInteger(input.includedUsers) || input.includedUsers < 0)) throw new InvalidPricingAmountError();
+  if (input.perUserFeeMinorUnits != null && (!Number.isInteger(input.perUserFeeMinorUnits) || input.perUserFeeMinorUnits < 0)) throw new InvalidPricingAmountError();
+
+  const platformDefault = await getCurrentPlatformPricing(input.effectiveFrom ?? new Date());
 
   const created = await prisma.tenantPricingAgreement.create({
     data: {
       tenantId,
       baseFeeMinorUnits: input.baseFeeMinorUnits,
       perVehicleFeeMinorUnits: input.perVehicleFeeMinorUnits,
+      includedUsers: input.includedUsers ?? platformDefault.includedUsers,
+      perUserFeeMinorUnits: input.perUserFeeMinorUnits ?? platformDefault.perUserFeeMinorUnits,
       currency: input.currency ?? "ZAR",
       effectiveFrom: input.effectiveFrom ?? new Date(),
       note: input.note,
@@ -192,6 +204,8 @@ export async function listTenantPricingAgreements(session: AuthenticatedSession,
 export interface EffectivePricing {
   baseFeeMinorUnits: number;
   perVehicleFeeMinorUnits: number;
+  includedUsers: number;
+  perUserFeeMinorUnits: number;
   currency: string;
   source: "TENANT_NEGOTIATED" | "PLATFORM_DEFAULT";
 }
@@ -210,7 +224,14 @@ export async function getEffectivePricingForTenant(tenantId: string, at: Date = 
     orderBy: { effectiveFrom: "desc" },
   });
   if (agreement) {
-    return { baseFeeMinorUnits: agreement.baseFeeMinorUnits, perVehicleFeeMinorUnits: agreement.perVehicleFeeMinorUnits, currency: agreement.currency, source: "TENANT_NEGOTIATED" };
+    return {
+      baseFeeMinorUnits: agreement.baseFeeMinorUnits,
+      perVehicleFeeMinorUnits: agreement.perVehicleFeeMinorUnits,
+      includedUsers: agreement.includedUsers,
+      perUserFeeMinorUnits: agreement.perUserFeeMinorUnits,
+      currency: agreement.currency,
+      source: "TENANT_NEGOTIATED",
+    };
   }
   const platformDefault = await getCurrentPlatformPricing(at);
   return { ...platformDefault, source: "PLATFORM_DEFAULT" };

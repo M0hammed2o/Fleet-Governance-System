@@ -78,6 +78,9 @@ export async function generateInvoiceForBillingPeriod(billingPeriodId: string, a
     baseFeeMinorUnits: snapshot.baseFeeMinorUnitsApplied,
     perVehicleFeeMinorUnits: snapshot.perVehicleFeeMinorUnitsApplied,
     vehicleCount: snapshot.vehicleCount,
+    includedUsers: snapshot.includedUsersApplied,
+    perUserFeeMinorUnits: snapshot.perUserFeeMinorUnitsApplied,
+    billableUserCount: snapshot.billableUserCount,
     vatRateBasisPoints: isVatTaxInvoice ? platformSettings.vatRateBasisPoints : null,
   });
 
@@ -128,6 +131,24 @@ export async function generateInvoiceForBillingPeriod(billingPeriodId: string, a
       sortOrder: 1,
     },
   ];
+
+  // Only billed beyond the included seat allowance — a tenant within its
+  // included users sees no line at all, same "no charge, no line" shape as
+  // a tenant with 0 vehicles seeing a R0 VEHICLE_FEE line (that one always
+  // shows for transparency of the metered count; this one is an overage on
+  // top of an allowance, so it only shows when it actually applies).
+  if (fees.userFeeMinorUnits > 0) {
+    const billableAdditionalUsers = Math.max(0, snapshot.billableUserCount - snapshot.includedUsersApplied);
+    lineItemsToCreate.push({
+      invoiceId: "",
+      kind: "USER_FEE",
+      description: `Additional user fee — ${billableAdditionalUsers} user${billableAdditionalUsers === 1 ? "" : "s"} beyond the included ${snapshot.includedUsersApplied} (${formatBillingPeriodLabel(billingPeriod.periodStart)})`,
+      quantity: billableAdditionalUsers,
+      unitPriceMinorUnits: snapshot.perUserFeeMinorUnitsApplied,
+      lineTotalMinorUnits: fees.userFeeMinorUnits,
+      sortOrder: 2,
+    });
+  }
 
   let invoice;
   try {

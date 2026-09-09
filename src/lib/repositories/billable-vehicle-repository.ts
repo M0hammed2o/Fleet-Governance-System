@@ -26,6 +26,23 @@ export async function countActiveVehiclesForTenant(tenantId: string): Promise<{ 
   return { vehicleIds: vehicles.map((v) => v.id), count: vehicles.length };
 }
 
+/**
+ * Phase 10 — billable-user rule: a User counts as billable if
+ * `status: ACTIVE` at snapshot-generation time. SUSPENDED users are not
+ * billed (they cannot log in); INVITED users are not billed (they have
+ * never actually taken up the seat yet) — a tenant only pays for a seat
+ * once someone is actually using it, same spirit as the vehicle rule only
+ * excluding what's genuinely not in use, not everything short of "perfect."
+ */
+export async function countBillableUsersForTenant(tenantId: string): Promise<{ userIds: string[]; count: number }> {
+  const users = await prisma.user.findMany({
+    where: tenantWhere(tenantId, { status: "ACTIVE" as const }),
+    select: { id: true },
+    orderBy: { id: "asc" },
+  });
+  return { userIds: users.map((u) => u.id), count: users.length };
+}
+
 function isUniqueConstraintViolation(err: unknown, target: string): boolean {
   return typeof err === "object" && err !== null && "code" in err && (err as { code?: string }).code === "P2002" && JSON.stringify((err as { meta?: unknown }).meta ?? "").includes(target);
 }
@@ -70,6 +87,7 @@ export async function generateBillableVehicleSnapshot(tenantId: string, referenc
   if (existing) return existing;
 
   const { vehicleIds, count } = await countActiveVehiclesForTenant(tenantId);
+  const { userIds, count: billableUserCount } = await countBillableUsersForTenant(tenantId);
   const pricing = await getEffectivePricingForTenant(tenantId, billingPeriod.periodStart);
 
   try {
@@ -82,6 +100,10 @@ export async function generateBillableVehicleSnapshot(tenantId: string, referenc
           vehicleCount: count,
           baseFeeMinorUnitsApplied: pricing.baseFeeMinorUnits,
           perVehicleFeeMinorUnitsApplied: pricing.perVehicleFeeMinorUnits,
+          userIds,
+          billableUserCount,
+          includedUsersApplied: pricing.includedUsers,
+          perUserFeeMinorUnitsApplied: pricing.perUserFeeMinorUnits,
           currency: pricing.currency,
           generatedByUserId: actorUserId,
         },
@@ -96,7 +118,11 @@ export async function generateBillableVehicleSnapshot(tenantId: string, referenc
       action: "billing.vehicleSnapshotGenerated",
       entityType: "BillableVehicleSnapshot",
       entityId: snapshot.id,
-      afterValue: { vehicleCount: snapshot.vehicleCount, baseFeeMinorUnitsApplied: snapshot.baseFeeMinorUnitsApplied, perVehicleFeeMinorUnitsApplied: snapshot.perVehicleFeeMinorUnitsApplied, pricingSource: pricing.source },
+      afterValue: {
+        vehicleCount: snapshot.vehicleCount, baseFeeMinorUnitsApplied: snapshot.baseFeeMinorUnitsApplied, perVehicleFeeMinorUnitsApplied: snapshot.perVehicleFeeMinorUnitsApplied,
+        billableUserCount: snapshot.billableUserCount, includedUsersApplied: snapshot.includedUsersApplied, perUserFeeMinorUnitsApplied: snapshot.perUserFeeMinorUnitsApplied,
+        pricingSource: pricing.source,
+      },
     });
 
     return snapshot;

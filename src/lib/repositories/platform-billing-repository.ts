@@ -37,6 +37,12 @@ export interface UpdatePlatformBillingSettingsInput {
   defaultGracePeriodDays?: number;
   defaultBaseFeeMinorUnits?: number;
   defaultPerVehicleFeeMinorUnits?: number;
+  defaultIncludedUsers?: number;
+  defaultPerUserFeeMinorUnits?: number;
+  defaultIncludedStorageBytes?: number;
+  defaultIncludedTransferBytes?: number;
+  defaultIncludedOcrPages?: number;
+  defaultIncludedWhatsAppMessages?: number;
 }
 
 function isUniqueConstraintViolation(err: unknown, target: string): boolean {
@@ -132,6 +138,12 @@ export async function listPlatformPricingVersions(session: AuthenticatedSession)
 export interface CreatePlatformPricingVersionInput {
   baseFeeMinorUnits: number;
   perVehicleFeeMinorUnits: number;
+  // Optional — when omitted, carries forward the currently-effective
+  // version's user pricing, so publishing a new version to change just the
+  // base/vehicle fee never silently resets included users / the per-user
+  // fee to zero.
+  includedUsers?: number;
+  perUserFeeMinorUnits?: number;
   currency?: string;
   effectiveFrom?: Date;
   note?: string;
@@ -141,10 +153,17 @@ export interface CreatePlatformPricingVersionInput {
 export async function createPlatformPricingVersion(session: AuthenticatedSession, input: CreatePlatformPricingVersionInput) {
   await requirePermission(session, "platformBilling", "CONFIGURE");
 
+  const currentUserPricing =
+    input.includedUsers != null && input.perUserFeeMinorUnits != null
+      ? { includedUsers: input.includedUsers, perUserFeeMinorUnits: input.perUserFeeMinorUnits }
+      : await getCurrentPlatformPricing(input.effectiveFrom ?? new Date());
+
   const created = await prisma.platformPricingVersion.create({
     data: {
       baseFeeMinorUnits: input.baseFeeMinorUnits,
       perVehicleFeeMinorUnits: input.perVehicleFeeMinorUnits,
+      includedUsers: input.includedUsers ?? currentUserPricing.includedUsers,
+      perUserFeeMinorUnits: input.perUserFeeMinorUnits ?? currentUserPricing.perUserFeeMinorUnits,
       currency: input.currency ?? "ZAR",
       effectiveFrom: input.effectiveFrom ?? new Date(),
       note: input.note,
@@ -165,15 +184,37 @@ export async function createPlatformPricingVersion(session: AuthenticatedSession
 }
 
 /** The platform default pricing in effect at `at` (defaults to now) — the row with the latest effectiveFrom <= at, falling back to PlatformBillingSettings' own defaults if no version row exists yet. */
-export async function getCurrentPlatformPricing(at: Date = new Date()): Promise<{ baseFeeMinorUnits: number; perVehicleFeeMinorUnits: number; currency: string }> {
+export interface CurrentPlatformPricing {
+  baseFeeMinorUnits: number;
+  perVehicleFeeMinorUnits: number;
+  includedUsers: number;
+  perUserFeeMinorUnits: number;
+  currency: string;
+}
+
+export async function getCurrentPlatformPricing(at: Date = new Date()): Promise<CurrentPlatformPricing> {
   const version = await prisma.platformPricingVersion.findFirst({
     where: { effectiveFrom: { lte: at } },
     orderBy: { effectiveFrom: "desc" },
   });
-  if (version) return { baseFeeMinorUnits: version.baseFeeMinorUnits, perVehicleFeeMinorUnits: version.perVehicleFeeMinorUnits, currency: version.currency };
+  if (version) {
+    return {
+      baseFeeMinorUnits: version.baseFeeMinorUnits,
+      perVehicleFeeMinorUnits: version.perVehicleFeeMinorUnits,
+      includedUsers: version.includedUsers,
+      perUserFeeMinorUnits: version.perUserFeeMinorUnits,
+      currency: version.currency,
+    };
+  }
 
   const settings = await getPlatformBillingSettings();
-  return { baseFeeMinorUnits: settings.defaultBaseFeeMinorUnits, perVehicleFeeMinorUnits: settings.defaultPerVehicleFeeMinorUnits, currency: settings.currency };
+  return {
+    baseFeeMinorUnits: settings.defaultBaseFeeMinorUnits,
+    perVehicleFeeMinorUnits: settings.defaultPerVehicleFeeMinorUnits,
+    includedUsers: settings.defaultIncludedUsers,
+    perUserFeeMinorUnits: settings.defaultPerUserFeeMinorUnits,
+    currency: settings.currency,
+  };
 }
 
 export interface PlatformBillingDashboardRow {

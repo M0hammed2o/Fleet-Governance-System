@@ -3338,6 +3338,11 @@ enum InvoiceLineItemKind {
   ARCHIVE_STORAGE
   ADJUSTMENT
   OTHER
+  // Phase 10 additions.
+  USER_FEE
+  WHATSAPP_USAGE
+  OCR_USAGE
+  TRANSFER_OVERAGE
 }
 
 enum BillingPeriodStatus {
@@ -3390,6 +3395,12 @@ model PlatformPricingVersion {
   id                      String   @id @default(cuid())
   baseFeeMinorUnits       Int
   perVehicleFeeMinorUnits Int
+  // Phase 10 — defaulted (not required) so this additive migration never
+  // rewrites the commercial terms of a pricing version created before user
+  // seats existed; a version predating this column simply included 0 users
+  // free and charged nothing extra per user, exactly as it always billed.
+  includedUsers           Int      @default(0)
+  perUserFeeMinorUnits    Int      @default(0)
   currency                String   @default("ZAR")
   effectiveFrom           DateTime @default(now())
   note                    String?
@@ -3427,8 +3438,24 @@ model PlatformBillingSettings {
   currency                       String   @default("ZAR")
   defaultPaymentTermsDays        Int      @default(30)
   defaultGracePeriodDays         Int      @default(14)
-  defaultBaseFeeMinorUnits       Int      @default(199900)
-  defaultPerVehicleFeeMinorUnits Int      @default(29900)
+  // Current public-launch defaults (Phase 10 mandate): R3,999 base,
+  // R129/active vehicle. Configurable via the platform billing settings
+  // API/UI — these are the fallback only, never hardcoded in invoice logic.
+  defaultBaseFeeMinorUnits       Int      @default(399900)
+  defaultPerVehicleFeeMinorUnits Int      @default(12900)
+
+  // Phase 10 — user seats and fair-use metering allowances. All
+  // configurable (never hardcoded in application logic), all with a
+  // conservative default that preserves prior behaviour (0 included users
+  // beyond what a tenant already has, no fair-use ceiling change) for any
+  // tenant billed before these existed.
+  defaultIncludedUsers            Int    @default(5)
+  defaultPerUserFeeMinorUnits     Int    @default(7900)
+  defaultIncludedStorageBytes     Float  @default(26843545600)
+  defaultIncludedTransferBytes    Float  @default(107374182400)
+  defaultIncludedOcrPages         Int    @default(500)
+  defaultIncludedWhatsAppMessages Int    @default(200)
+
   updatedAt                      DateTime @updatedAt
   updatedByUserId                String?
   updatedBy                      User?    @relation("PlatformBillingSettingsUpdatedBy", fields: [updatedByUserId], references: [id])
@@ -3495,6 +3522,10 @@ model TenantPricingAgreement {
   tenant                  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   baseFeeMinorUnits       Int
   perVehicleFeeMinorUnits Int
+  // Phase 10 — see PlatformPricingVersion's identical fields for why these
+  // default to 0 rather than being required.
+  includedUsers           Int      @default(0)
+  perUserFeeMinorUnits    Int      @default(0)
   currency                String   @default("ZAR")
   effectiveFrom           DateTime @default(now())
   note                    String?
@@ -3569,6 +3600,14 @@ model BillableVehicleSnapshot {
   vehicleCount                   Int
   baseFeeMinorUnitsApplied       Int
   perVehicleFeeMinorUnitsApplied Int
+
+  // Phase 10 — billable-user snapshot, same "captured at generation time,
+  // never recomputed retroactively" guarantee as the vehicle fields above.
+  userIds                     String[] @default([])
+  billableUserCount           Int      @default(0)
+  includedUsersApplied        Int      @default(0)
+  perUserFeeMinorUnitsApplied Int      @default(0)
+
   currency                       String        @default("ZAR")
   generatedAt                    DateTime      @default(now())
   generatedByUserId              String?

@@ -13,28 +13,43 @@
 export interface BillableFeeCalculation {
   baseFeeMinorUnits: number;
   vehicleFeeMinorUnits: number;
+  userFeeMinorUnits: number;
+  billableUserCount: number;
   subtotalMinorUnits: number;
   vatAmountMinorUnits: number;
   totalMinorUnits: number;
 }
 
 /**
- * Computes the base + per-vehicle charge and, when a VAT rate is supplied,
- * the VAT amount and total — the exact calculation P10D's worked example
- * specifies (15 vehicles, R1,999 base, R299/vehicle -> R6,484 subtotal
- * before VAT).
+ * Computes the base + per-vehicle + per-additional-user charge and, when a
+ * VAT rate is supplied, the VAT amount and total. User fields are optional
+ * and default to "no user fee" (0 included, 0 users, 0 per-user rate) so
+ * every pre-Phase-10 caller keeps computing exactly the same total it
+ * always did — only base + per-vehicle. Additional users only accrue a fee
+ * beyond `includedUsers`; a tenant at or under its included seats pays
+ * nothing extra, same "included allowance, then per-unit" shape as the
+ * per-vehicle fee has no free tier at all (every vehicle is billed) by
+ * contrast — these are deliberately different shapes per the mandate.
  */
 export function calculateBillableFees(input: {
   baseFeeMinorUnits: number;
   perVehicleFeeMinorUnits: number;
   vehicleCount: number;
+  includedUsers?: number;
+  perUserFeeMinorUnits?: number;
+  billableUserCount?: number;
   vatRateBasisPoints?: number | null;
 }): BillableFeeCalculation {
   const vehicleFeeMinorUnits = input.perVehicleFeeMinorUnits * input.vehicleCount;
-  const subtotalMinorUnits = input.baseFeeMinorUnits + vehicleFeeMinorUnits;
+  const billableUserCount = input.billableUserCount ?? 0;
+  const includedUsers = input.includedUsers ?? 0;
+  const perUserFeeMinorUnits = input.perUserFeeMinorUnits ?? 0;
+  const billableAdditionalUsers = Math.max(0, billableUserCount - includedUsers);
+  const userFeeMinorUnits = billableAdditionalUsers * perUserFeeMinorUnits;
+  const subtotalMinorUnits = input.baseFeeMinorUnits + vehicleFeeMinorUnits + userFeeMinorUnits;
   const vatAmountMinorUnits = input.vatRateBasisPoints ? computeVatAmount(subtotalMinorUnits, input.vatRateBasisPoints) : 0;
   const totalMinorUnits = subtotalMinorUnits + vatAmountMinorUnits;
-  return { baseFeeMinorUnits: input.baseFeeMinorUnits, vehicleFeeMinorUnits, subtotalMinorUnits, vatAmountMinorUnits, totalMinorUnits };
+  return { baseFeeMinorUnits: input.baseFeeMinorUnits, vehicleFeeMinorUnits, userFeeMinorUnits, billableUserCount, subtotalMinorUnits, vatAmountMinorUnits, totalMinorUnits };
 }
 
 /**
