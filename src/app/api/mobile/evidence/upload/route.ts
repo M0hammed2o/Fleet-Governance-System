@@ -14,6 +14,7 @@ import {
   IdempotencyKeyConflictError,
   MediaOwnerNotFoundError,
   MediaProcessingError,
+  MediaUploadRateLimitExceededError,
 } from "@/lib/repositories/media-asset-repository";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
@@ -83,6 +84,8 @@ export async function POST(request: Request) {
       return mobileApiErrorResponse(new ApiError(404, error.message));
     if (error instanceof IdempotencyKeyConflictError)
       return mobileApiErrorResponse(new ApiError(409, error.message));
+    if (error instanceof MediaUploadRateLimitExceededError)
+      return mobileApiErrorResponse(new ApiError(429, error.message));
     return mobileApiErrorResponse(error);
   }
 }

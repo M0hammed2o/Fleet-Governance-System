@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiPermission, apiErrorResponse, ApiError } from "@/lib/auth/api-guard";
-import { initiatePresignedUpload, MediaOwnerNotFoundError } from "@/lib/repositories/media-asset-repository";
+import { initiatePresignedUpload, MediaOwnerNotFoundError, MediaUploadRateLimitExceededError } from "@/lib/repositories/media-asset-repository";
 import { initiatePresignedUploadSchema } from "@/lib/validation/media";
 
 // Needs real filesystem access (LocalFilesystemStorageProvider) — Node
@@ -48,6 +48,9 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof MediaOwnerNotFoundError) {
       return apiErrorResponse(new ApiError(404, err.message));
+    }
+    if (err instanceof MediaUploadRateLimitExceededError) {
+      return apiErrorResponse(new ApiError(429, err.message));
     }
     return apiErrorResponse(err);
   }

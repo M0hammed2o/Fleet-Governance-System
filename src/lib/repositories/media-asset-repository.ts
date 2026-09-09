@@ -94,6 +94,33 @@ export class ChecksumMismatchError extends Error {
   }
 }
 
+// Phase 11 (storage discipline) — "prevent oversized/repeated media abuse".
+// Oversized is already covered by FileTooLargeError above; this is the
+// "repeated" half: a deliberately generous per-actor ceiling that no real
+// single officer/driver workflow could ever reach (even a very busy gate
+// officer processing many vehicles back-to-back uploads a handful of
+// photos per vehicle, not dozens per minute) but that catches a genuinely
+// runaway or scripted client. Never applied to system/job-generated
+// uploads (actorUserId null) — see UploadMediaAssetInput's own doc comment
+// for why those have no human actor to rate-limit.
+const UPLOAD_RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
+const UPLOAD_RATE_LIMIT_MAX_PER_ACTOR = 200;
+
+export class MediaUploadRateLimitExceededError extends Error {
+  constructor() {
+    super("Too many uploads from this account in a short period. Wait a few minutes and try again.");
+    this.name = "MediaUploadRateLimitExceededError";
+  }
+}
+
+async function assertUploadRateLimitNotExceeded(tenantId: string, actorUserId: string, now: Date): Promise<void> {
+  const since = new Date(now.getTime() - UPLOAD_RATE_LIMIT_WINDOW_MS);
+  const recentCount = await prisma.mediaAsset.count({
+    where: { tenantId, capturedByUserId: actorUserId, createdAt: { gte: since } },
+  });
+  if (recentCount >= UPLOAD_RATE_LIMIT_MAX_PER_ACTOR) throw new MediaUploadRateLimitExceededError();
+}
+
 /**
  * Same idempotency key was already used for genuinely different content —
  * distinct from a normal retry (same key, same content, which is a
@@ -311,6 +338,7 @@ export interface UploadMediaAssetInput {
  * second DB row) → store → create.
  */
 export async function uploadMediaAsset(input: UploadMediaAssetInput, provider: ObjectStorageProvider = defaultProvider) {
+  if (input.actorUserId) await assertUploadRateLimitNotExceeded(input.tenantId, input.actorUserId, new Date());
   await assertOwnerExistsInTenant(input.tenantId, input.ownerType, input.ownerId);
 
   if (input.data.byteLength === 0) throw new EmptyFileError();
@@ -449,6 +477,7 @@ export async function initiatePresignedUpload(
   input: InitiatePresignedUploadInput,
   provider: ObjectStorageProvider = defaultProvider,
 ): Promise<InitiatePresignedUploadResult> {
+  await assertUploadRateLimitNotExceeded(input.tenantId, input.actorUserId, new Date());
   await assertOwnerExistsInTenant(input.tenantId, input.ownerType, input.ownerId);
 
   const existing = await prisma.mediaAsset.findUnique({

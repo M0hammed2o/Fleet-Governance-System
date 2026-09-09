@@ -9,6 +9,7 @@ import {
   IdempotencyKeyConflictError,
   MediaOwnerNotFoundError,
   MediaProcessingError,
+  MediaUploadRateLimitExceededError,
 } from "@/lib/repositories/media-asset-repository";
 import { uploadMediaAssetFormSchema } from "@/lib/validation/media";
 
@@ -78,6 +79,9 @@ export async function POST(request: Request) {
     }
     if (err instanceof IdempotencyKeyConflictError) {
       return apiErrorResponse(new ApiError(409, err.message));
+    }
+    if (err instanceof MediaUploadRateLimitExceededError) {
+      return apiErrorResponse(new ApiError(429, err.message));
     }
     return apiErrorResponse(err);
   }
