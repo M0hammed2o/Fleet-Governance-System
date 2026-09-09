@@ -65,6 +65,7 @@ const NAV_STRUCTURE: NavEntry[] = [
       { label: "All documents", href: "/admin/documents", permission: ["complianceDocument", "VIEW"] },
       { label: "Document expiry rules", href: "/admin/document-rules", permission: ["tenant", "CONFIGURE"] },
       { label: "Retention & deletion", href: "/admin/retention", permission: ["retention", "VIEW"] },
+      { label: "Backup configuration", href: "/admin/backup-configuration", permission: ["retention", "VIEW"] },
     ],
   },
   { label: "Exceptions", href: "/admin/reconciliations", permission: ["reconciliation", "VIEW"] },
@@ -101,6 +102,7 @@ const NAV_STRUCTURE: NavEntry[] = [
       { label: "Pilot readiness", href: "/platform/readiness", permission: ["platformTenant", "VIEW"] },
       { label: "Support access", href: "/platform/support-access", permission: ["supportAccessSession", "VIEW"] },
       { label: "Storage dashboard", href: "/platform/storage-dashboard", permission: ["platformTenant", "VIEW"] },
+      { label: "Backup visibility", href: "/platform/backup-visibility", permission: ["platformTenant", "VIEW"] },
     ],
   },
 ];

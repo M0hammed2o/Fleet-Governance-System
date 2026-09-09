@@ -99,6 +99,8 @@ model Tenant {
   documentExpiryNotificationRecords     DocumentExpiryNotificationRecord[]
   whatsAppNotificationRecords           WhatsAppNotificationRecord[]
   whatsAppPreference                    TenantWhatsAppPreference?
+  backupDestination                     TenantBackupDestination?
+  backupTransferRecords                 BackupTransferRecord[]
   driverFacialTemplates                 DriverFacialTemplate[]
   biometricTemplateDeletionRequests     BiometricTemplateDeletionRequest[]
   facialVerificationAttempts            FacialVerificationAttempt[]
@@ -364,6 +366,8 @@ model User {
   // --- Phase 12: governance analytics and explainable risk indicators ---
   analyticsRulesConfigured      AnalyticsRule[]           @relation("AnalyticsRuleConfiguredBy")
   whatsAppPreferencesConfigured TenantWhatsAppPreference[] @relation("WhatsAppPreferenceConfiguredBy")
+  backupDestinationsConfigured  TenantBackupDestination[]  @relation("BackupDestinationConfiguredBy")
+  backupTransfersRestoreVerified BackupTransferRecord[]    @relation("BackupTransferRestoreVerifiedBy")
   analyticsIndicatorsReviewed   AnalyticsIndicator[]      @relation("AnalyticsIndicatorReviewedBy")
   analyticsIndicatorEventsActed AnalyticsIndicatorEvent[] @relation("AnalyticsIndicatorEventActor")
   trackerMappingsCreated        TrackerVehicleMapping[]   @relation("TrackerMappingCreatedBy")
@@ -3083,8 +3087,113 @@ model ExportRequest {
   assetCount Int?
   totalBytes Float?
 
+  backupTransfers BackupTransferRecord[]
+
   @@index([tenantId])
   @@map("export_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 9 — customer-owned backup destinations. GenBridge's own primary
+// media storage (lib/storage/r2-compatible-provider.ts) is a SEPARATE
+// concern from this: this is a tenant transferring their own export
+// manifest to infrastructure THEY control (their SFTP server, their
+// S3-compatible bucket), independent of GenBridge's own storage vendor —
+// "tenant-only archive" per the build brief, never a raw multi-tenant DB
+// dump (this always packages one tenant's own ExportRequest manifest).
+// No real SFTP/S3 vendor credentials are wired up (INTEGRATIONS.md — same
+// "no vendor selected yet" state as WhatsApp/telematics/email), so
+// BackupDestinationProvider (lib/backup/backup-destination-provider.ts) is
+// NoOp/DevConsole only for now; a real implementation is a drop-in swap.
+// ---------------------------------------------------------------------------
+
+enum BackupDestinationType {
+  SFTP
+  S3_COMPATIBLE
+}
+
+enum BackupDestinationStatus {
+  ACTIVE
+  DISABLED
+}
+
+// One configured destination per tenant (V1). Never stores a raw
+// credential — credentialReference is an opaque pointer a real integration
+// would resolve via a secrets manager, exactly like
+// lib/telematics/provider-credentials.ts already does for tracker
+// provider credentials.
+model TenantBackupDestination {
+  id       String @id @default(cuid())
+  tenantId String @unique
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  type   BackupDestinationType
+  status BackupDestinationStatus @default(ACTIVE)
+
+  label               String
+  hostOrEndpoint      String
+  remotePath          String?
+  credentialReference String?
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  configuredByUserId String?
+  configuredBy       User?    @relation("BackupDestinationConfiguredBy", fields: [configuredByUserId], references: [id])
+
+  transfers BackupTransferRecord[]
+
+  @@map("tenant_backup_destinations")
+}
+
+enum BackupTransferStatus {
+  PENDING
+  TRANSFERRING
+  TRANSFERRED
+  VERIFIED
+  FAILED
+}
+
+// One row per attempted transfer of one ExportRequest manifest to one
+// destination. manifestSha256 is the integrity hash requirement; encrypted
+// + encryptionAlgorithm record whether/how the manifest payload was
+// encrypted before transfer; verifiedAt is transfer verification (the
+// destination confirmed receipt with a matching checksum); the
+// restoreVerified* fields are separate and deliberately manual — no
+// automated restore-from-a-customer-owned-destination is possible without
+// `attemptCount`/`nextAttemptAt` are the bounded-retry mechanism, same
+// pattern as every other *NotificationRecord in this codebase.
+model BackupTransferRecord {
+  id            String                  @id @default(cuid())
+  tenantId      String
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  destinationId String
+  destination   TenantBackupDestination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  exportRequestId String?
+  exportRequest   ExportRequest? @relation(fields: [exportRequestId], references: [id], onDelete: SetNull)
+
+  manifestSha256      String
+  encrypted           Boolean @default(false)
+  encryptionAlgorithm String?
+
+  status        BackupTransferStatus @default(PENDING)
+  attemptCount  Int                  @default(0)
+  nextAttemptAt DateTime?
+  transferredAt DateTime?
+  verifiedAt    DateTime?
+  failureReason String?
+
+  // Manual attestation only — see doc comment above.
+  restoreVerifiedAt         DateTime?
+  restoreVerificationMethod String?
+  restoreVerificationNotes  String?
+  restoreVerifiedByUserId   String?
+  restoreVerifiedBy         User?      @relation("BackupTransferRestoreVerifiedBy", fields: [restoreVerifiedByUserId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, status])
+  @@map("backup_transfer_records")
 }
 
 // ---------------------------------------------------------------------------

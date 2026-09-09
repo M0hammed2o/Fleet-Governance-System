@@ -38,6 +38,7 @@ const JOB_ROUTES = {
   "documentExpiry.deliverNotifications": "/api/jobs/document-expiry/deliver",
   "whatsapp.generateNotifications": "/api/jobs/whatsapp/generate",
   "whatsapp.deliverNotifications": "/api/jobs/whatsapp/deliver",
+  "backup.deliverTransfers": "/api/jobs/backup/deliver-transfers",
 };
 
 const jobName = process.argv[2];
