@@ -32,13 +32,18 @@ export interface WhatsAppNotificationProvider {
   send(message: WhatsAppMessage): Promise<WhatsAppDeliveryResult>;
 }
 
+/** Last 4 digits visible, rest masked — a dev log line is still a log line; recipient phone numbers are personal data regardless of environment. */
+function maskPhoneNumber(phoneNumber: string): string {
+  return phoneNumber.length <= 4 ? "****" : `${"*".repeat(phoneNumber.length - 4)}${phoneNumber.slice(-4)}`;
+}
+
 /** Dev-visible delivery — logs the message instead of calling a real WhatsApp Business API (no vendor selected yet). Always "succeeds". */
 export class DevConsoleWhatsAppProvider implements WhatsAppNotificationProvider {
   readonly channel = "DEV_CONSOLE" as const;
 
   async send(message: WhatsAppMessage): Promise<WhatsAppDeliveryResult> {
     logger.info("whatsapp.synthetic_notification", {
-      summary: `[whatsapp] Tenant ${message.tenantId} -> ${message.phoneNumber} (${message.category}): ${message.body}`,
+      summary: `[whatsapp] Tenant ${message.tenantId} -> ${maskPhoneNumber(message.phoneNumber)} (${message.category}): ${message.body}`,
     });
     return { delivered: true };
   }

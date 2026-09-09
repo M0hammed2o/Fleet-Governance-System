@@ -3,8 +3,18 @@ import { prisma } from "@/lib/db/prisma";
 import { recordAudit } from "@/lib/audit/record-audit";
 import type { BackupDestinationType } from "@/generated/prisma/client";
 
+// Write-only, same convention as any credential field: a caller needs to
+// know THAT a credential reference is configured to decide whether setup
+// is complete, never what it actually is. Returning it verbatim would let
+// anyone with retention:VIEW in the tenant read back whatever an admin
+// pasted in here — including, if they didn't realise this field is meant
+// to be an opaque pointer rather than the secret itself, a real raw
+// SFTP password or S3 secret key.
 export async function getBackupDestination(tenantId: string) {
-  return prisma.tenantBackupDestination.findUnique({ where: { tenantId } });
+  const destination = await prisma.tenantBackupDestination.findUnique({ where: { tenantId } });
+  if (!destination) return null;
+  const { credentialReference, ...rest } = destination;
+  return { ...rest, hasCredentialReference: Boolean(credentialReference) };
 }
 
 export interface UpsertBackupDestinationInput {
@@ -20,6 +30,15 @@ export interface UpsertBackupDestinationInput {
 export async function upsertBackupDestination(input: UpsertBackupDestinationInput) {
   const existing = await prisma.tenantBackupDestination.findUnique({ where: { tenantId: input.tenantId } });
 
+  // An empty/blank credentialReference on an update means "leave it
+  // unchanged" (the field is never round-tripped back to the client to
+  // re-submit — see getBackupDestination's write-only redaction — so the
+  // form always starts blank; submitting the form as-is must not silently
+  // wipe an already-configured credential). Only a genuinely non-empty
+  // value replaces it. On first creation there's nothing to preserve, so
+  // blank simply means "no credential configured yet".
+  const trimmedCredentialReference = input.credentialReference?.trim() || null;
+
   const destination = await prisma.tenantBackupDestination.upsert({
     where: { tenantId: input.tenantId },
     create: {
@@ -28,7 +47,7 @@ export async function upsertBackupDestination(input: UpsertBackupDestinationInpu
       label: input.label,
       hostOrEndpoint: input.hostOrEndpoint,
       remotePath: input.remotePath ?? null,
-      credentialReference: input.credentialReference ?? null,
+      credentialReference: trimmedCredentialReference,
       configuredByUserId: input.actorUserId,
     },
     update: {
@@ -36,7 +55,7 @@ export async function upsertBackupDestination(input: UpsertBackupDestinationInpu
       label: input.label,
       hostOrEndpoint: input.hostOrEndpoint,
       remotePath: input.remotePath ?? null,
-      credentialReference: input.credentialReference ?? null,
+      ...(trimmedCredentialReference !== null ? { credentialReference: trimmedCredentialReference } : {}),
       configuredByUserId: input.actorUserId,
     },
   });

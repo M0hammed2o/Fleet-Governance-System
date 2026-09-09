@@ -10,6 +10,7 @@ interface Destination {
   hostOrEndpoint: string;
   remotePath: string | null;
   status: "ACTIVE" | "DISABLED";
+  hasCredentialReference: boolean;
 }
 
 interface Transfer {
@@ -169,6 +170,9 @@ export default function BackupConfigurationPage() {
           <Input placeholder="Host or endpoint" value={form.hostOrEndpoint} onChange={(e) => setForm({ ...form, hostOrEndpoint: e.target.value })} />
           <Input placeholder="Remote path (optional)" value={form.remotePath} onChange={(e) => setForm({ ...form, remotePath: e.target.value })} />
           <Input placeholder="Credential reference (optional — never a raw secret)" value={form.credentialReference} onChange={(e) => setForm({ ...form, credentialReference: e.target.value })} />
+          {destination?.hasCredentialReference && (
+            <p className="text-[11.5px] text-ink-3">A credential reference is already configured — leave the field above blank to keep it unchanged, or enter a new value to replace it.</p>
+          )}
           <Button disabled={busy || !form.label || !form.hostOrEndpoint} onClick={saveDestination}>
             {destination ? "Update destination" : "Save destination"}
           </Button>
