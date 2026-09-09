@@ -2,6 +2,7 @@ import "server-only";
 import { runJob } from "@/lib/jobs/run-job";
 import { generateDueRetentionNotifications, deliverPendingRetentionNotifications } from "@/lib/repositories/retention-notification-repository";
 import { generateDueDocumentExpiryNotifications, deliverPendingDocumentExpiryNotifications } from "@/lib/repositories/document-expiry-notification-repository";
+import { generateDueWhatsAppNotifications, deliverPendingWhatsAppNotifications } from "@/lib/repositories/whatsapp-notification-repository";
 import { completeDueDeletionRequests, expireOldExportRequests, reportArchiveUsageForAllTenants } from "@/lib/repositories/retention-repository";
 import { cleanupFailedUploads } from "@/lib/repositories/media-asset-repository";
 import { expireDueSupportAccessSessions } from "@/lib/repositories/support-access-repository";
@@ -39,6 +40,8 @@ export const JOB_NAMES = [
   "reconciliation.backfillTrackerData",
   "documentExpiry.generateNotifications",
   "documentExpiry.deliverNotifications",
+  "whatsapp.generateNotifications",
+  "whatsapp.deliverNotifications",
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
@@ -109,6 +112,14 @@ export function deliverDocumentExpiryNotificationsJob() {
   return runJob("documentExpiry.deliverNotifications", () => deliverPendingDocumentExpiryNotifications());
 }
 
+export function generateWhatsAppNotificationsJob() {
+  return runJob("whatsapp.generateNotifications", () => generateDueWhatsAppNotifications());
+}
+
+export function deliverWhatsAppNotificationsJob() {
+  return runJob("whatsapp.deliverNotifications", () => deliverPendingWhatsAppNotifications());
+}
+
 export const JOB_FUNCTIONS: Record<JobName, () => Promise<unknown>> = {
   "retention.generateNotifications": generateRetentionNotificationsJob,
   "retention.deliverNotifications": deliverRetentionNotificationsJob,
@@ -126,4 +137,6 @@ export const JOB_FUNCTIONS: Record<JobName, () => Promise<unknown>> = {
   "reconciliation.backfillTrackerData": backfillTrackerReconciliationsJob,
   "documentExpiry.generateNotifications": generateDocumentExpiryNotificationsJob,
   "documentExpiry.deliverNotifications": deliverDocumentExpiryNotificationsJob,
+  "whatsapp.generateNotifications": generateWhatsAppNotificationsJob,
+  "whatsapp.deliverNotifications": deliverWhatsAppNotificationsJob,
 };

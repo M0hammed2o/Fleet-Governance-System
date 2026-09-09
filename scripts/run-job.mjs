@@ -36,6 +36,8 @@ const JOB_ROUTES = {
   "reconciliation.backfillTrackerData": "/api/jobs/reconciliation/backfill-tracker-data",
   "documentExpiry.generateNotifications": "/api/jobs/document-expiry/generate",
   "documentExpiry.deliverNotifications": "/api/jobs/document-expiry/deliver",
+  "whatsapp.generateNotifications": "/api/jobs/whatsapp/generate",
+  "whatsapp.deliverNotifications": "/api/jobs/whatsapp/deliver",
 };
 
 const jobName = process.argv[2];

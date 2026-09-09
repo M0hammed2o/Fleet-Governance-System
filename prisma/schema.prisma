@@ -97,6 +97,8 @@ model Tenant {
   exportRequests                        ExportRequest[]
   retentionNotificationRecords          RetentionNotificationRecord[]
   documentExpiryNotificationRecords     DocumentExpiryNotificationRecord[]
+  whatsAppNotificationRecords           WhatsAppNotificationRecord[]
+  whatsAppPreference                    TenantWhatsAppPreference?
   driverFacialTemplates                 DriverFacialTemplate[]
   biometricTemplateDeletionRequests     BiometricTemplateDeletionRequest[]
   facialVerificationAttempts            FacialVerificationAttempt[]
@@ -361,6 +363,7 @@ model User {
 
   // --- Phase 12: governance analytics and explainable risk indicators ---
   analyticsRulesConfigured      AnalyticsRule[]           @relation("AnalyticsRuleConfiguredBy")
+  whatsAppPreferencesConfigured TenantWhatsAppPreference[] @relation("WhatsAppPreferenceConfiguredBy")
   analyticsIndicatorsReviewed   AnalyticsIndicator[]      @relation("AnalyticsIndicatorReviewedBy")
   analyticsIndicatorEventsActed AnalyticsIndicatorEvent[] @relation("AnalyticsIndicatorEventActor")
   trackerMappingsCreated        TrackerVehicleMapping[]   @relation("TrackerMappingCreatedBy")
@@ -1434,6 +1437,81 @@ model DocumentExpiryNotificationRecord {
   @@unique([complianceDocumentId, milestone, expiryDate])
   @@index([tenantId, status])
   @@map("document_expiry_notification_records")
+}
+
+// --- Phase 8: WhatsApp notification channel --------------------------------
+// Provider-neutral by construction, same pattern as every other *Provider in
+// this codebase — see lib/notifications/whatsapp-provider.ts. No WhatsApp
+// Business API vendor is connected (no credentials, no vendor selected), so
+// `approvedTemplateCategories` is always empty in practice: WhatsApp
+// requires a pre-approved message template per category before a
+// business-initiated message can be sent at all, and this column is the
+// literal, checked gate for that — not a formality. Until a vendor is
+// integrated, nothing in this system claims a template was approved, so no
+// WhatsApp notification record is ever generated for real (see
+// lib/repositories/whatsapp-notification-repository.ts).
+
+model TenantWhatsAppPreference {
+  id       String @id @default(cuid())
+  tenantId String @unique
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  optedIn     Boolean @default(false)
+  phoneNumber String?
+
+  // Which notification categories this tenant wants over WhatsApp at all —
+  // the business preference. Independent of approvedTemplateCategories
+  // (the platform-capability gate) below.
+  enabledCategories String[] @default(["DOCUMENT_EXPIRING", "OVERDUE_RETURN", "MOVEMENT_AWAITING_APPROVAL", "VEHICLE_POLICY_VIOLATION", "TRACKER_UNAVAILABLE", "GOVERNANCE_INDICATOR", "VEHICLE_DEFECT", "INVESTIGATION_ASSIGNED", "UNEXPECTED_STOP"])
+
+  approvedTemplateCategories String[] @default([])
+
+  updatedAt          DateTime @updatedAt
+  configuredByUserId String?
+  configuredBy       User?    @relation("WhatsAppPreferenceConfiguredBy", fields: [configuredByUserId], references: [id])
+
+  @@map("tenant_whatsapp_preferences")
+}
+
+enum WhatsAppNotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum WhatsAppNotificationChannel {
+  DEV_CONSOLE
+  NOOP
+}
+
+// One row per (tenant, notice) — the same stable notice id
+// lib/notifications/tenant-notices.ts already computes — so a notice is
+// never sent twice, and a SENT count over a period is directly the
+// tenant's WhatsApp usage for metering (Phase 10 bills from this table;
+// see getWhatsAppUsageForPeriod in the repository).
+model WhatsAppNotificationRecord {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  noticeKey String
+  category  String
+  severity  String
+  body      String
+
+  status        WhatsAppNotificationStatus   @default(PENDING)
+  channel       WhatsAppNotificationChannel?
+  attemptedAt   DateTime?
+  deliveredAt   DateTime?
+  failureReason String?
+  attemptCount  Int                          @default(0)
+  nextAttemptAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, noticeKey])
+  @@index([tenantId, status])
+  @@map("whatsapp_notification_records")
 }
 
 // A named, reusable wheel-position layout (e.g. "Standard Passenger 4-wheel").

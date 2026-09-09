@@ -85,6 +85,7 @@ const NAV_STRUCTURE: NavEntry[] = [
     items: [
       { label: "Company setup", href: "/onboarding", permission: ["tenant", "CONFIGURE"] },
       { label: "Operating rules", href: "/admin/governance-settings", permission: ["analyticsRule", "VIEW"] },
+      { label: "WhatsApp notifications", href: "/admin/whatsapp-preferences", permission: ["tenant", "CONFIGURE"] },
       { label: "Sites & gates", href: "/admin/organisation", permission: ["site", "VIEW"] },
       { label: "Staff", href: "/admin/users", permission: ["user", "VIEW"] },
       { label: "Billing", href: "/admin/billing", permission: ["tenantBilling", "VIEW"] },
