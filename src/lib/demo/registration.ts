@@ -43,26 +43,31 @@ function isUniqueViolation(error: unknown): boolean {
 
 export async function provisionDemoWorkspace(input: DemoRegistrationInput): Promise<{ token: string; tenantSlug: string }> {
   const passwordHash = await hashPassword(input.password);
+
+  // Permission rows are global, tenant-agnostic catalogue data — idempotent
+  // (unique on resource+action) and unrelated to this specific tenant's
+  // atomicity requirements, so they're seeded once, up front, outside the
+  // Serializable transaction below. The catalogue has grown across many
+  // phases; upserting every entry one row at a time *inside* the
+  // transaction used to blow past Prisma's default 5s interactive
+  // transaction timeout under load.
+  await prisma.permission.createMany({
+    data: listAllPermissions().map((entry) => ({ ...entry, description: `${entry.action} ${entry.resource}` })),
+    skipDuplicates: true,
+  });
+  const permissionRows = await prisma.permission.findMany({
+    where: { OR: DEMO_ADMIN_PERMISSIONS.map(([resource, action]) => ({ resource, action })) },
+    select: { id: true, resource: true, action: true },
+  });
+  const requiredKeys = new Set(DEMO_ADMIN_PERMISSIONS.map(([resource, action]) => permissionKey(resource, action)));
+  const actualKeys = new Set(permissionRows.map((row) => permissionKey(row.resource, row.action)));
+  if ([...requiredKeys].some((key) => !actualKeys.has(key))) throw new Error("The permission catalogue is incomplete.");
+
   try {
     return await prisma.$transaction(async (tx) => {
       const duplicate = await tx.user.findFirst({ where: { email: input.email }, select: { id: true } });
       const slugDuplicate = await tx.tenant.findUnique({ where: { slug: input.workspaceSlug }, select: { id: true } });
       if (duplicate || slugDuplicate) throw new DemoRegistrationRejectedError();
-
-      for (const entry of listAllPermissions()) {
-        await tx.permission.upsert({
-          where: { resource_action: entry },
-          update: {},
-          create: { ...entry, description: `${entry.action} ${entry.resource}` },
-        });
-      }
-      const permissionRows = await tx.permission.findMany({
-        where: { OR: DEMO_ADMIN_PERMISSIONS.map(([resource, action]) => ({ resource, action })) },
-        select: { id: true, resource: true, action: true },
-      });
-      const requiredKeys = new Set(DEMO_ADMIN_PERMISSIONS.map(([resource, action]) => permissionKey(resource, action)));
-      const actualKeys = new Set(permissionRows.map((row) => permissionKey(row.resource, row.action)));
-      if ([...requiredKeys].some((key) => !actualKeys.has(key))) throw new Error("The permission catalogue is incomplete.");
 
       const acceptedAt = new Date();
       const tenant = await tx.tenant.create({
