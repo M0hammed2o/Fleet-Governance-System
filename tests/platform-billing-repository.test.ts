@@ -53,25 +53,33 @@ describe("Phase 10 (P10B): platform billing configuration", () => {
   it("createPlatformPricingVersion is append-only and getCurrentPlatformPricing resolves the latest effectiveFrom <= now", async () => {
     const { session } = await makeSession("Platform Administrator", [["platformBilling", "CONFIGURE"], ["platformBilling", "VIEW"]]);
     // PlatformPricingVersion is a genuine platform-wide append-only table
-    // (not tenant-scoped, so never touched by per-test-file tenant
-    // cleanup) — this is the only test file that exercises it, so it's
-    // safe to start from a known-empty table rather than let stale rows
-    // from an earlier run (whose "future" offset has since become "past")
-    // outrank this test's own assertions.
-    await prisma.platformPricingVersion.deleteMany({});
+    // (not tenant-scoped, so never touched by per-test-file tenant cleanup)
+    // that other test files also write historical-dated rows into — never
+    // wipe the whole ledger here (that would delete their pins too).
+    // Instead, delete only the two now-relative rows this test itself
+    // creates, so a "future" tag that ages into "past" on a later run never
+    // outranks that later run's own fresh pair.
     const past = new Date(Date.now() - 60_000);
     const future = new Date(Date.now() + 60_000);
+    let pastVersionId: string | undefined;
+    let futureVersionId: string | undefined;
 
-    await createPlatformPricingVersion(session, { baseFeeMinorUnits: 100_000, perVehicleFeeMinorUnits: 10_000, effectiveFrom: past });
-    const beforeFuture = await getCurrentPlatformPricing();
-    expect(beforeFuture.baseFeeMinorUnits).toBe(100_000);
+    try {
+      const pastVersion = await createPlatformPricingVersion(session, { baseFeeMinorUnits: 100_000, perVehicleFeeMinorUnits: 10_000, effectiveFrom: past });
+      pastVersionId = pastVersion.id;
+      const beforeFuture = await getCurrentPlatformPricing();
+      expect(beforeFuture.baseFeeMinorUnits).toBe(100_000);
 
-    // A future-dated version must not be picked up yet — never a duplicate/duplicate-charge risk from a scheduled price change landing early.
-    await createPlatformPricingVersion(session, { baseFeeMinorUnits: 999_999, perVehicleFeeMinorUnits: 999, effectiveFrom: future });
-    const stillCurrent = await getCurrentPlatformPricing();
-    expect(stillCurrent.baseFeeMinorUnits).toBe(100_000);
+      // A future-dated version must not be picked up yet — never a duplicate/duplicate-charge risk from a scheduled price change landing early.
+      const futureVersion = await createPlatformPricingVersion(session, { baseFeeMinorUnits: 999_999, perVehicleFeeMinorUnits: 999, effectiveFrom: future });
+      futureVersionId = futureVersion.id;
+      const stillCurrent = await getCurrentPlatformPricing();
+      expect(stillCurrent.baseFeeMinorUnits).toBe(100_000);
 
-    const versions = await listPlatformPricingVersions(session);
-    expect(versions.length).toBeGreaterThanOrEqual(2);
+      const versions = await listPlatformPricingVersions(session);
+      expect(versions.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      await prisma.platformPricingVersion.deleteMany({ where: { id: { in: [pastVersionId, futureVersionId].filter((id): id is string => id != null) } } });
+    }
   });
 });

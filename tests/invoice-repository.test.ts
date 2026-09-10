@@ -14,7 +14,7 @@ import {
   SnapshotRequiredBeforeInvoiceError,
   BillingPeriodNotFoundError,
 } from "@/lib/repositories/invoice-repository";
-import { updatePlatformBillingSettings } from "@/lib/repositories/platform-billing-repository";
+import { updatePlatformBillingSettings, createPlatformPricingVersion } from "@/lib/repositories/platform-billing-repository";
 import { createVehicle, createTenant } from "./helpers/fixtures";
 import { makeSession, makeSessionForTenant } from "./helpers/billing-session";
 
@@ -39,6 +39,16 @@ describe("Phase 10 (P10E): invoice generation", () => {
     // configures it, so arrange that starting state up front rather than
     // trust whatever an earlier test run/file left behind.
     await ensureVatDisabled();
+
+    // PlatformPricingVersion is a genuine platform-wide, never-cleaned-up
+    // append-only ledger other test files also write rows into — pin this
+    // whole file's pricing explicitly rather than trust whatever the global
+    // PlatformBillingSettings default currently resolves to.
+    const { session } = await makeSession("Platform Administrator", [["platformBilling", "CONFIGURE"]]);
+    await createPlatformPricingVersion(session, {
+      baseFeeMinorUnits: 399_900, perVehicleFeeMinorUnits: 12_900,
+      effectiveFrom: new Date(REFERENCE_MONTH.getTime() - 24 * 60 * 60 * 1000),
+    });
   });
 
   it("refuses to generate an invoice before a billable-vehicle snapshot exists for the period", async () => {
@@ -51,17 +61,17 @@ describe("Phase 10 (P10E): invoice generation", () => {
     await expect(generateInvoiceForBillingPeriod("does-not-exist", null)).rejects.toBeInstanceOf(BillingPeriodNotFoundError);
   });
 
-  it("matches the approved worked example exactly: 15 vehicles -> R6,484 subtotal, no VAT charged", async () => {
+  it("matches the approved worked example exactly: 15 vehicles -> R5,934 subtotal, no VAT charged", async () => {
     const { billingPeriodId } = await buildSnapshottedPeriod(15);
     const invoice = await generateInvoiceForBillingPeriod(billingPeriodId, null);
 
-    expect(invoice.subtotalMinorUnits).toBe(648_400);
+    expect(invoice.subtotalMinorUnits).toBe(593_400);
     expect(invoice.vatAmountMinorUnits).toBe(0);
-    expect(invoice.totalMinorUnits).toBe(648_400);
+    expect(invoice.totalMinorUnits).toBe(593_400);
     expect(invoice.status).toBe("ISSUED");
     expect(invoice.lineItems).toHaveLength(2);
-    expect(invoice.lineItems.find((li) => li.kind === "BASE_FEE")?.lineTotalMinorUnits).toBe(199_900);
-    expect(invoice.lineItems.find((li) => li.kind === "VEHICLE_FEE")?.lineTotalMinorUnits).toBe(448_500);
+    expect(invoice.lineItems.find((li) => li.kind === "BASE_FEE")?.lineTotalMinorUnits).toBe(399_900);
+    expect(invoice.lineItems.find((li) => li.kind === "VEHICLE_FEE")?.lineTotalMinorUnits).toBe(193_500);
     expect(invoice.lineItems.find((li) => li.kind === "VEHICLE_FEE")?.quantity).toBe(15);
   });
 
@@ -73,8 +83,8 @@ describe("Phase 10 (P10E): invoice generation", () => {
     const invoice = await generateInvoiceForBillingPeriod(billingPeriodId, null);
 
     expect(invoice.vatRateBasisPoints).toBe(1500);
-    expect(invoice.vatAmountMinorUnits).toBe(97_260);
-    expect(invoice.totalMinorUnits).toBe(745_660);
+    expect(invoice.vatAmountMinorUnits).toBe(89_010);
+    expect(invoice.totalMinorUnits).toBe(682_410);
 
     await ensureVatDisabled();
   });
@@ -95,14 +105,14 @@ describe("Phase 10 (P10E): invoice generation", () => {
   it("0 vehicles: only the base fee, a valid invoice, never an error", async () => {
     const { billingPeriodId } = await buildSnapshottedPeriod(0);
     const invoice = await generateInvoiceForBillingPeriod(billingPeriodId, null);
-    expect(invoice.subtotalMinorUnits).toBe(199_900);
+    expect(invoice.subtotalMinorUnits).toBe(399_900);
     expect(invoice.lineItems.find((li) => li.kind === "VEHICLE_FEE")?.lineTotalMinorUnits).toBe(0);
   });
 
   it("1 vehicle: base + exactly one vehicle fee", async () => {
     const { billingPeriodId } = await buildSnapshottedPeriod(1);
     const invoice = await generateInvoiceForBillingPeriod(billingPeriodId, null);
-    expect(invoice.subtotalMinorUnits).toBe(229_800);
+    expect(invoice.subtotalMinorUnits).toBe(412_800);
   });
 
   it("is idempotent for the same billing period: a second call returns the identical invoice, never a duplicate", async () => {
@@ -158,7 +168,7 @@ describe("Phase 10 (P10E): invoice generation", () => {
     const reloaded = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
     expect(reloaded.totalMinorUnits).toBe(totalAtIssue);
 
-    await updatePlatformBillingSettings(session, { defaultBaseFeeMinorUnits: 199_900 }); // restore for other tests in this file
+    await updatePlatformBillingSettings(session, { defaultBaseFeeMinorUnits: 399_900 }); // restore the platform default for other tests in this file
   });
 
   it("void requires invoice:EDIT and refuses to void an already-PAID invoice; cannot double-void", async () => {

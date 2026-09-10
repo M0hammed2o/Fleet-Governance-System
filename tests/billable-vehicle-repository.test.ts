@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { prisma } from "@/lib/db/prisma";
 import { generateBillableVehicleSnapshot, countActiveVehiclesForTenant } from "@/lib/repositories/billable-vehicle-repository";
 import { createTenantPricingAgreement } from "@/lib/repositories/tenant-billing-repository";
+import { createPlatformPricingVersion } from "@/lib/repositories/platform-billing-repository";
 import { calculateBillableFees } from "@/lib/billing/money";
 import { createVehicle, createTenant } from "./helpers/fixtures";
 import { makeSession } from "./helpers/billing-session";
@@ -38,19 +39,25 @@ describe("Phase 10 (P10D): billable-vehicle snapshot", () => {
   });
 
   it("matches the approved worked example: 15 active vehicles produces a snapshot with count 15 and the exact platform default fees applied", async () => {
-    const tenant = await createTenant();
+    const { session, tenant } = await makeSession("Platform Administrator", [["platformBilling", "CONFIGURE"]]);
     for (let i = 0; i < 15; i++) await createVehicle(tenant.id);
+    // PlatformPricingVersion is a genuine platform-wide, never-cleaned-up
+    // append-only ledger other test files also write rows into — pin this
+    // test's own pricing explicitly rather than trust whatever the global
+    // PlatformBillingSettings default currently resolves to.
+    await createPlatformPricingVersion(session, {
+      baseFeeMinorUnits: 399_900, perVehicleFeeMinorUnits: 12_900,
+      effectiveFrom: new Date(REFERENCE_MONTH.getTime() - 24 * 60 * 60 * 1000),
+    });
 
     const snapshot = await generateBillableVehicleSnapshot(tenant.id, REFERENCE_MONTH, null);
     expect(snapshot.vehicleCount).toBe(15);
     expect(snapshot.vehicleIds).toHaveLength(15);
-    // Platform default fees (R1,999 base / R299 per vehicle) are untouched
-    // by any other test in this suite — the approved worked example's exact
-    // R6,484 subtotal before VAT.
-    expect(snapshot.baseFeeMinorUnitsApplied).toBe(199_900);
-    expect(snapshot.perVehicleFeeMinorUnitsApplied).toBe(29_900);
+    // Current public launch defaults: R3,999 base / R129 per vehicle -> R5,934 subtotal before VAT.
+    expect(snapshot.baseFeeMinorUnitsApplied).toBe(399_900);
+    expect(snapshot.perVehicleFeeMinorUnitsApplied).toBe(12_900);
     const fees = calculateBillableFees({ baseFeeMinorUnits: snapshot.baseFeeMinorUnitsApplied, perVehicleFeeMinorUnits: snapshot.perVehicleFeeMinorUnitsApplied, vehicleCount: snapshot.vehicleCount });
-    expect(fees.subtotalMinorUnits).toBe(648_400);
+    expect(fees.subtotalMinorUnits).toBe(593_400);
   });
 
   it("a larger fleet (40 vehicles) is counted exactly", async () => {
