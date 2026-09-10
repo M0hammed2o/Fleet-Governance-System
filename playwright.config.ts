@@ -38,7 +38,17 @@ export default defineConfig({
       url: "http://localhost:3000",
       env: { DEMO_SELF_SERVICE_ENABLED: "true" },
       reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
+      // Bumped from 120s after a reproduced, evidence-gathered timeout on
+      // this machine's documented 2-CPU contention (see
+      // reference_shared_machine_contention memory): Next reports
+      // "Ready in 16.3s", but Playwright's readiness probe is the *first*
+      // request to "/", which blocks on Turbopack's on-demand compile of
+      // the whole route tree — confirmed to still be running well past the
+      // old 120s budget in isolation (no test code involved), then
+      // responding correctly and quickly (HTTP 307 in 1.7s) once compiled.
+      // Not masking a hang: the server always becomes ready and stays fast
+      // afterward: cold-compile-under-load is a one-time startup cost.
+      timeout: 300_000,
     },
     {
       command: "npm run mobile:preview",
