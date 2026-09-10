@@ -159,10 +159,15 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const panelRef = useOverlayBehavior(open, onClose);
   const [typedValue, setTypedValue] = useState("");
-
-  useEffect(() => {
+  // Reset the typed-confirmation field whenever the dialog transitions to
+  // open — adjusted during render (not a useEffect) per React's "you might
+  // not need an effect" guidance, since this component stays mounted while
+  // closed and an effect here would cause a visible cascading re-render.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) setTypedValue("");
-  }, [open]);
+  }
 
   if (!open) return null;
 

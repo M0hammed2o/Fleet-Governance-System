@@ -15,6 +15,9 @@ const eslintConfig = defineConfig([
     "apps/mobile/android/**",
     "apps/mobile/ios/**",
     "next-env.d.ts",
+    // Vendored mandate handoff materials (design-system demo bundle, docs) —
+    // not application source, never built or shipped.
+    "reference/**",
   ]),
 ]);
 

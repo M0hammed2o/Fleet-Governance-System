@@ -364,19 +364,19 @@ model User {
   investigationNotificationsReceived    InvestigationNotificationRecord[] @relation("InvestigationNotificationRecipient")
 
   // --- Phase 12: governance analytics and explainable risk indicators ---
-  analyticsRulesConfigured      AnalyticsRule[]           @relation("AnalyticsRuleConfiguredBy")
-  whatsAppPreferencesConfigured TenantWhatsAppPreference[] @relation("WhatsAppPreferenceConfiguredBy")
-  backupDestinationsConfigured  TenantBackupDestination[]  @relation("BackupDestinationConfiguredBy")
-  backupTransfersRestoreVerified BackupTransferRecord[]    @relation("BackupTransferRestoreVerifiedBy")
-  analyticsIndicatorsReviewed   AnalyticsIndicator[]      @relation("AnalyticsIndicatorReviewedBy")
-  analyticsIndicatorEventsActed AnalyticsIndicatorEvent[] @relation("AnalyticsIndicatorEventActor")
-  trackerMappingsCreated        TrackerVehicleMapping[]   @relation("TrackerMappingCreatedBy")
-  trackerMappingsEnded          TrackerVehicleMapping[]   @relation("TrackerMappingEndedBy")
-  driverTrackerMappingsCreated  DriverTrackerMapping[]    @relation("DriverTrackerMappingCreatedBy")
-  driverTrackerMappingsEnded    DriverTrackerMapping[]    @relation("DriverTrackerMappingEndedBy")
-  pilotReadinessUpdates         TenantPilotReadiness[]
-  driverVehicleAssignmentsMade  DriverVehicleAssignment[] @relation("DriverVehicleAssignmentAssignedBy")
-  driverVehicleAssignmentsEnded DriverVehicleAssignment[] @relation("DriverVehicleAssignmentEndedBy")
+  analyticsRulesConfigured       AnalyticsRule[]            @relation("AnalyticsRuleConfiguredBy")
+  whatsAppPreferencesConfigured  TenantWhatsAppPreference[] @relation("WhatsAppPreferenceConfiguredBy")
+  backupDestinationsConfigured   TenantBackupDestination[]  @relation("BackupDestinationConfiguredBy")
+  backupTransfersRestoreVerified BackupTransferRecord[]     @relation("BackupTransferRestoreVerifiedBy")
+  analyticsIndicatorsReviewed    AnalyticsIndicator[]       @relation("AnalyticsIndicatorReviewedBy")
+  analyticsIndicatorEventsActed  AnalyticsIndicatorEvent[]  @relation("AnalyticsIndicatorEventActor")
+  trackerMappingsCreated         TrackerVehicleMapping[]    @relation("TrackerMappingCreatedBy")
+  trackerMappingsEnded           TrackerVehicleMapping[]    @relation("TrackerMappingEndedBy")
+  driverTrackerMappingsCreated   DriverTrackerMapping[]     @relation("DriverTrackerMappingCreatedBy")
+  driverTrackerMappingsEnded     DriverTrackerMapping[]     @relation("DriverTrackerMappingEndedBy")
+  pilotReadinessUpdates          TenantPilotReadiness[]
+  driverVehicleAssignmentsMade   DriverVehicleAssignment[]  @relation("DriverVehicleAssignmentAssignedBy")
+  driverVehicleAssignmentsEnded  DriverVehicleAssignment[]  @relation("DriverVehicleAssignmentEndedBy")
 
   // --- Pilot V1: governance-rule and tracker-provider configuration -------
   governanceSettingsConfigured    TenantGovernanceSetting[]    @relation("GovernanceSettingConfiguredBy")
@@ -1427,7 +1427,7 @@ model DocumentExpiryNotificationRecord {
   milestone  Int
   expiryDate DateTime
 
-  status        DocumentExpiryNotificationStatus  @default(PENDING)
+  status        DocumentExpiryNotificationStatus   @default(PENDING)
   // Null until a delivery attempt actually runs.
   channel       DocumentExpiryNotificationChannel?
   attemptedAt   DateTime?
@@ -1853,11 +1853,11 @@ model InspectionItem {
   // every direction, every movement) so existing templates need no migration
   // to keep working; a tenant opts specific items into a narrower cadence via
   // the inspection-templates admin screen.
-  direction              InspectionItemDirection @default(BOTH)
-  cadenceType            InspectionCadenceType   @default(EVERY_MOVEMENT)
-  cadenceIntervalDays    Int?
-  cadenceIntervalKm      Int?
-  evidenceRequirement    InspectionEvidenceRequirement @default(ON_PROBLEM)
+  direction           InspectionItemDirection       @default(BOTH)
+  cadenceType         InspectionCadenceType         @default(EVERY_MOVEMENT)
+  cadenceIntervalDays Int?
+  cadenceIntervalKm   Int?
+  evidenceRequirement InspectionEvidenceRequirement @default(ON_PROBLEM)
   // Informational only ("Typically performed by: Fleet Manager (periodic)")
   // — deliberately NOT a new enforcement layer. Who may actually submit a
   // result is still governed by the existing gateEvent:EDIT permission at
@@ -1865,7 +1865,7 @@ model InspectionItem {
   // submission path to look up and check a second permission, which is a
   // materially bigger change than this pass's scope. Flagged rather than
   // silently built as if it were enforced.
-  performedByRoleHint    String?
+  performedByRoleHint String?
 
   results                     GateEventInspectionItem[]
   reconciliationDiscrepancies ReconciliationDiscrepancy[]
@@ -3188,7 +3188,7 @@ model BackupTransferRecord {
   restoreVerificationMethod String?
   restoreVerificationNotes  String?
   restoreVerifiedByUserId   String?
-  restoreVerifiedBy         User?      @relation("BackupTransferRestoreVerifiedBy", fields: [restoreVerifiedByUserId], references: [id])
+  restoreVerifiedBy         User?     @relation("BackupTransferRestoreVerifiedBy", fields: [restoreVerifiedByUserId], references: [id])
 
   createdAt DateTime @default(now())
 
@@ -3417,48 +3417,48 @@ model PlatformPricingVersion {
 // Managed exclusively by Platform Administrator; ordinary client users
 // (even Company Administrator) can never edit this.
 model PlatformBillingSettings {
-  id                             String   @id @default("platform")
-  legalName                      String   @default("")
+  id                             String  @id @default("platform")
+  legalName                      String  @default("")
   tradingName                    String?
   registrationNumber             String?
   vatRegistrationNumber          String?
-  vatEnabled                     Boolean  @default(false)
+  vatEnabled                     Boolean @default(false)
   // Integer basis points (1/100th of a percent), e.g. 1500 = 15.00%.
   vatRateBasisPoints             Int?
   addressLine1                   String?
   addressLine2                   String?
   city                           String?
   postalCode                     String?
-  country                        String   @default("South Africa")
+  country                        String  @default("South Africa")
   billingEmail                   String?
   telephone                      String?
   bankingInstructions            String?
-  invoicePrefix                  String   @default("INV")
-  nextInvoiceSequence            Int      @default(1)
-  currency                       String   @default("ZAR")
-  defaultPaymentTermsDays        Int      @default(30)
-  defaultGracePeriodDays         Int      @default(14)
+  invoicePrefix                  String  @default("INV")
+  nextInvoiceSequence            Int     @default(1)
+  currency                       String  @default("ZAR")
+  defaultPaymentTermsDays        Int     @default(30)
+  defaultGracePeriodDays         Int     @default(14)
   // Current public-launch defaults (Phase 10 mandate): R3,999 base,
   // R129/active vehicle. Configurable via the platform billing settings
   // API/UI — these are the fallback only, never hardcoded in invoice logic.
-  defaultBaseFeeMinorUnits       Int      @default(399900)
-  defaultPerVehicleFeeMinorUnits Int      @default(12900)
+  defaultBaseFeeMinorUnits       Int     @default(399900)
+  defaultPerVehicleFeeMinorUnits Int     @default(12900)
 
   // Phase 10 — user seats and fair-use metering allowances. All
   // configurable (never hardcoded in application logic), all with a
   // conservative default that preserves prior behaviour (0 included users
   // beyond what a tenant already has, no fair-use ceiling change) for any
   // tenant billed before these existed.
-  defaultIncludedUsers            Int    @default(5)
-  defaultPerUserFeeMinorUnits     Int    @default(7900)
-  defaultIncludedStorageBytes     Float  @default(26843545600)
-  defaultIncludedTransferBytes    Float  @default(107374182400)
-  defaultIncludedOcrPages         Int    @default(500)
-  defaultIncludedWhatsAppMessages Int    @default(200)
+  defaultIncludedUsers            Int   @default(5)
+  defaultPerUserFeeMinorUnits     Int   @default(7900)
+  defaultIncludedStorageBytes     Float @default(26843545600)
+  defaultIncludedTransferBytes    Float @default(107374182400)
+  defaultIncludedOcrPages         Int   @default(500)
+  defaultIncludedWhatsAppMessages Int   @default(200)
 
-  updatedAt                      DateTime @updatedAt
-  updatedByUserId                String?
-  updatedBy                      User?    @relation("PlatformBillingSettingsUpdatedBy", fields: [updatedByUserId], references: [id])
+  updatedAt       DateTime @updatedAt
+  updatedByUserId String?
+  updatedBy       User?    @relation("PlatformBillingSettingsUpdatedBy", fields: [updatedByUserId], references: [id])
 
   @@map("platform_billing_settings")
 }
@@ -3608,10 +3608,10 @@ model BillableVehicleSnapshot {
   includedUsersApplied        Int      @default(0)
   perUserFeeMinorUnitsApplied Int      @default(0)
 
-  currency                       String        @default("ZAR")
-  generatedAt                    DateTime      @default(now())
-  generatedByUserId              String?
-  generatedBy                    User?         @relation("BillableVehicleSnapshotGeneratedBy", fields: [generatedByUserId], references: [id])
+  currency          String   @default("ZAR")
+  generatedAt       DateTime @default(now())
+  generatedByUserId String?
+  generatedBy       User?    @relation("BillableVehicleSnapshotGeneratedBy", fields: [generatedByUserId], references: [id])
 
   @@map("billable_vehicle_snapshots")
 }
