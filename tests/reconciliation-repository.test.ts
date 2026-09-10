@@ -26,7 +26,8 @@ import {
   GateEventNotCompletedError,
   DiscrepancyAlreadyResolvedError,
 } from "@/lib/repositories/reconciliation-repository";
-import { createTenant, createRole, createUser, createSite, createGate, createDriver, createVehicle } from "./helpers/fixtures";
+import { uploadMediaAsset } from "@/lib/repositories/media-asset-repository";
+import { createTenant, createRole, createUser, createSite, createGate, createDriver, createVehicle, fakeImageBytes } from "./helpers/fixtures";
 
 async function fullTemplate(tenantId: string) {
   return prisma.inspectionTemplate.create({
@@ -77,6 +78,25 @@ async function runLeg(params: {
   for (const item of params.items) {
     const answer = params.answers[item.label];
     if (!answer) continue;
+    // The default ON_PROBLEM evidence policy requires a photo/video whenever
+    // an item is answered FAIL — attach real evidence unconditionally on
+    // FAIL so this fixture stays valid regardless of which items are
+    // evidence-gated.
+    const evidenceMediaAssetId =
+      answer.outcome === "FAIL"
+        ? (
+            await uploadMediaAsset({
+              tenantId: params.tenantId,
+              actorUserId: params.officerId,
+              ownerType: "GATE_EVENT_INSPECTION_ITEM",
+              ownerId: gateEvent!.id,
+              fileName: `${item.id}-evidence.jpg`,
+              contentType: "image/jpeg",
+              data: await fakeImageBytes(item.id.length),
+              idempotencyKey: crypto.randomUUID(),
+            })
+          ).id
+        : undefined;
     const { exception } = (await recordInspectionResult({
       tenantId: params.tenantId,
       gateEventId: gateEvent!.id,
@@ -84,6 +104,7 @@ async function runLeg(params: {
       actorUserId: params.officerId,
       outcome: answer.outcome,
       readingValue: answer.readingValue,
+      evidenceMediaAssetId,
     }))!;
     // A FAIL outcome auto-raises an exception and moves the gate event to
     // EXCEPTION_RAISED (gate-event-repository.ts) — none of the template
