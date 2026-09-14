@@ -433,8 +433,15 @@ async function seedBilling(tenantId: string) {
       currency: "ZAR",
       defaultPaymentTermsDays: 30,
       defaultGracePeriodDays: 14,
-      defaultBaseFeeMinorUnits: 199_900, // R1,999.00 — approved commercial-model default
-      defaultPerVehicleFeeMinorUnits: 29_900, // R299.00 — approved commercial-model default
+      // Founder-confirmed commercial model (2026-09-14): R3,999/month base including 5 users,
+      // R129/vehicle/month, R79/additional user/month, 25 GiB storage and 100 GiB transfer included.
+      // These two values previously read R1,999 + R299 while the migration defaults (and every
+      // already-migrated database) said R3,999 + R129, so a freshly seeded environment billed a
+      // third model matching neither. The included users / per-user fee / storage / transfer
+      // allowances are deliberately left to their migration column defaults rather than repeated
+      // here, so there is exactly one place those numbers live.
+      defaultBaseFeeMinorUnits: 399_900, // R3,999.00
+      defaultPerVehicleFeeMinorUnits: 12_900, // R129.00
     },
   });
 
