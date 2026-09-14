@@ -16,15 +16,20 @@ import {
   MediaProcessingError,
   MediaUploadRateLimitExceededError,
 } from "@/lib/repositories/media-asset-repository";
+import { readUploadForm, uploadAdmissionRejection } from "@/lib/media/upload-admission";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
+  let releaseUploadSlot = () => {};
   try {
     const session = await requireMobilePermission(
       request,
       "mediaAsset",
       "CREATE",
     );
-    const form = await request.formData().catch(() => null);
+    // Never request.formData(): it buffers the whole body with no limit. readUploadForm bounds size and concurrency.
+    const upload = await readUploadForm(request);
+    releaseUploadSlot = upload.release;
+    const form = upload.form;
     if (!form) throw new ApiError(400, "Expected multipart evidence data.");
     const file = form.get("file");
     if (!(file instanceof File)) throw new ApiError(400, "A file is required.");
@@ -72,6 +77,8 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
+    const rejected = uploadAdmissionRejection(error);
+    if (rejected) return mobileApiErrorResponse(new ApiError(rejected.status, rejected.message));
     if (
       error instanceof InvalidFileTypeError ||
       error instanceof EmptyFileError ||
@@ -87,5 +94,7 @@ export async function POST(request: Request) {
     if (error instanceof MediaUploadRateLimitExceededError)
       return mobileApiErrorResponse(new ApiError(429, error.message));
     return mobileApiErrorResponse(error);
+  } finally {
+    releaseUploadSlot();
   }
 }

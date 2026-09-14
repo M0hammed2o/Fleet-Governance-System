@@ -12,16 +12,21 @@ import {
   MediaUploadRateLimitExceededError,
 } from "@/lib/repositories/media-asset-repository";
 import { uploadMediaAssetFormSchema } from "@/lib/validation/media";
+import { readUploadForm, uploadAdmissionRejection } from "@/lib/media/upload-admission";
 
 // Needs real filesystem access (LocalFilesystemStorageProvider) — Node
 // runtime, not edge.
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  let releaseUploadSlot = () => {};
   try {
     const session = await requireApiPermission("mediaAsset", "CREATE");
 
-    const form = await request.formData().catch(() => null);
+    // Never request.formData(): it buffers the whole body with no limit. readUploadForm bounds size and concurrency.
+    const upload = await readUploadForm(request);
+    releaseUploadSlot = upload.release;
+    const form = upload.form;
     if (!form) throw new ApiError(400, "Expected multipart/form-data with a file field");
 
     const file = form.get("file");
@@ -65,6 +70,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ mediaAsset }, { status: 201 });
   } catch (err) {
+    const rejected = uploadAdmissionRejection(err);
+    if (rejected) {
+      return NextResponse.json(
+        { error: rejected.message },
+        { status: rejected.status, headers: rejected.retryAfterSeconds ? { "Retry-After": String(rejected.retryAfterSeconds) } : undefined },
+      );
+    }
     if (
       err instanceof InvalidFileTypeError ||
       err instanceof EmptyFileError ||
@@ -84,5 +96,7 @@ export async function POST(request: Request) {
       return apiErrorResponse(new ApiError(429, err.message));
     }
     return apiErrorResponse(err);
+  } finally {
+    releaseUploadSlot();
   }
 }
