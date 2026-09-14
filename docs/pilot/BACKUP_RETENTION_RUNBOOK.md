@@ -70,10 +70,10 @@ On a versioned bucket, deleting an object leaves a noncurrent version until the 
 | Aspect | Behaviour |
 |---|---|
 | Configuration | Admin → Backup configuration: one destination per tenant, type `SFTP` or `S3_COMPATIBLE`, host/endpoint, path, and a credential **reference** (never the credential itself) |
-| What is sent | The tenant's **export manifest** as JSON: one entry per file with a signed download URL. The evidence files themselves are **not** copied. |
+| What is sent | The tenant's **export manifest** as JSON: file metadata and SHA-256 checksums only. Since `2419103` the manifest contains **no download links**; the evidence files themselves are not copied. |
 | Coverage | **Media files only** (`createExportRequest` selects `MediaAsset` rows). Structured tenant records (movements, gate events, inspection answers, exceptions, reconciliations, document metadata, users/roles, audit log) are **not** in any customer export. Register R-06. For the pilot, structured records are protected only by the platform backup (A). |
 | AWS note | On S3 with IAM task-role credentials a presigned URL stops working when the signing credentials expire, which is likely well before 24 h (`AWS_MIGRATION_READINESS.md` F1). |
-| Link lifetime | Signed URLs in an export expire after **24 hours** (`EXPORT_SIGNED_URL_EXPIRY_SECONDS`); the hourly `retention.expireExportLinks` job marks old exports expired |
+| Link lifetime | An export stays **available for 24 hours** (`EXPORT_AVAILABILITY_SECONDS`). Each file's download link is minted on request (`POST /api/retention/export-requests/:id/assets/:mediaAssetId/download-url`, `retention:EXPORT`) and works for **5 minutes**; a new link can be requested any time within the 24 hours. Exports can be revoked early (`POST .../export-requests/:id/revoke`). The hourly `retention.expireExportLinks` job marks old exports expired. **No UI button exists for these requests yet** (API only). |
 | Encryption | The manifest is encrypted with AES-256-GCM **only if** `BACKUP_MANIFEST_ENCRYPTION_KEY` (32 bytes, base64) is set. That variable is not yet listed in `.env.example`. |
 | Delivery provider | **None exists.** Only a development console logger and a no-op provider. Since commit `5ae718e` the no-op provider (the default everywhere, including production) records the transfer as **FAILED** with the reason "No backup delivery provider is configured…". Before that commit it wrongly showed **Transferred**. |
 | Retries | 3 attempts with back-off, then stops (`backup.deliverTransfers` job; listed in `JOB_MANIFEST.md` since 2026-09-14) |
@@ -84,7 +84,7 @@ On a versioned bucket, deleting an object leaves a noncurrent version until the 
 ### 3.2 Interim procedure if the customer needs an independent copy
 
 1. The customer administrator creates an export at Admin → Retention for the required categories and date range.
-2. Within 24 hours, the customer downloads the files from the export manifest to storage they control.
+2. Within 24 hours, a user with retention export permission requests a download link for each file and saves it to storage the customer controls. Each link lasts 5 minutes; request it just before downloading. **There is no UI for this yet**: it is done through the API, so for the pilot it needs an engineer-assisted session (register R-23).
 3. The customer checks each file's SHA-256 against the manifest's `checksumSha256`.
 4. The customer records the date, scope, file count and checksum result in their own register.
 5. Repeat on the agreed cadence (suggest monthly).

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Prepared | 2026-09-14, against commit `6ae53c5` |
+| Prepared | 2026-09-14, against commit `6ae53c5`; reviewed 2026-09-15 (device, network, lookup, item and photo fields; A9 added) |
 | Status | Procedure ready. **No real-world timing has been measured yet.** Automated tests prove the flow is *bounded*, i.e. only due items are shown (Phase 3 e2e assertion), but not that people complete it under five minutes. Only this UAT can prove that. |
 | Requirement | V1 mandate: "A routine departure/return must target under 5 minutes" and "Add measurement/UAT coverage demonstrating the routine flow is realistically designed to complete in under five minutes." |
 | Verification | Timestamp fields and table names were read from `prisma/schema.prisma` (`gate_events`, `gate_event_inspection_items`). Column names in the SQL below assume Prisma's default (field name = column name) and must be checked against the deployed schema before use. |
@@ -41,6 +41,7 @@ Anything else is **non-routine** (problem found, fallback identity, supervisor r
 |---|---|---|
 | **System inspection time** | T5 − T1 | **Primary acceptance measure** |
 | Service time | T6 − T0 | Secondary; includes physical walk-around and release |
+| Lookup step | T1 − T0 | Diagnostic: finding the driver/vehicle's approved movement in the gate queue and opening it |
 | Identity step | T2 − T1 | Diagnostic |
 | Checklist step | T4 − T3 | Diagnostic |
 | Decision step | T5 − T4 | Diagnostic |
@@ -64,7 +65,7 @@ Do not measure the first 5 inspections per guard (learning effect). Record them 
 1. Confirm the pilot template is active and cadence intervals are configured, so interval items (e.g. full tyre check) only appear when due.
 2. Brief the guards: work normally, do not rush for the stopwatch.
 3. The observer stands where they can see the guard and the vehicle, but does not help or talk to the guard.
-4. For each vehicle, record on the sheet (§7): date, gate, guard initials, vehicle registration, direction, T0, observer start time, T6, and anything unusual.
+4. For each vehicle, record on the sheet (§7): date, gate, guard initials, device ID, network condition at the guard's position (Wi-Fi / 4G / 3G / weak, plus signal bars), vehicle registration, direction, T0, observer start time, T6, number of photos taken, and anything unusual.
 5. After the shift, extract system timestamps with the query in §6 for the same period and gate.
 6. Join sheet rows to system rows by vehicle registration + direction + nearest time.
 7. Classify each event as routine or non-routine using §1, citing the reason for non-routine.
@@ -85,8 +86,9 @@ Computed on **routine** events only, separately for departures and returns. Use 
 | A6 | Due items shown on routine inspections | ≤ 10 per event | | | |
 | A7 | Free-text typing required on a routine inspection | None; only odometer and fuel readings | | | |
 | A8 | Routine events where the app required a photo/video | 0 | | | |
+| A9 | Routine events where a required control was skipped or bypassed to save time (identity, due item, reading, clearance decision) | 0 | | | |
 
-**Overall result:** pass only if A1, A2, A4, A6, A7 and A8 all pass. A3 and A5 failures require an explained action plan but do not by themselves fail the UAT.
+**Overall result:** pass only if A1, A2, A4, A6, A7, A8 and A9 all pass. A3 and A5 failures require an explained action plan but do not by themselves fail the UAT.
 
 Non-routine events are reported as counts and median times per type. There is no target for them, but they inform the supervisor staffing and fallback procedure.
 
@@ -124,9 +126,9 @@ Rows with `fail_count > 0`, `evidence_count > 0` or `decision <> 'CLEARED'` are 
 
 ## 7. Observer record sheet
 
-| # | Date | Gate | Guard | Vehicle reg | Dep/Ret | T0 | Observer "start" time | T6 | Gate event ID (after join) | Routine? (Y/N + reason) | System secs | Notes |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | | | | | | | | | | | | |
+| # | Date | Gate | Guard | Device | Network | Vehicle reg | Dep/Ret | T0 | Observer "start" time | T6 | Items shown | Photos | Gate event ID (after join) | Routine? (Y/N + reason) | System secs | Lookup secs (T1 − T0) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | | | | | | | | | | | | | | | | | |
 
 ## 8. If the target is missed
 

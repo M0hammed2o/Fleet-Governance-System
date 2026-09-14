@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Prepared | 2026-09-14, against commit `6ae53c5`; storage-backend and direct-upload rows corrected against `889e693` |
+| Prepared | 2026-09-14, against commit `6ae53c5`; direct-upload, storage-backend, video-duration and pilot video rows updated 2026-09-15 against `811daca` |
 | Status | Policy for Pilot Customer #1. Technical limits are **as implemented**. Customer-facing rules (§5) are recommendations for the customer to adopt. |
 | Verification | Limits read from source: `src/lib/storage/media-categories.ts`, `src/lib/storage/image-compression.ts`, `src/lib/storage/video-compression.ts`, `src/lib/media/video-capture-policy.ts`, `src/lib/repositories/media-asset-repository.ts`, `src/lib/repositories/usage-summary-repository.ts`, `src/lib/repositories/retention-policy-repository.ts`, `prisma/schema.prisma`. Size estimates in §6 are **Derived** from stated assumptions, not measured. No runtime check was run while writing (host memory-constrained). |
 
@@ -40,7 +40,7 @@ A thumbnail is also generated for image previews.
 
 | Rule | Value | Status |
 |---|---|---|
-| Capture duration limit | **60 seconds** (small grace allowance for encoder timing) | Verified: enforced by capture policy; longer recordings are rejected with a clear message |
+| Capture duration limit | **60 seconds** (small grace allowance for encoder timing) | Verified: enforced by the in-app capture component (`video-capture-policy.ts`). **The server does not check duration**; it enforces the 200 MiB size and the content type, so a video uploaded outside the capture flow is bounded by size only. |
 | Upload size limit | 200 MiB | Verified |
 | Target compression profile | 720p, H.264/MP4, 24–30 fps, 2,500 kbps standard / 6,000 kbps high-quality | **Defined but not applied.** Verified: the V1 video compression provider returns the original bytes (`transcoded: false`); no server-side transcoder (e.g. ffmpeg) is wired in. Videos are stored as uploaded. |
 
@@ -54,13 +54,13 @@ PDFs are stored as uploaded. Document classification and extraction (OCR) use a 
 
 | Control | Behaviour |
 |---|---|
-| Direct upload | The server side of presigned direct-to-storage upload exists (mint URL → client PUT → server verifies the object exists and checks its real size, never trusting the client's claim). **No web or mobile client uses it yet** (Verified 2026-09-14): pilot uploads go through the application server, and confirmation reads the whole object into server memory, so the 200 MiB video ceiling is also a server-memory concern. |
+| Direct upload | The server side of presigned direct-to-storage upload exists, but **no web or mobile client uses it** (Verified). Pilot uploads go through the application. Since `d994249` every upload route reads the body with a running limit of **201 MiB** (largest file plus multipart overhead), refuses a larger declared size before reading (HTTP **413**), and processes at most **2 video-sized uploads at once per server process** (others get HTTP **503** with `Retry-After: 30`). Presigned confirmation refuses oversized objects from storage metadata before reading them (`2419103`). |
 | Upload lifecycle | `PENDING` → `PROCESSING` → `READY`, or `FAILED`. Failed or incomplete uploads are removed by the daily `media.cleanupFailedUploads` job after a grace period. |
 | Idempotency | Uploads carry an idempotency key, so a retried upload does not create a duplicate. |
 | Rate limit | **200 uploads per user per 5 minutes** (server time). Exceeding it returns HTTP **429**. System-generated files with no acting user (e.g. invoice PDFs) are exempt. |
 | Access | Media is read through signed, time-limited URLs (`MEDIA_URL_SIGNING_SECRET`). Links expire; another tenant's session cannot read the file. |
 | Tenant isolation | Every media record is tenant-scoped. |
-| Storage backends | `local` (development/test only; rejected in staging/production), `r2` (Cloudflare R2, S3-compatible) and `s3` (AWS S3, added in commit `c77d23f`: tenant-prefixed random keys with no filename, SSE-S3 or SSE-KMS — KMS required in production — IAM-role credentials only in staging/production, pending-upload tag cleared on confirmation). Which backend Pilot Customer #1 runs on is a deployment decision (`PILOT_DEPLOYMENT_RUNBOOK.md`). Each media record stores the backend that holds it, but reads do **not** yet route by that field, so switching `STORAGE_PROVIDER` on a database with existing media requires copying the objects first. |
+| Storage backends | `local` (development/test only; rejected in staging/production), `r2` (Cloudflare R2) and `s3` (AWS S3: tenant-prefixed random keys, SSE-KMS required in production, IAM-role credentials only). Each media record stores the backend that holds it, and since `2419103` every read, signed link, deletion and export link uses **that recorded backend**, so changing `STORAGE_PROVIDER` affects new uploads only. An unknown recorded backend, or an object key outside the record's tenant, is refused. Moving existing objects between backends follows `docs/architecture/AWS_MIGRATION_READINESS.md` §5 (copy, verify, switch per record); no helper for that exists yet. |
 
 ### Media categories (Verified)
 
@@ -127,8 +127,9 @@ Assumptions (not measured, **Likely** ranges):
 
 | # | Decision | Recommendation |
 |---|---|---|
-| S1 | Is video allowed at all during the pilot? | Incidents only, ≤60 s |
+| S1 | Is video allowed at all during the pilot? | Incidents only, ≤60 s, captured in the app. **Photos by default**: video only when a photo cannot show what happened (movement, sequence, confrontation). Never required for routine inspections (`ON_PROBLEM` evidence is photo-based). |
 | S2 | Which roles may capture video | Gate Security Officer, Security Supervisor, Investigator |
 | S3 | Retention period per category | 18 months standard, subject to customer legal sign-off; investigation evidence held while a case is open |
 | S4 | Action at 85 % storage | GenBridge support contacts the customer; review video usage first |
 | S5 | Server-side video transcoding | Required before wider rollout; engineering item (not in V1) |
+| S6 | Video quota impact | Each untranscoded 60 s video ≈ 60–130 MB (§6). Budget ≤ 20 incident videos per month for a 30-vehicle fleet (≈ 2.6 GB); review at the 70 % storage warning. |

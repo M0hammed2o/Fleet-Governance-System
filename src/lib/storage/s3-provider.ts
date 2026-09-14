@@ -49,7 +49,7 @@ import type { MediaCategory } from "@/generated/prisma/client";
  *  - **Unconfirmed presigned uploads expire.** A presigned PUT cannot bound size, and an upload that
  *    is never confirmed would otherwise sit in the bucket costing money forever. Presigned uploads
  *    are therefore tagged `upload-state=pending` (a signed header), confirmation removes the tag, and
- *    the bucket lifecycle rule in Terraform expires still-pending objects after a day. Size is still
+ *    the bucket lifecycle rule in Terraform expires still-pending objects after 2 days. Size is still
  *    enforced server-side on confirmation, as before.
  *  - **Tiering is supported** (`archiveTier: true`), through purpose-named tiers that never encode a
  *    retention period.

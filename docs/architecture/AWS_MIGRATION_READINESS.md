@@ -15,11 +15,11 @@
 |---|---|
 | S3 storage provider (code) | **COMPLETE WITH MOCK** — built and tested against an in-memory S3 emulator (29 tests); never run against real S3 |
 | Production config rules for S3 | **COMPLETE** — IAM role only, no endpoint override, KMS key required in production (unit-tested) |
-| Terraform for Fleet (ECR, ECS, S3, KMS, IAM, secrets, CI role) | **READY — EXTERNAL CREDENTIALS REQUIRED.** Authored; HCL parses and references resolve. `terraform validate` / `plan` **not run** (Terraform not installed). |
+| Terraform for Fleet (ECR, ECS, S3, KMS, IAM, secrets, CI role, scheduler, alarms, HTTPS seam) | **READY — SANDBOX PLAN REQUIRED.** 2026-09-15: `terraform fmt -check`, `init -backend=false` and `validate` pass (Terraform 1.16.2, hashicorp/aws 5.100.0; Core `846ba3f`, `26a2329`). `plan` **blocked: no AWS sandbox credentials exist.** Nothing applied. |
 | Database move (Supabase → RDS) | **READY — EXTERNAL CREDENTIALS REQUIRED** (§4). Plain PostgreSQL: no Supabase SDK in Fleet, no extensions in the 47 migrations (Verified by search). |
-| Evidence move (R2 → S3) | **READY — EXTERNAL CREDENTIALS REQUIRED** (§5), with blocking finding F2 |
-| Scheduler, monitoring, edge | Designed (§6–§8); not authored as Terraform |
-| Cutover | Blocked on findings F1–F4 and on the founder's hosting decision |
+| Evidence move (R2 → S3) | **READY — EXTERNAL CREDENTIALS REQUIRED** (§5). F2 fixed (`2419103`): existing objects read from their recorded provider, so copy-then-switch no longer strands evidence during the rollback window. |
+| Scheduler, monitoring, edge | **READY — CONFIG REQUIRED.** Authored and validated in Core Terraform (`fleet-scheduler.tf`, `fleet-monitoring.tf`, `fleet-edge.tf`); off until `fleet_base_url`, `fleet_scheduler_enabled`, `fleet_domain_name`, `route53_zone_id` and `fleet_alarm_email` are supplied. See `docs/pilot/PILOT_SCHEDULER_AND_MONITORING.md`. |
+| Cutover | Blocked on the founder's hosting decision, AWS sandbox plan review, F12 (production bootstrap) and the release gate. F1–F4 resolved in code (pending independent verification). |
 
 ## 2. Service mapping
 
@@ -43,20 +43,22 @@
 
 | # | Severity | Finding (Verified in source unless marked) | Impact on AWS | Recommendation |
 |---|---|---|---|---|
-| F1 | High | Export manifests carry presigned URLs valid for **24 h** (`EXPORT_SIGNED_URL_EXPIRY_SECONDS`). | A presigned URL stops working when the credentials that signed it expire. ECS task-role credentials are temporary (Likely a few hours; check AWS documentation for the current limit), so export links will die long before 24 h. | Store only asset IDs in the manifest and mint a short-lived URL per download, or cap export URLs at 1 h and let users re-mint. |
-| F2 | High | `MediaAsset.storageProvider` is written but **reads ignore it** and always use the configured provider. | Switching `STORAGE_PROVIDER` from `r2` to `s3` makes every existing object unreadable until copied. | Copy all objects under identical keys before the switch (§5). Or implement per-asset routing if R2 and S3 must coexist. |
-| F3 | Medium | `confirmPresignedUpload` reads the whole object into memory (video ceiling 200 MiB), then compresses in-process. | Memory spikes per concurrent upload; 2 GB tasks can run out of memory with several videos at once. | Stream the SHA-256 and magic-byte check; move compression to a worker. Until then keep 2 GB and alarm on memory. |
-| F4 | Medium | No web or mobile client uses presigned direct upload; every upload goes through the app. | Large uploads hold a Fargate request open through the ALB (default idle timeout 60 s). | Raise the ALB idle timeout for the pilot, or adopt presigned upload in the clients (CORS variable already in `fleet.tf`). |
+| F1 | High — **Fixed (pending independent verification)** `2419103` | Export manifests carried presigned URLs valid for **24 h**. | A presigned URL stops working when the temporary credentials that signed it expire. | Done: the export stays available 24 h; the manifest stores metadata only; each file link is minted on demand for **5 minutes** by a `retention:EXPORT` user after tenant, availability, manifest and checksum checks, and is audited; exports can be revoked. 12 tests. |
+| F2 | High — **Fixed (pending independent verification)** `2419103` | Reads ignored `MediaAsset.storageProvider` and always used the configured provider. | A provider switch would have stranded existing evidence. | Done: `lib/storage/provider-registry.ts` routes every existing-object operation by the recorded provider; unknown providers and keys outside the row's tenant fail closed; production never reads `local`. 17 tests incl. a mixed local/R2/S3 tenant. Copy-then-switch (§5.2) is still the migration method; nothing was migrated. |
+| F3 | Medium — **Mitigated** `2419103`, `d994249` | Upload confirmation and the proxied upload routes loaded whole files into memory; the routes did so before any size check. | Memory spikes; an authenticated client could make the server buffer an unbounded body. | Confirmation now refuses oversized or unsized objects from provider metadata before reading. The three upload routes read with a running 201 MiB limit and allow at most 2 concurrent video-sized bodies per process (503 + Retry-After). Files up to the limit are still processed in memory, so keep 2 GB tasks and the memory alarm. |
+| F4 | Medium — **Pilot limitation** | No web or mobile client uses presigned direct upload; every upload goes through the app. | Large uploads hold a request open through the ALB. | Accepted for the pilot: photos are small, video is incident-only and capped (60 s capture, 200 MiB), and uploads are bounded and concurrency-limited (F3). Moving clients to presigned upload is post-pilot work (CORS variable already in `fleet.tf`). |
 | F5 | Medium | `/api/health/version` reads `RENDER_GIT_COMMIT` or `GIT_COMMIT`. | Returns `null` on AWS unless set. | `fleet.tf` sets `GIT_COMMIT` from `var.fleet_git_commit`; CI must pass it. |
 | F6 | Medium | Staging and production **forbid static S3 keys** and endpoint overrides. | S3 cannot be used from Render; it only works with an IAM role. | Intended. Profile R (Render) stays on `r2` until cutover. |
 | F7 | Low | "Archive" only sets a status; the provider's `archiveObject` / `restoreObject` are unused. | No storage cost saving from archive on S3. | Wire retention archive to `archiveObject` after pricing (M5) is decided. |
 | F8 | Low | S3 presigned GET URLs are bearer links valid for 5 minutes. The local provider's URLs, by contrast, go through a session-checked route. | Anyone holding a fresh link can fetch the object until it expires. Access is audited when the link is minted. | Accept for V1 (short TTL, private bucket, TLS-only policy). Consider CloudFront signed URLs later. |
 | F9 | Low | Deleting from a versioned bucket leaves a noncurrent version. | Deleted evidence stays recoverable for `fleet_evidence_noncurrent_days` (default 35). | State this period in the retention schedule and deletion certificates. |
-| F10 | Fixed | Core `network.tf`: the Secrets Manager endpoint used the service SG (no 443 ingress). | Task calls to Secrets Manager would have been refused (Likely; never deployed). | Fixed in Core `7ec6a91`: dedicated endpoint SG. |
+| F10 | Fixed | Core `network.tf`: the Secrets Manager endpoint used the service SG (no 443 ingress). | Task calls to Secrets Manager would have been refused (Likely; never deployed). | Fixed in Core `7ec6a91`: dedicated endpoint SG; still valid after `terraform validate`. |
 | F11 | Fixed (pending independent verification) | Deletion certificates listed objects storage failed to delete; the no-op backup provider reported delivery. | False compliance evidence on any backend. | Fixed in Fleet `2b04c1e` and `5ae718e` (author-run tests only). **Not fixed:** the document-expiry, WhatsApp and retention-notification no-op providers still return `delivered: true` (register R-10, R-11, R-12). |
 | F12 | High | No production bootstrap for the first Platform Administrator or a customer tenant, and pilot import tooling accepts only loopback dev/test databases (Verified: `scripts/`). | A fresh RDS database cannot be populated safely without an ad-hoc procedure. | Author and review a one-off, audited bootstrap/import task before the first hosted environment (`PILOT_DEPLOYMENT_RUNBOOK.md` §4.1). |
 | F13 | Medium | `S3_*`, `BACKUP_MANIFEST_ENCRYPTION_KEY`, several provider selectors, `PILOT_MODE` and `GIT_COMMIT` are read by code but missing from `CONFIGURATION_AND_SECRETS_INVENTORY.md` and, for several, from `.env.example` (Verified). | Secrets Manager shells and task-definition environment built from the inventory would be incomplete. | Update the inventory before authoring the task definition (`PILOT_DEPLOYMENT_RUNBOOK.md` §3.6). |
-| F14 | Low | The S3 provider's comment says unconfirmed `upload-state=pending` objects expire "after a day"; §5.4 below says 2 days. | Documentation drift only; neither value is enforced by Fleet code. | Pick one value in the Core Terraform and align the provider comment. |
+| F14 | Low — **Fixed** | The S3 provider's comment said unconfirmed `upload-state=pending` objects expire "after a day"; Terraform expires them after 2 days. | Documentation drift only. | Provider comment aligned to the Terraform value (2 days). |
+| F15 | High — **Fixed (pending independent verification)** `811daca` | A job process killed mid-run left a `RUNNING` row that blocked every later run of that job (partial unique index). | ECS deploy drains or task restarts during a job would have silently stopped that scheduled job for good. | Done: runs older than 60 min are recovered as FAILED before a new run; concurrent schedulers still start exactly one run. |
+| F16 | Medium — **Fixed (pending independent verification)** `083992c` | Document-expiry, WhatsApp and retention no-op providers reported `delivered: true`. | Undelivered reminders recorded as SENT (and WhatsApp metered) once scheduled. | Done: `delivered: false` with a reason; bounded retry records FAILED. |
 
 ## 4. Database: Supabase → RDS
 
@@ -107,8 +109,9 @@
    - object count equals key count;
    - every S3 object size equals `fileSizeBytes` for primary keys;
    - SHA-256 of a random sample (at least 100 objects, or all if fewer) matches `checksumSha256`.
-4. Set `STORAGE_PROVIDER=s3` only after verification (F2).
-5. Keep the R2 bucket read-only for at least the rollback window. Delete it only with a separate approval.
+4. Set `STORAGE_PROVIDER=s3` so NEW uploads go to S3. Existing rows still say `r2` and keep reading from R2 (F2 fix), so nothing is stranded.
+5. Move rows over in small batches, never in bulk: for each asset, confirm the row's tenant owns every key, copy all its keys, verify size and SHA-256 against the row (and derivatives where present), then update `storageProvider` from `r2` to `s3` in one conditional statement (`WHERE id = … AND storageProvider = 'r2'`), writing an audit entry with the before/after provider. A row whose copy fails verification stays on `r2`. No such migration helper exists in code yet; it must be built and reviewed before use.
+6. Keep the R2 objects for at least the rollback window. Delete them only after every row reads from S3, with a separate approval and audit.
 
 Legacy keys (`<tenantId>/<CATEGORY>/<uuid>-<name>`) remain valid: the S3 provider accepts them, and the task role's object permission covers the whole bucket.
 
@@ -136,7 +139,7 @@ Legacy keys (`<tenantId>/<CATEGORY>/<uuid>-<name>`) remain valid: the S3 provide
 - **Image:** the existing multi-stage Dockerfile (non-root, liveness health check). Build once per commit; CI pushes to `genbridge/fleet` (immutable tags) and deploys by digest.
 - **Migrations:** a one-off ECS task from the same task definition with the command overridden to `npx prisma migrate deploy`, using `DIRECT_DATABASE_URL`. Run it after the snapshot and before the service update. The `fleet-ci-deploy` role is allowed `ecs:RunTask` on the cluster.
 - **Graceful stop:** `stopTimeout` 30 s and ALB deregistration delay 30 s.
-- **Jobs:** an EventBridge Scheduler rule per cadence starts a small ECS task in the VPC that reads `JOB_SCHEDULER_TOKEN` from Secrets Manager and calls `POST https://<fleet host>/api/jobs/...`. This keeps the token out of Terraform state; an EventBridge API destination would put it there. The pilot job set is in `PILOT_DEPLOYMENT_RUNBOOK.md` §8. **Not authored yet.**
+- **Jobs:** authored in Core `fleet-scheduler.tf`: one EventBridge Scheduler schedule per `JOB_MANIFEST.md` job starts a short Fargate task (same Fleet image) that reads `JOB_SCHEDULER_TOKEN` from Secrets Manager and calls `POST <fleet_base_url>/api/jobs/...`. The token never enters Terraform state or the schedule payload. 12 pilot jobs; tracker, billing, WhatsApp, backup delivery, archive usage and evidence deletion stay DISABLED. Safety review: `docs/pilot/PILOT_SCHEDULER_AND_MONITORING.md`.
 
 ## 7. Edge
 
@@ -144,7 +147,7 @@ Legacy keys (`<tenantId>/<CATEGORY>/<uuid>-<name>`) remain valid: the S3 provide
 |---|---|
 | Route 53 | Hosted zone for the GenBridge domain; `fleet.<domain>` alias to the ALB |
 | ACM | Certificate in af-south-1 for the ALB. CloudFront, if used, needs one in us-east-1. |
-| ALB | HTTPS listener (TLS 1.2+), host-based rule to `fleet-web`; no HTTP listener. Raise idle timeout (F4). **Not authored** — needs the domain. |
+| ALB | Authored (`fleet-edge.tf`, count-gated): HTTPS listener with TLS 1.3/1.2 policy and a 404 default, host rule to `fleet-web`, DNS-validated ACM certificate and Route 53 alias. **READY — CONFIG REQUIRED**: nothing is created until `fleet_domain_name` and `route53_zone_id` are set. No HTTP listener. |
 | CloudFront (optional) | Cache only `/_next/static/*`; forward everything else uncached with all cookies and headers. Never cache authenticated pages or `/api/health/*`. Not needed for the pilot. |
 | WAF | AWS managed common rule set and rate-based rule on the ALB |
 
@@ -156,8 +159,9 @@ Legacy keys (`<tenantId>/<CATEGORY>/<uuid>-<name>`) remain valid: the S3 provide
 | ALB unhealthy hosts | ≥ 1 for 3 minutes |
 | ECS memory | > 85 % for 10 minutes (F3) |
 | RDS CPU / free storage / connections | CPU > 80 % for 15 min; storage < 20 %; connections > 80 % of max |
-| Job failures | CloudWatch Logs metric filter on failed job runs |
-| `retention.deletionIncomplete` | Metric filter on the audit action; page on any occurrence |
+| Job failures | Authored: metric filters on `job.failed`, `job_runner.failed`, `job.abandoned_run_recovered`; scheduler dead-letter queue alarm |
+| `retention.deletion_incomplete` | Authored: metric filter on the structured log event added in `811daca`; alarm on any occurrence |
+| Storage | Authored: S3 5xx on the evidence bucket (request metrics enabled); unhandled upload errors via `api.unhandled_error` |
 | External uptime | `/api/health/live` and `/api/health/ready` from outside AWS, alerting to the on-call phone |
 | Cost | AWS Budgets (Core `security.tf` already defines a monthly budget) |
 
@@ -178,11 +182,11 @@ Legacy keys (`<tenantId>/<CATEGORY>/<uuid>-<name>`) remain valid: the S3 provide
 
 1. Founder approves hosting target, region and cutover window.
 2. AWS account baseline exists (Core blocker B2).
-3. `terraform validate` and `terraform plan` reviewed; HTTPS listener, scheduler and alarms authored.
-4. F1–F4 resolved or explicitly accepted in writing.
+3. `terraform validate` passes (done 2026-09-15); `terraform plan` run against a sandbox account and reviewed by the founder. HTTPS listener, scheduler and alarms are authored.
+4. F1–F3 resolved (done in code, pending independent verification); F4 accepted in writing as a pilot limitation.
 5. Staging rehearsal of §4.2 and §5.2 passed with recorded timings.
 6. Restore drill passed on RDS.
-7. Full Fleet test suite, e2e and production build green on the release commit. **Blocked on this workstation's memory** — commands: `npm test`, `npx playwright test`, `npm run build`, and `npm run pilot:rc` twice consecutively on the same commit.
+7. Full Fleet test suite, e2e and production build green on the release commit, and `npm run pilot:rc` twice consecutively on the same commit. Results for 2026-09-15: `docs/reports/FLEET_V1_FINAL_VERIFICATION_REPORT.md`.
 8. Every **Must fix before pilot** item in `docs/pilot/PILOT_READINESS_MISMATCH_REGISTER.md` closed, and F12 resolved.
 9. AWS migration itself is **not authorised** during the V1 pilot-preparation phase. This document is readiness only.
 
