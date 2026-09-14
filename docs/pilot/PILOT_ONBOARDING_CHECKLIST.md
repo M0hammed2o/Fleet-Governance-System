@@ -180,7 +180,7 @@ Full detail: `BACKUP_RETENTION_RUNBOOK.md`. Configured at Admin → Backup confi
 
 | # | Item | Notes | Status | Evidence |
 |---|---|---|---|---|
-| 11.1 | Customer decision: customer-owned backup destination, GenBridge-managed archive (paid add-on), or none for the pilot | | | |
+| 11.1 | Customer decision: independent copy by manual monthly export (`BACKUP_RETENTION_RUNBOOK.md` §3.2), or none for the pilot | A GenBridge-managed archive is **not** available in V1: "archive" only changes a status, objects are not tiered, and add-on pricing is unresolved (`PILOT_CONFIGURATION_DEFAULTS.md` §11, M5) | | |
 | 11.2 | Destination type: `SFTP` or `S3_COMPATIBLE` | One destination per tenant | | |
 | 11.3 | Host/endpoint and remote path | | | |
 | 11.4 | Credential reference: a pointer to the secret held in GenBridge's secret manager, never the secret itself | The UI never displays a saved credential reference back | | |
