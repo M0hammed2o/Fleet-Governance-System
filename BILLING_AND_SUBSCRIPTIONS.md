@@ -8,8 +8,10 @@ for the specific design decisions this phase made and why.
 
 One shared multi-tenant SaaS platform. Each customer tenant is billed a **configurable monthly base
 platform fee** plus a **configurable fee per active vehicle**. Current defaults (set in
-`PlatformBillingSettings`, changeable without a code deployment): **R1,999/tenant/month base fee**,
-**R299/active vehicle/month**. Currency ZAR. Prices exclude VAT unless the platform company's own VAT
+`PlatformBillingSettings`, changeable without a code deployment): **R3,999/tenant/month base fee**
+including **5 users**, **R129/active vehicle/month**, **R79/additional user/month**, 25 GiB included
+storage and 100 GiB included monthly transfer (founder-confirmed 2026-09-14; schema defaults in
+migration `20260909004923_billing_user_and_usage_metering`; transfer is not yet metered). Currency ZAR. Prices exclude VAT unless the platform company's own VAT
 registration is configured (see "VAT configuration" below). Hardware, tracker hardware, and
 tracking-company subscriptions are explicitly excluded from this platform's billing. Initial onboarding
 and the first training session are free; additional training is invoiced separately (currently a manual,
@@ -34,7 +36,7 @@ snapshot at issue time (`Invoice.supplierSnapshot` / `customerSnapshot`, plus th
 ## Money handling
 
 Every monetary field in every Phase 10 model is an **integer count of minor currency units** (ZAR cents),
-never a JavaScript/Postgres float. R1,999.00 is stored and computed as `199900`. VAT rates are integer
+never a JavaScript/Postgres float. R3,999.00 is stored and computed as `399900`. VAT rates are integer
 basis points (`1500` = 15.00%). All arithmetic (`src/lib/billing/money.ts`) is integer multiplication and
 addition, with a single, explicit round-half-up division only for the final VAT-amount calculation. See
 `tests/billing-money.test.ts` for the exact worked example this was verified against.
@@ -52,10 +54,11 @@ fleet asset the tenant is actively managing through the platform. Only a permane
 (`DECOMMISSIONED`) or archived vehicle is excluded. This rule lives in exactly one place
 (`countActiveVehiclesForTenant()`, `src/lib/repositories/billable-vehicle-repository.ts`).
 
-**Worked example (verified in `tests/billable-vehicle-repository.test.ts` and
-`tests/billing-money.test.ts`):** 15 active vehicles, platform default pricing → base fee R1,999.00 +
-vehicle charge (15 × R299.00 = R4,485.00) = **subtotal before VAT R6,484.00**. VAT total depends on whether
-VAT is configured (see below).
+**Worked example (verified in `tests/billable-vehicle-repository.test.ts`):** 15 active vehicles, no more
+than 5 users, current platform pricing → base fee R3,999.00 + vehicle charge (15 × R129.00 = R1,935.00) =
+**subtotal before VAT R5,934.00**. VAT total depends on whether VAT is configured (see below).
+`tests/billing-money.test.ts` exercises the same integer arithmetic with the earlier R1,999/R299 inputs
+(R6,484.00); those are fixed test inputs, not current pricing.
 
 ## Billing period and snapshot
 

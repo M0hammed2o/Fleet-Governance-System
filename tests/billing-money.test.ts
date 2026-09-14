@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import { calculateBillableFees, computeVatAmount, formatMinorUnits } from "@/lib/billing/money";
 
 describe("Phase 10 (P10A/D): calculateBillableFees — integer-only financial calculation", () => {
-  it("matches the approved worked example exactly: 15 vehicles, R1,999 base, R299/vehicle -> R6,484 subtotal before VAT", () => {
+  // Fixed arithmetic inputs from the original Phase 10 pricing, not current pricing (R3,999 + R129,
+  // pinned in tests/billable-vehicle-repository.test.ts).
+  it("computes a worked example exactly: 15 vehicles, R1,999 base, R299/vehicle -> R6,484 subtotal before VAT", () => {
     const result = calculateBillableFees({ baseFeeMinorUnits: 199_900, perVehicleFeeMinorUnits: 29_900, vehicleCount: 15 });
     expect(result.baseFeeMinorUnits).toBe(199_900);
     expect(result.vehicleFeeMinorUnits).toBe(448_500); // 299 * 15 = 4,485.00
