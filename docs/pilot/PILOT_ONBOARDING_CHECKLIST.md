@@ -68,7 +68,7 @@ Template: `pilot/import-templates/gates.csv` → `tenant_slug,gate_code,site_cod
 | 3.2 | Direction each gate handles (entry, exit or both) | | | |
 | 3.3 | Guard shift pattern per gate (hours staffed, number of guards per shift) | Determines Gate Security Officer user count and device count | | |
 | 3.4 | Network coverage at each gate confirmed (mobile data or Wi-Fi signal where the guard stands) | **V1 gate flow is online-only.** A gate with no reliable connectivity cannot run the digital inspection. Record a fallback procedure. | | |
-| 3.5 | Device per gate (Android phone/tablet), charging point, weather protection, lighting for night photos | See root `PILOT_DEVICE_SETUP_GUIDE.md` | | |
+| 3.5 | Device per gate (Android phone/tablet): number, make/model, Android version, serial or asset tag, who enrols and holds it; charging point, weather protection, lighting for night photos | See root `PILOT_DEVICE_SETUP_GUIDE.md`. Physical-device camera, keystore and deep-link behaviour is **not yet verified on hardware**; include the device checks MOB-01–MOB-10 in UAT. | | |
 
 ## 4. Vehicles
 
@@ -135,6 +135,7 @@ Full detail: `TRACKER_ACTIVATION_CHECKLIST.md`. Template: `tracker_mappings.csv`
 | 7.3 | Vehicle ↔ tracker unit mapping (registration → provider asset reference) | One active mapping per vehicle. Corrections preserve history. | | |
 | 7.4 | Vehicles **without** a tracker | These show "tracking unavailable". Absence of tracking is never treated as wrongdoing. | | |
 | 7.5 | Provider API credentials issued into GenBridge's secret manager, never by email or chat | **Blocked today:** no real tracker adapter exists in the codebase (only a synthetic simulator). | | |
+| 7.6 | Credential scope: **read-only** (or provider **sandbox**) access only, no write or command scopes; start with sandbox or synthetic data | GenBridge never connects live customer tracker credentials before review. Provider-specific list: `TRACKER_ACTIVATION_CHECKLIST.md` Part A. | | |
 
 ## 8. Documents
 
@@ -198,6 +199,8 @@ Full detail: `BACKUP_RETENTION_RUNBOOK.md`. Configured at Admin → Backup confi
 | 12.5 | GenBridge pilot support owner (`PILOT_SUPPORT_OWNER`) and hours of cover | See root `PILOT_SUPPORT_AND_ESCALATION_GUIDE.md` | | |
 | 12.6 | Severity definitions and response times agreed | | | |
 | 12.7 | **Gate outage fallback**: paper/manual procedure if the app or network is unavailable, and how entries are back-captured | Mandatory, because V1 is online-only | | |
+| 12.8 | Named UAT testers per persona: Owner, Office/Dispatch (plus a second approver), Security (at least 3 gate officers for the five-minute measurement), Mobile | Needed before `PILOT_UAT_PLAN.md` starts; each tester holds only their own role | | |
+| 12.9 | Final pilot sign-off owner (customer authorised representative) and GenBridge sign-off owner | Signs `PILOT_UAT_PLAN.md` §8 and `FIVE_MINUTE_INSPECTION_UAT.md` §9 | | |
 
 ## 13. Governance thresholds
 
@@ -208,6 +211,7 @@ Template: `analytics_thresholds.csv` → `tenant_slug,rule_code,minimum_occurren
 | 13.1 | Driving Risk and governance rule thresholds agreed | `PILOT_CONFIGURATION_DEFAULTS.md` §6 | | |
 | 13.2 | Stop dwell, late return grace, odometer/fuel tolerances agreed | `PILOT_CONFIGURATION_DEFAULTS.md` §5 | | |
 | 13.3 | Retention period per media category agreed and signed off by the customer's legal owner | Code default is 365 days; the V1 target is 18 months. See `BACKUP_RETENTION_RUNBOOK.md`. | | |
+| 13.4 | Deletion approvers: two named administrators (the initiator of a deletion request can never approve it) | **Automated deletion is disabled during the pilot** (`PILOT_READINESS_MISMATCH_REGISTER.md` R-07); names are still recorded now. | | |
 
 ## 14. Go-live gate
 
@@ -218,5 +222,6 @@ Template: `analytics_thresholds.csv` → `tenant_slug,rule_code,minimum_occurren
 | 14.3 | UAT executed and signed (`PILOT_UAT_PLAN.md`) | | |
 | 14.4 | Five-minute routine inspection accepted (`FIVE_MINUTE_INSPECTION_UAT.md`) | | |
 | 14.5 | Guards trained on devices and fallback procedure | | |
-| 14.6 | Known limitations disclosed to the customer in writing (online-only, no live tracker adapter, no WhatsApp delivery, no real backup transfer, synthetic OCR) | | |
+| 14.6 | Known limitations disclosed to the customer in writing (online-only, no live tracker adapter, no WhatsApp or email delivery, no real backup transfer, synthetic OCR, automated deletion disabled, export download API-only; full list in `PILOT_READINESS_MISMATCH_REGISTER.md` §3) | | |
 | 14.7 | Deployment runbook complete and release gates passed (`PILOT_DEPLOYMENT_RUNBOOK.md`) | | |
+| 14.8 | Payment provider | **Not required for pilot activation.** No card or PSP details are collected; invoices are prepared manually. | | |
