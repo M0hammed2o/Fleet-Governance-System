@@ -51,7 +51,7 @@ There are **three separate things** people call "backup". Do not mix them up in 
 1. Restore the latest snapshot into a **new, isolated** database. Never restore over the live database without an incident decision.
 2. Point a throwaway app instance or `psql` session at it. Never point a live scheduler at a restored copy.
 3. Check:
-   - `_prisma_migrations` contains all 46 migrations, none failed;
+   - `_prisma_migrations` contains every migration in `prisma/migrations` (47 as of 2026-09-14), none failed;
    - tenant count and per-tenant row counts for users, vehicles, gate events and media assets match the source at snapshot time (counts only — do not export content);
    - a sample of media records can be read through a signed URL (object present in the bucket);
    - holds are intact: `legalHold` / `investigationHold` counts match the source.

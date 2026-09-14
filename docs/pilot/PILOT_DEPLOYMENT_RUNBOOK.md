@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Prepared | 2026-09-14, against commit `5ae718e` (46 migrations) |
+| Prepared | 2026-09-14, against commit `5ae718e`; migration counts updated for `20260914200000_tenant_platform_links` (47 migrations) |
 | Audience | The GenBridge operator who performs the pilot release, and the approver |
 | Status | **Procedure only. Nothing in this document has been executed.** No account, resource, DNS record, secret or deployment was created while writing it. |
 | Authority | This runbook authorises nothing. Every production action needs explicit approval in the change record: target, blast radius, rollback and verified backup. |
@@ -25,7 +25,7 @@
 | Service | Needed for pilot | V1 state | Owner action |
 |---|---|---|---|
 | Container hosting | Yes | Dockerfile verified earlier: multi-stage, non-root UID 1001, liveness `HEALTHCHECK` on `/api/health/live` | Create service per D1 |
-| Managed PostgreSQL | Yes | Prisma, 46 migrations | Pooled runtime URL + direct migration URL, TLS required, automated backups/PITR on |
+| Managed PostgreSQL | Yes | Prisma, 47 migrations | Pooled runtime URL + direct migration URL, TLS required, automated backups/PITR on |
 | Object storage | Yes | `r2` or `s3` provider | Private bucket, versioning, encryption, CORS only if presigned upload is enabled later |
 | DNS + TLS | Yes | — | HTTPS only; `APP_BASE_URL` must be a non-local HTTPS URL (validated) |
 | Secret manager | Yes | Secrets read from environment | Inject at deploy time; never bake into the image |
@@ -96,9 +96,9 @@ Run in order. Stop at the first failure and go to §7.
 ## 5. Migrations
 
 - Apply only with `prisma migrate deploy`. Never `migrate dev`, never edit an applied migration, never mark a failed migration as applied by hand.
-- **Fresh database:** all 46 apply in order.
-- **Existing database (the earlier Render/Supabase demo deployment):** it recorded 32 migrations when last checked (`PILOT_V1_READINESS.md`). If that is still true, 14 are pending (Derived: 46 − 32). Confirm with `npx prisma migrate status` against that database before planning. That command only reads migration history.
-- **Destructive statements in the 14 later migrations (Verified by scanning the SQL):**
+- **Fresh database:** all 47 apply in order.
+- **Existing database (the earlier Render/Supabase demo deployment):** it recorded 32 migrations when last checked (`PILOT_V1_READINESS.md`). If that is still true, 15 are pending (Derived: 47 − 32). Confirm with `npx prisma migrate status` against that database before planning. That command only reads migration history.
+- **Destructive statements in the 15 later migrations (Verified by scanning the SQL; the newest, `20260914200000_tenant_platform_links`, only creates a table):**
 
 | Migration | Statement | Effect |
 |---|---|---|

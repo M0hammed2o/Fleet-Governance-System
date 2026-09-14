@@ -15,7 +15,7 @@
 | S3 storage provider (code) | **COMPLETE WITH MOCK** — built and tested against an in-memory S3 emulator (29 tests); never run against real S3 |
 | Production config rules for S3 | **COMPLETE** — IAM role only, no endpoint override, KMS key required in production (unit-tested) |
 | Terraform for Fleet (ECR, ECS, S3, KMS, IAM, secrets, CI role) | **READY — EXTERNAL CREDENTIALS REQUIRED.** Authored; HCL parses and references resolve. `terraform validate` / `plan` **not run** (Terraform not installed). |
-| Database move (Supabase → RDS) | **READY — EXTERNAL CREDENTIALS REQUIRED** (§4). Plain PostgreSQL: no Supabase SDK in Fleet, no extensions in the 46 migrations (Verified by search). |
+| Database move (Supabase → RDS) | **READY — EXTERNAL CREDENTIALS REQUIRED** (§4). Plain PostgreSQL: no Supabase SDK in Fleet, no extensions in the 47 migrations (Verified by search). |
 | Evidence move (R2 → S3) | **READY — EXTERNAL CREDENTIALS REQUIRED** (§5), with blocking finding F2 |
 | Scheduler, monitoring, edge | Designed (§6–§8); not authored as Terraform |
 | Cutover | Blocked on findings F1–F4 and on the founder's hosting decision |

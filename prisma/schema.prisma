@@ -100,6 +100,7 @@ model Tenant {
   whatsAppNotificationRecords           WhatsAppNotificationRecord[]
   whatsAppPreference                    TenantWhatsAppPreference?
   backupDestination                     TenantBackupDestination?
+  platformLink                          TenantPlatformLink?
   backupTransferRecords                 BackupTransferRecord[]
   driverFacialTemplates                 DriverFacialTemplate[]
   biometricTemplateDeletionRequests     BiometricTemplateDeletionRequest[]
@@ -3106,6 +3107,24 @@ model ExportRequest {
 // BackupDestinationProvider (lib/backup/backup-destination-provider.ts) is
 // NoOp/DevConsole only for now; a real implementation is a drop-in swap.
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// GenBridge Core link (cutover seam, docs/architecture/CORE_INTEGRATION_CUTOVER_PLAN.md).
+// One Fleet tenant maps to exactly one Core organisation and vice versa. Informational until
+// identity cutover: nothing authenticates, authorises or bills through this row yet. Set only by a
+// platform administrator, never from tenant-supplied input.
+// ---------------------------------------------------------------------------
+
+model TenantPlatformLink {
+  id                 String   @id @default(cuid())
+  tenantId           String   @unique
+  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  coreOrganisationId String   @unique @db.Uuid
+  linkedByUserId     String
+  linkedAt           DateTime @default(now())
+
+  @@map("tenant_platform_links")
+}
 
 enum BackupDestinationType {
   SFTP
