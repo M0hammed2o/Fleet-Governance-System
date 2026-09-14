@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Prepared | 2026-09-14, against commit `5ae718e`; migration counts updated for `20260914200000_tenant_platform_links` (47 migrations) |
+| Prepared | 2026-09-14, against commit `5ae718e`; migration counts updated for `20260914200000_tenant_platform_links` (47 migrations). Reviewed at `65f0a6f`: release gate corrected to two consecutive passes (§4), first-environment bootstrap gap added (§4.1), configuration inventory gaps added (§3.6), pilot job schedule aligned with the deletion and false-success controls (§8). Open items: `PILOT_READINESS_MISMATCH_REGISTER.md`. |
 | Audience | The GenBridge operator who performs the pilot release, and the approver |
 | Status | **Procedure only. Nothing in this document has been executed.** No account, resource, DNS record, secret or deployment was created while writing it. |
 | Authority | This runbook authorises nothing. Every production action needs explicit approval in the change record: target, blast radius, rollback and verified backup. |
@@ -74,14 +74,32 @@ Names are in `.env.example`. Values live only in the secret manager. Run `APP_EN
 
 Run the read-only check from `PILOT_CONFIGURATION_DEFAULTS.md` §11 (M6) on the pilot database. Expected: settings row at R3,999 base, 5 users, R129/vehicle, R79/extra user; no `TenantPricingAgreement` on the pilot tenant unless one was deliberately negotiated.
 
+### 3.6 Configuration inventory gaps (Verified at `65f0a6f`)
+
+Variables read by application code but missing from the documented sources. Update `.env.example` and root `CONFIGURATION_AND_SECRETS_INVENTORY.md` (names and classification only, never values) before staging.
+
+| Variable | In `.env.example` | In inventory | Pilot rule |
+|---|---|---|---|
+| `BACKUP_MANIFEST_ENCRYPTION_KEY` | No | No | Secret; required before any real backup delivery |
+| `BACKUP_DESTINATION_PROVIDER` | No | No | Leave unset (no-op) |
+| `DOCUMENT_EXPIRY_NOTIFICATION_PROVIDER` | No | No | Leave unset; its no-op reports false delivery (register R-10) |
+| `WHATSAPP_NOTIFICATION_PROVIDER` | No | No | Leave unset (register R-11) |
+| `DOCUMENT_INTELLIGENCE_PROVIDER` | No | No | Synthetic only; confirm value with engineering |
+| `PILOT_MODE` | No | No | Changes mobile/facial behaviour; confirm intended value with engineering |
+| `MOBILE_PASSWORD_AUTH_ENABLED` | No | No | Confirm the pilot decision |
+| `GIT_COMMIT` | No | No | Release SHA, for `/api/health/version` |
+| `MOBILE_TRUSTED_ORIGINS` | Yes | No | Exact app origins |
+| `DEMO_SELF_SERVICE_ENABLED` | Yes | No | Must not be enabled |
+| `S3_*` (6 variables) | Yes | No | See §3.3 |
+
 ## 4. Release sequence
 
 Run in order. Stop at the first failure and go to §7.
 
 | Step | Action | Pass condition |
 |---|---|---|
-| 1 | Confirm the approved commit and that the working tree is clean | `git status` clean; commit recorded in the change record |
-| 2 | Run the non-deploying release gate on a machine with enough memory: `npm run pilot:rc` | Exit 0; evidence summary saved |
+| 1 | Confirm the approved commit and that the working tree is clean. Confirm every **Must fix before pilot** item in `PILOT_READINESS_MISMATCH_REGISTER.md` is closed, and the customer has acknowledged the pilot limitations in writing. | `git status` clean; commit recorded in the change record; register and signed disclosure referenced |
+| 2 | Run the non-deploying release gate on a machine with enough memory: `npm run pilot:rc`, **twice consecutively on the same commit** with no tracked change in between | Both runs exit 0; both evidence summaries saved. Any fix in between resets the count to zero. |
 | 3 | Build the image once from that commit; record the image digest | Digest recorded; the same digest is promoted, never rebuilt with secrets |
 | 4 | `APP_ENV=production npm run production:check` with the real configuration | Exit 0 |
 | 5 | **Take a database snapshot** and record its reference | Snapshot shows as available in the provider console |
@@ -92,6 +110,14 @@ Run in order. Stop at the first failure and go to §7.
 | 10 | Re-enable the scheduler with the pilot job set (§8) | First run of each job recorded as succeeded in JobRuns |
 | 11 | Smoke test (§6.2) | All pass |
 | 12 | Record completion in the change record | — |
+
+### 4.1 First environment only: data bootstrap
+
+| # | Rule | Status |
+|---|---|---|
+| B1 | **Never** run `npm run seed`, `npm run pilot:seed`, `scripts/provision-live-demo.ts`, or enable `DEMO_SELF_SERVICE_ENABLED` against the pilot database. The demo seed creates fictional tenants and users with a shared development password. | Rule |
+| B2 | Create the first Platform Administrator and the Customer #1 tenant | **Blocked:** no production bootstrap script exists in the repository (Verified: `scripts/` has demo/pilot seeders only). Engineering must provide a reviewed, audited one-off procedure: single named administrator, no shared or default password, audit entry. |
+| B3 | Import Customer #1 master data (sites, gates, vehicles, drivers, users) | **Blocked:** the pilot import/seed commands accept only named loopback dev/test databases (root `CONFIGURATION_AND_SECRETS_INVENTORY.md`). A reviewed production import path is required. Keep `npm run pilot:import:dry` output as evidence first. |
 
 ## 5. Migrations
 
@@ -146,13 +172,18 @@ From `JOB_MANIFEST.md`. Every job is `POST` with the scheduler token.
 |---|---|---|
 | `media.cleanupFailedUploads` | Daily | Yes |
 | `retention.expireExportLinks` | Hourly | Yes |
-| `retention.completeDueDeletions` | Daily | Yes (retries incomplete deletions, see `BACKUP_RETENTION_RUNBOOK.md` §6.2) |
-| `retention.generateNotifications` / `deliverNotifications` | Daily / hourly | Yes (delivery is in-app only while email is `noop`) |
+| `retention.completeDueDeletions` | Daily | **No** during the pilot: deletion does not check backup success (register R-07; `BACKUP_RETENTION_RUNBOOK.md` §6.3). Corrected from "Yes" on 2026-09-14. When enabled after the pilot, it also retries incomplete deletions (§6.2). |
+| `retention.generateNotifications` | Daily | Optional (creates records only) |
+| `retention.deliverNotifications` | Hourly | **No** until register R-12 is fixed: its no-op provider marks notifications delivered although nothing is sent. Corrected from "Yes" on 2026-09-14. |
+| `documentExpiry.generateNotifications` / `deliverNotifications` | Daily / hourly | **No** until register R-10 is fixed (no-op provider reports delivery). Expiry warnings still show in-app from the document data itself. |
+| `whatsapp.generateNotifications` / `deliverNotifications` | — | No — no WhatsApp provider (register R-11) |
+| `supportAccess.expireDueSessions` | Every 5–15 min | Yes (defence in depth) |
 | `storage.recalculateUsageSummaries` | Daily | Yes |
 | `analytics.calculateIndicators` | Daily | Yes |
 | `reconciliation.backfillTrackerData` | 15–30 min | No — no tracker provider |
 | `billing.runRecurringCycle` | Daily | No — no PSP |
 | `backup.deliverTransfers` | — | No — no delivery provider |
+| Investigation notification jobs | — | No — providers are no-op |
 
 ## 9. Storage provider changes after go-live
 
@@ -166,3 +197,6 @@ Each media record stores the provider that holds it, but reads do **not** route 
 | D1–D5 | Founder decisions |
 | Object storage verified on a hosted bucket | No R2 or AWS credentials exist; the S3 provider is tested only against an in-memory S3 emulator |
 | Monitoring and scheduler | Vendor not chosen |
+| First Platform Administrator and Customer #1 tenant creation (§4.1 B2) | No production bootstrap procedure in the repository |
+| Customer #1 master-data import into a hosted database (§4.1 B3) | Import tooling restricted to loopback dev/test databases |
+| Must-fix register items (R-10, R-11, R-12) | Code fixes plus targeted tests, then the two consecutive release-gate passes |

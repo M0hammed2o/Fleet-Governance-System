@@ -212,6 +212,8 @@ Storage, transfer, OCR and WhatsApp allowances come **only** from `PlatformBilli
 
 ### 11.3 Mismatches found
 
+Live status and pilot classification for these and later findings are tracked in `PILOT_READINESS_MISMATCH_REGISTER.md` (M1 → R-01, M2–M4 → R-02, M5 → R-04, M6 → R-16). The table below is the original 2026-09-14 commercial review record.
+
 | # | Where | Finding | Impact | Action taken |
 |---|---|---|---|---|
 | M1 | `prisma/seed.ts` lines 436–437 | On **creation** of the platform settings row, the seed sets `defaultBaseFeeMinorUnits: 199_900` and `defaultPerVehicleFeeMinorUnits: 29_900` (R1,999 / R299), overriding the correct schema defaults. It uses `update: {}`, so existing databases are unaffected. | Any **freshly seeded** database (new dev, demo or staging) would invoice R1,999 + R299/vehicle. Production is unaffected **if** it is never seeded with this script: `getPlatformBillingSettings()` auto-creates the row with the correct schema defaults. | **Fixed** in commit `889e693` after founder confirmation of R3,999 + R129/vehicle (2026-09-14): the seed now sets `399_900` / `12_900`. A fresh seed run to confirm is still blocked during the low-RAM period. |

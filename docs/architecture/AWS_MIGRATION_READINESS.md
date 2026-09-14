@@ -6,7 +6,8 @@
 | Audience | Engineer planning and executing Fleet's move to AWS af-south-1; founder approving it |
 | Status | **Readiness only.** No AWS account, resource, credential or deployment exists or was used. Nothing was applied. |
 | Target | AWS af-south-1 (Cape Town), the GenBridge platform default (Core decision pack ADR-003) |
-| Related | `docs/pilot/PILOT_DEPLOYMENT_RUNBOOK.md`, `docs/pilot/BACKUP_RETENTION_RUNBOOK.md`, `docs/pilot/STORAGE_MEDIA_POLICY.md`, Core repo `infrastructure/terraform/fleet.tf` |
+| Related | `docs/pilot/PILOT_DEPLOYMENT_RUNBOOK.md`, `docs/pilot/BACKUP_RETENTION_RUNBOOK.md`, `docs/pilot/STORAGE_MEDIA_POLICY.md`, `docs/pilot/PILOT_READINESS_MISMATCH_REGISTER.md`, Core repo `infrastructure/terraform/fleet.tf` |
+| Review note | Reviewed at Fleet `65f0a6f` (2026-09-14). Fleet-side findings F1–F9 were re-checked in this repository's source. **Terraform, Core commit `7ec6a91` and ADR references live in the separate GenBridge Core repository, which is not part of this repository; they were not re-verified in this review.** This repository contains no IaC. Added F12–F14; F11 narrowed. |
 
 ## 1. Summary
 
@@ -52,7 +53,10 @@
 | F8 | Low | S3 presigned GET URLs are bearer links valid for 5 minutes. The local provider's URLs, by contrast, go through a session-checked route. | Anyone holding a fresh link can fetch the object until it expires. Access is audited when the link is minted. | Accept for V1 (short TTL, private bucket, TLS-only policy). Consider CloudFront signed URLs later. |
 | F9 | Low | Deleting from a versioned bucket leaves a noncurrent version. | Deleted evidence stays recoverable for `fleet_evidence_noncurrent_days` (default 35). | State this period in the retention schedule and deletion certificates. |
 | F10 | Fixed | Core `network.tf`: the Secrets Manager endpoint used the service SG (no 443 ingress). | Task calls to Secrets Manager would have been refused (Likely; never deployed). | Fixed in Core `7ec6a91`: dedicated endpoint SG. |
-| F11 | Fixed | Deletion certificates listed objects storage failed to delete; the no-op backup provider reported delivery. | False compliance evidence on any backend. | Fixed in Fleet `2b04c1e` and `5ae718e`. |
+| F11 | Fixed (pending independent verification) | Deletion certificates listed objects storage failed to delete; the no-op backup provider reported delivery. | False compliance evidence on any backend. | Fixed in Fleet `2b04c1e` and `5ae718e` (author-run tests only). **Not fixed:** the document-expiry, WhatsApp and retention-notification no-op providers still return `delivered: true` (register R-10, R-11, R-12). |
+| F12 | High | No production bootstrap for the first Platform Administrator or a customer tenant, and pilot import tooling accepts only loopback dev/test databases (Verified: `scripts/`). | A fresh RDS database cannot be populated safely without an ad-hoc procedure. | Author and review a one-off, audited bootstrap/import task before the first hosted environment (`PILOT_DEPLOYMENT_RUNBOOK.md` §4.1). |
+| F13 | Medium | `S3_*`, `BACKUP_MANIFEST_ENCRYPTION_KEY`, several provider selectors, `PILOT_MODE` and `GIT_COMMIT` are read by code but missing from `CONFIGURATION_AND_SECRETS_INVENTORY.md` and, for several, from `.env.example` (Verified). | Secrets Manager shells and task-definition environment built from the inventory would be incomplete. | Update the inventory before authoring the task definition (`PILOT_DEPLOYMENT_RUNBOOK.md` §3.6). |
+| F14 | Low | The S3 provider's comment says unconfirmed `upload-state=pending` objects expire "after a day"; §5.4 below says 2 days. | Documentation drift only; neither value is enforced by Fleet code. | Pick one value in the Core Terraform and align the provider comment. |
 
 ## 4. Database: Supabase → RDS
 
@@ -178,7 +182,9 @@ Legacy keys (`<tenantId>/<CATEGORY>/<uuid>-<name>`) remain valid: the S3 provide
 4. F1–F4 resolved or explicitly accepted in writing.
 5. Staging rehearsal of §4.2 and §5.2 passed with recorded timings.
 6. Restore drill passed on RDS.
-7. Full Fleet test suite, e2e and production build green on the release commit. **Blocked on this workstation's memory** — commands: `npm test`, `npx playwright test`, `npm run build`, `npm run pilot:rc`.
+7. Full Fleet test suite, e2e and production build green on the release commit. **Blocked on this workstation's memory** — commands: `npm test`, `npx playwright test`, `npm run build`, and `npm run pilot:rc` twice consecutively on the same commit.
+8. Every **Must fix before pilot** item in `docs/pilot/PILOT_READINESS_MISMATCH_REGISTER.md` closed, and F12 resolved.
+9. AWS migration itself is **not authorised** during the V1 pilot-preparation phase. This document is readiness only.
 
 ## 11. What was verified for this document
 
