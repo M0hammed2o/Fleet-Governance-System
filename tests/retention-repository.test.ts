@@ -29,6 +29,7 @@ import {
   DeletionRequestNotPendingError,
   DeletionRequestNotApprovedError,
   RecoveryPeriodNotElapsedError,
+  DeletionIncompleteError,
 } from "@/lib/repositories/retention-repository";
 import {
   evaluateDeletionEligibility,
@@ -471,6 +472,79 @@ describe("deletion request workflow — dual-control and 30-day recovery (Phase 
     const reloadedB = await prisma.mediaAsset.findUniqueOrThrow({ where: { id: assetB.id } });
     expect(reloadedB.binaryDeletedAt).toBeNull();
     expect(reloadedB.retentionStatus).toBe("ACTIVE");
+  });
+
+  // A deletion certificate is evidence that data is gone. It must never attest an object that storage refused to delete.
+  it("issues no certificate and keeps the evidence pending when storage refuses the delete", async () => {
+    const tenant = await createTenant();
+    const initiator = await makeActor(tenant.id);
+    const approver = await makeActor(tenant.id);
+    const driver = await createDriver(tenant.id);
+    const asset = await uploadAsset(tenant.id, initiator.id, driver.id, { seed: 31 });
+
+    const { deletionRequest } = await createDeletionRequest({ tenantId: tenant.id, actorUserId: initiator.id, scope: { categories: ["OTHER_DOCUMENT"] } });
+    await approveDeletionRequest(tenant.id, approver.id, deletionRequest.id);
+    await prisma.deletionRequest.update({ where: { id: deletionRequest.id }, data: { recoveryExpiresAt: new Date(Date.now() - 1000) } });
+
+    const refusingStorage = { delete: async () => { throw new Error("AccessDenied for bucket internal-bucket-name"); } };
+    const error = await completeDeletionRequest(tenant.id, deletionRequest.id, new Date(), refusingStorage).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DeletionIncompleteError);
+    expect((error as DeletionIncompleteError).failedCount).toBe(1);
+
+    expect(await prisma.deletionCertificate.findUnique({ where: { deletionRequestId: deletionRequest.id } })).toBeNull();
+    expect((await getDeletionRequestInTenant(tenant.id, deletionRequest.id))?.status).toBe("APPROVED");
+    const reloaded = await prisma.mediaAsset.findUniqueOrThrow({ where: { id: asset.id } });
+    expect(reloaded.binaryDeletedAt).toBeNull();
+    expect(reloaded.retentionStatus).toBe("PENDING_DELETION");
+
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { tenantId: tenant.id, action: "retention.deletionIncomplete", entityId: deletionRequest.id } });
+    expect(audit.afterValue).toMatchObject({ failedCount: 1, failedAssetIds: [asset.id], deletedAssetIds: [] });
+    expect(JSON.stringify(audit.afterValue)).not.toContain("internal-bucket-name");
+  });
+
+  it("a retry after a partial failure certificates every asset this request deleted, across both runs", async () => {
+    const tenant = await createTenant();
+    const initiator = await makeActor(tenant.id);
+    const approver = await makeActor(tenant.id);
+    const driver = await createDriver(tenant.id);
+    const first = await uploadAsset(tenant.id, initiator.id, driver.id, { seed: 32 });
+    const second = await uploadAsset(tenant.id, initiator.id, driver.id, { seed: 33 });
+
+    const { deletionRequest } = await createDeletionRequest({ tenantId: tenant.id, actorUserId: initiator.id, scope: { categories: ["OTHER_DOCUMENT"] } });
+    await approveDeletionRequest(tenant.id, approver.id, deletionRequest.id);
+    await prisma.deletionRequest.update({ where: { id: deletionRequest.id }, data: { recoveryExpiresAt: new Date(Date.now() - 1000) } });
+
+    const refusesSecond = { delete: async (key: string) => { if (key === second.storageKey) throw new Error("throttled"); } };
+    await expect(completeDeletionRequest(tenant.id, deletionRequest.id, new Date(), refusesSecond)).rejects.toBeInstanceOf(DeletionIncompleteError);
+    expect((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: first.id } })).retentionStatus).toBe("DELETED");
+    expect((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: second.id } })).retentionStatus).toBe("PENDING_DELETION");
+
+    const certificate = await completeDeletionRequest(tenant.id, deletionRequest.id);
+    expect(certificate.assetCount).toBe(2);
+    expect((certificate.checksumManifest as Array<{ mediaAssetId: string }>).map((m) => m.mediaAssetId).sort()).toEqual([first.id, second.id].sort());
+    expect(certificate.totalBytes).toBe(first.fileSizeBytes + second.fileSizeBytes);
+    expect((await getDeletionRequestInTenant(tenant.id, deletionRequest.id))?.status).toBe("COMPLETED");
+  });
+
+  it("does not attest an asset that an overlapping request deleted", async () => {
+    const tenant = await createTenant();
+    const initiator = await makeActor(tenant.id);
+    const approver = await makeActor(tenant.id);
+    const driver = await createDriver(tenant.id);
+    const asset = await uploadAsset(tenant.id, initiator.id, driver.id, { seed: 34 });
+
+    const { deletionRequest: requestA } = await createDeletionRequest({ tenantId: tenant.id, actorUserId: initiator.id, scope: { categories: ["OTHER_DOCUMENT"] } });
+    const { deletionRequest: requestB } = await createDeletionRequest({ tenantId: tenant.id, actorUserId: initiator.id, scope: { categories: ["OTHER_DOCUMENT"] } });
+    for (const r of [requestA, requestB]) {
+      await approveDeletionRequest(tenant.id, approver.id, r.id);
+      await prisma.deletionRequest.update({ where: { id: r.id }, data: { recoveryExpiresAt: new Date(Date.now() - 1000) } });
+    }
+
+    expect((await completeDeletionRequest(tenant.id, requestA.id)).assetCount).toBe(1);
+    const certificateB = await completeDeletionRequest(tenant.id, requestB.id);
+    expect(certificateB.assetCount).toBe(0);
+    expect(certificateB.checksumManifest).toEqual([]);
+    expect((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: asset.id } })).retentionStatus).toBe("DELETED");
   });
 });
 

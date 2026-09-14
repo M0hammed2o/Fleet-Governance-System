@@ -5,6 +5,7 @@ import {
   DeletionRequestNotFoundError,
   DeletionRequestNotApprovedError,
   RecoveryPeriodNotElapsedError,
+  DeletionIncompleteError,
 } from "@/lib/repositories/retention-repository";
 
 /**
@@ -24,6 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (err instanceof DeletionRequestNotFoundError) return apiErrorResponse(new ApiError(404, err.message));
     if (err instanceof DeletionRequestNotApprovedError) return apiErrorResponse(new ApiError(409, err.message));
     if (err instanceof RecoveryPeriodNotElapsedError) return apiErrorResponse(new ApiError(409, err.message));
+    if (err instanceof DeletionIncompleteError) return apiErrorResponse(new ApiError(503, err.message));
     return apiErrorResponse(err);
   }
 }

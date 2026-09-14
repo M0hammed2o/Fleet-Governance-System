@@ -12,6 +12,7 @@ import {
 } from "@/lib/retention/deletion-rules";
 import { getArchiveTierForBytes } from "@/lib/retention/archive-pricing";
 import { NoOpStorageBillingHookProvider, type StorageBillingHookProvider } from "@/lib/retention/storage-billing-hook";
+import type { ObjectStorageProvider } from "@/lib/storage/provider";
 import type { MediaCategory, MediaAsset, Prisma } from "@/generated/prisma/client";
 
 const defaultProvider = getDefaultObjectStorageProvider();
@@ -61,6 +62,13 @@ export class RecoveryPeriodNotElapsedError extends Error {
   constructor() {
     super("This deletion request's recovery period has not elapsed yet.");
     this.name = "RecoveryPeriodNotElapsedError";
+  }
+}
+/** Storage refused to delete at least one object. No certificate is issued; the request stays APPROVED so the next run retries. */
+export class DeletionIncompleteError extends Error {
+  constructor(readonly failedCount: number) {
+    super(`${failedCount} evidence file(s) could not be removed from storage. No deletion certificate was issued; the request will be retried.`);
+    this.name = "DeletionIncompleteError";
   }
 }
 export class EmptyDeletionScopeError extends Error {
@@ -450,8 +458,18 @@ export async function cancelDeletionRequest(tenantId: string, actorUserId: strin
  * on-demand via `POST /api/admin/retention/deletion-requests/process-due`.
  * A second, final eligibility re-check runs here too — an asset that
  * gained a hold during the recovery window is skipped, not deleted.
+ *
+ * A certificate attests that evidence is gone, so it is only issued once every eligible object was
+ * actually removed. Provider deletes are idempotent for already-missing objects, so any error is a
+ * real failure: that asset stays PENDING_DELETION, no certificate is written, the request stays
+ * APPROVED, and DeletionIncompleteError is thrown. A re-run skips assets already marked deleted.
  */
-export async function completeDeletionRequest(tenantId: string, deletionRequestId: string, now: Date = new Date()) {
+export async function completeDeletionRequest(
+  tenantId: string,
+  deletionRequestId: string,
+  now: Date = new Date(),
+  storage: Pick<ObjectStorageProvider, "delete"> = defaultProvider,
+) {
   const request = await prisma.deletionRequest.findFirst({ where: tenantWhere(tenantId, { id: deletionRequestId }) });
   if (!request) throw new DeletionRequestNotFoundError();
   if (request.status !== "APPROVED") throw new DeletionRequestNotApprovedError();
@@ -460,20 +478,56 @@ export async function completeDeletionRequest(tenantId: string, deletionRequestI
   const links = await prisma.deletionRequestAsset.findMany({ where: { deletionRequestId }, include: { mediaAsset: true } });
   const manifest: Array<{ mediaAssetId: string; fileName: string; checksumSha256: string }> = [];
   let deletedBytes = 0;
+  const failedAssetIds: string[] = [];
+  // Assets removed by an earlier, incomplete run of THIS request still belong on its certificate. An
+  // asset can also sit in two overlapping requests; one deleted by the other request must not be
+  // attested here, so membership comes from this request's own incomplete-run audit records.
+  const earlierRuns = await prisma.auditLog.findMany({
+    where: { tenantId, action: "retention.deletionIncomplete", entityType: "DeletionRequest", entityId: request.id },
+    select: { afterValue: true },
+  });
+  const deletedByEarlierRun = new Set(
+    earlierRuns.flatMap((run) => {
+      const ids = (run.afterValue as { deletedAssetIds?: unknown } | null)?.deletedAssetIds;
+      return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+    }),
+  );
 
   for (const link of links) {
     const asset = link.mediaAsset;
-    if (asset.binaryDeletedAt) continue; // already gone (idempotent re-run safety)
+    if (asset.binaryDeletedAt) {
+      if (deletedByEarlierRun.has(asset.id)) {
+        manifest.push({ mediaAssetId: asset.id, fileName: asset.fileName, checksumSha256: asset.checksumSha256 });
+        deletedBytes += asset.fileSizeBytes;
+      }
+      continue;
+    }
     const eligibility = await checkEligibility(tenantId, asset);
     if (!eligibility.allowed) continue; // gained a hold during the recovery window — skip, don't delete
 
-    await defaultProvider.delete(asset.storageKey).catch(() => {});
-    if (asset.thumbnailStorageKey) await defaultProvider.delete(asset.thumbnailStorageKey).catch(() => {});
-    if (asset.originalStorageKey) await defaultProvider.delete(asset.originalStorageKey).catch(() => {});
+    const keys = [asset.storageKey, asset.thumbnailStorageKey, asset.originalStorageKey].filter((k): k is string => Boolean(k));
+    const results = await Promise.allSettled(keys.map((key) => storage.delete(key)));
+    if (results.some((r) => r.status === "rejected")) {
+      failedAssetIds.push(asset.id);
+      continue;
+    }
 
     await prisma.mediaAsset.update({ where: { id: asset.id }, data: { binaryDeletedAt: now, retentionStatus: "DELETED" } });
     manifest.push({ mediaAssetId: asset.id, fileName: asset.fileName, checksumSha256: asset.checksumSha256 });
     deletedBytes += asset.fileSizeBytes;
+  }
+
+  if (failedAssetIds.length > 0) {
+    // Provider error text is deliberately not recorded: it can name buckets, endpoints or accounts.
+    await recordAudit({
+      tenantId,
+      userId: request.approvedByUserId,
+      action: "retention.deletionIncomplete",
+      entityType: "DeletionRequest",
+      entityId: request.id,
+      afterValue: { failedCount: failedAssetIds.length, failedAssetIds, deletedAssetIds: manifest.map((m) => m.mediaAssetId) },
+    });
+    throw new DeletionIncompleteError(failedAssetIds.length);
   }
 
   const certificate = await prisma.deletionCertificate.create({
@@ -509,10 +563,17 @@ export async function completeDeletionRequest(tenantId: string, deletionRequestI
 export async function completeDueDeletionRequests(now: Date = new Date()) {
   const due = await prisma.deletionRequest.findMany({ where: { status: "APPROVED", recoveryExpiresAt: { lte: now } }, orderBy: [{ recoveryExpiresAt: "asc" }, { id: "asc" }], take: 100 });
   const certificates = [];
+  let incompleteCount = 0;
   for (const request of due) {
-    certificates.push(await completeDeletionRequest(request.tenantId, request.id, now));
+    try {
+      certificates.push(await completeDeletionRequest(request.tenantId, request.id, now));
+    } catch (err) {
+      // One tenant's storage failure must not stop other tenants' due deletions; it is retried next run.
+      if (!(err instanceof DeletionIncompleteError)) throw err;
+      incompleteCount += 1;
+    }
   }
-  return certificates;
+  return { certificates, incompleteCount };
 }
 
 export async function listDeletionRequestsInTenant(tenantId: string) {

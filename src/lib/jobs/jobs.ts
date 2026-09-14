@@ -57,8 +57,8 @@ export function deliverRetentionNotificationsJob() {
 
 export function completeDueDeletionRequestsJob() {
   return runJob("retention.completeDueDeletions", async () => {
-    const certificates = await completeDueDeletionRequests();
-    return { completedCount: certificates.length };
+    const { certificates, incompleteCount } = await completeDueDeletionRequests();
+    return { completedCount: certificates.length, incompleteCount };
   });
 }
 
