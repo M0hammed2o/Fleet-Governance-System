@@ -117,3 +117,58 @@ export interface ObjectStorageProvider {
   /** Permanently removes the stored object (used by failed-upload cleanup and, from Phase 8C, retention deletion). */
   delete(storageKey: string): Promise<void>;
 }
+
+/**
+ * Cost tiers an evidence object can live in. Deliberately named by PURPOSE rather than by one
+ * vendor's storage-class names, so retention policy can say "archive this" without knowing which
+ * provider is underneath. Each provider maps these to its own classes (S3: STANDARD / STANDARD_IA
+ * / GLACIER_IR / DEEP_ARCHIVE).
+ *
+ * No retention PERIOD is encoded here — how long evidence stays in each tier is customer policy,
+ * configured through retention rules, never a constant in the storage layer.
+ */
+export type StorageTier = "STANDARD" | "INFREQUENT_ACCESS" | "ARCHIVE" | "DEEP_ARCHIVE";
+
+export interface ObjectMetadata {
+  contentType: string | null;
+  fileSizeBytes: number | null;
+  storageTier: StorageTier | "UNKNOWN";
+  /** true when the object must be restored before it can be read (e.g. S3 DEEP_ARCHIVE). */
+  requiresRestore: boolean;
+  restoreInProgress: boolean;
+  restoredUntil: Date | null;
+  /** provider user-metadata (e.g. original-filename, sha256) — never contains credentials. */
+  metadata: Record<string, string>;
+}
+
+/**
+ * Optional lifecycle operations for providers that support tiering. Kept OUT of
+ * `ObjectStorageProvider` on purpose: the local and R2 providers genuinely cannot do this, and a
+ * method that throws "not supported" is a runtime trap. Callers check
+ * `supportsLifecycleOperations(provider)` and get a type-narrowed provider back.
+ */
+export interface ObjectLifecycleOperations {
+  getMetadata(storageKey: string): Promise<ObjectMetadata | null>;
+  /**
+   * Copies an object. Implementations MUST refuse a copy whose source and destination belong to
+   * different tenants — a copy is the easiest way to move evidence across a tenant boundary.
+   */
+  copyObject(sourceKey: string, destinationKey: string): Promise<void>;
+  /** Moves an object to a cheaper tier in place. Never deletes, so legal holds are unaffected. */
+  archiveObject(storageKey: string, tier: StorageTier): Promise<void>;
+  /** Starts a restore of a deep-archived object for `days`. A no-op for tiers that need none. */
+  restoreObject(storageKey: string, days: number): Promise<void>;
+}
+
+export function supportsLifecycleOperations(
+  provider: ObjectStorageProvider,
+): provider is ObjectStorageProvider & ObjectLifecycleOperations {
+  if (!provider.capabilities.archiveTier) return false;
+  const candidate = provider as Partial<ObjectLifecycleOperations>;
+  return (
+    typeof candidate.getMetadata === "function" &&
+    typeof candidate.copyObject === "function" &&
+    typeof candidate.archiveObject === "function" &&
+    typeof candidate.restoreObject === "function"
+  );
+}

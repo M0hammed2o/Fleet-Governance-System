@@ -102,13 +102,13 @@ export function buildProductionReadinessReport(
       "storage.provider",
       "Storage",
       "Private durable evidence storage",
-      storageProvider === "r2"
+      storageProvider === "r2" || storageProvider === "s3"
         ? "MANUAL_CONFIRMATION_REQUIRED"
         : storageProvider === "local"
           ? "MOCK_ONLY"
           : "NOT_CONFIGURED",
       true,
-      storageProvider === "r2"
+      storageProvider === "r2" || storageProvider === "s3"
         ? "The existing S3-compatible adapter boundary is configured; bucket privacy, lifecycle, restore, deletion and credential rotation still require operator confirmation."
         : "Local filesystem storage is suitable only for development/test and is fail-closed for APP_ENV=production.",
     ),

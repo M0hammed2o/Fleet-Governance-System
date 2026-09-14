@@ -3,7 +3,7 @@ import { z } from "zod";
 export const DEPLOYMENT_ENVIRONMENTS = ["development", "test", "staging", "production"] as const;
 export type DeploymentEnvironment = (typeof DEPLOYMENT_ENVIRONMENTS)[number];
 
-export const STORAGE_PROVIDERS = ["local", "r2"] as const;
+export const STORAGE_PROVIDERS = ["local", "r2", "s3"] as const;
 export const PAYMENT_PROVIDERS = ["noop", "mock", "payfast"] as const;
 export const EMAIL_PROVIDERS = ["noop", "mock", "dev-console", "transactional"] as const;
 export const TRACKER_PROVIDERS = [
@@ -82,6 +82,14 @@ const schema = z.object({
   R2_ACCESS_KEY_ID: optionalString,
   R2_SECRET_ACCESS_KEY: optionalString,
   R2_BUCKET_NAME: optionalString,
+  // AWS S3 (Fleet V1 AWS readiness). In AWS, credentials come from the ECS task role — S3_ENDPOINT
+  // and static keys exist only for S3-compatible test targets and are refused in staging/production.
+  S3_BUCKET: optionalString,
+  S3_REGION: optionalString,
+  S3_KMS_KEY_ID: optionalString,
+  S3_ENDPOINT: optionalString,
+  S3_ACCESS_KEY_ID: optionalString,
+  S3_SECRET_ACCESS_KEY: optionalString,
   PAYMENT_PROVIDER: z.enum(PAYMENT_PROVIDERS).default("noop"),
   BILLING_EMAIL_PROVIDER: z.enum(EMAIL_PROVIDERS).default("noop"),
   INVESTIGATION_NOTIFICATION_PROVIDER: z.enum(EMAIL_PROVIDERS).default("noop"),
@@ -225,6 +233,19 @@ export function validateRuntimeConfiguration(input: RuntimeEnvironmentInput): Ru
     if (config.STORAGE_PROVIDER === "r2") {
       for (const variable of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME"] as const) {
         if (!config[variable]) issues.push(issue(variable, "is required when STORAGE_PROVIDER=r2"));
+      }
+    }
+    if (config.STORAGE_PROVIDER === "s3") {
+      if (!config.S3_BUCKET) issues.push(issue("S3_BUCKET", "is required when STORAGE_PROVIDER=s3"));
+      // Secure by default: real AWS only, credentials from the task role, never long-lived keys.
+      if (config.S3_ENDPOINT) {
+        issues.push(issue("S3_ENDPOINT", `${environmentLabel} evidence must use AWS S3 itself, not an S3-compatible endpoint override`));
+      }
+      if (config.S3_ACCESS_KEY_ID || config.S3_SECRET_ACCESS_KEY) {
+        issues.push(issue("S3_ACCESS_KEY_ID", `${environmentLabel} must use the IAM task role; static S3 access keys are forbidden`));
+      }
+      if (config.APP_ENV === "production" && !config.S3_KMS_KEY_ID) {
+        issues.push(issue("S3_KMS_KEY_ID", "production evidence must be encrypted with a customer-managed KMS key"));
       }
     }
     if (config.APP_ENV === "production" && config.PAYMENT_PROVIDER === "mock") {

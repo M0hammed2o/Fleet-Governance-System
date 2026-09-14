@@ -5,6 +5,7 @@ import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
 import { LocalFilesystemStorageProvider } from "@/lib/storage/local-filesystem-provider";
 import { R2CompatibleStorageProvider } from "@/lib/storage/r2-compatible-provider";
+import { S3StorageProvider } from "@/lib/storage/s3-provider";
 import { verifyResourceAccess } from "@/lib/storage/signed-url";
 import type { ObjectStorageProvider } from "@/lib/storage/provider";
 import { classifyContentType, maxBytesForKind, MEDIA_CATEGORY_RULES } from "@/lib/storage/media-categories";
@@ -19,11 +20,12 @@ export { classifyContentType, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from "@/lib/sto
 
 function createDefaultProvider(): { provider: ObjectStorageProvider; name: string } {
   const configured = process.env.STORAGE_PROVIDER ?? "local";
-  if (isProductionDeployment() && configured !== "r2") {
+  if (isProductionDeployment() && configured !== "r2" && configured !== "s3") {
     throw new Error("Production evidence storage is fail-closed until a durable object-storage provider is configured.");
   }
-  const name = configured === "r2" ? "r2" : "local";
-  return name === "r2" ? { provider: new R2CompatibleStorageProvider(), name } : { provider: new LocalFilesystemStorageProvider(), name };
+  if (configured === "s3") return { provider: new S3StorageProvider(), name: "s3" };
+  if (configured === "r2") return { provider: new R2CompatibleStorageProvider(), name: "r2" };
+  return { provider: new LocalFilesystemStorageProvider(), name: "local" };
 }
 const { provider: defaultProvider, name: defaultProviderName } = createDefaultProvider();
 const videoCompressionProvider = new PassthroughVideoCompressionProvider();
