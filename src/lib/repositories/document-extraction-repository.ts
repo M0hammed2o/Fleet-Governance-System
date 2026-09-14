@@ -5,7 +5,8 @@ import { requirePermission, hasPermission, ForbiddenError } from "@/lib/auth/aut
 import { recordAudit } from "@/lib/audit/record-audit";
 import type { AuthenticatedSession } from "@/lib/auth/session";
 import type { DocumentExtractionStatus, DocumentIntelligenceClass as PrismaDocumentClass, MediaAssetOwnerType } from "@/generated/prisma/client";
-import { getDefaultObjectStorageProvider } from "@/lib/repositories/media-asset-repository";
+import { getDefaultStorageResolver } from "@/lib/repositories/media-asset-repository";
+import { assertStorageKeyInTenant } from "@/lib/storage/provider-registry";
 import { updateComplianceDocumentExtractedFields } from "@/lib/repositories/compliance-document-repository";
 import { updateDriver } from "@/lib/repositories/driver-repository";
 import { updateVehicle } from "@/lib/repositories/vehicle-repository";
@@ -100,8 +101,9 @@ export async function processDocumentExtraction(extractionId: string) {
   await prisma.documentExtraction.update({ where: { id: extractionId }, data: { status: "PROCESSING" } });
 
   try {
-    const storage = getDefaultObjectStorageProvider();
-    const file = await storage.read(extraction.mediaAsset.storageKey);
+    const document = extraction.mediaAsset;
+    assertStorageKeyInTenant(document.tenantId, document.storageKey);
+    const file = await getDefaultStorageResolver().forRecorded(document.storageProvider).read(document.storageKey);
     if (!file) throw new Error("Stored file could not be read.");
 
     const provider = getDefaultDocumentIntelligenceProvider();

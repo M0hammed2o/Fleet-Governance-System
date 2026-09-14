@@ -7,7 +7,8 @@ import type { AuthenticatedSession } from "@/lib/auth/session";
 import type { BillingEmailTriggerEvent } from "@/generated/prisma/client";
 import { getDefaultBillingEmailProvider, type BillingEmailProvider } from "@/lib/billing/billing-email-provider";
 import { listActiveCustomerBillingContactEmailsUnchecked } from "@/lib/repositories/tenant-billing-repository";
-import { getDefaultObjectStorageProvider } from "@/lib/repositories/media-asset-repository";
+import { getDefaultStorageResolver } from "@/lib/repositories/media-asset-repository";
+import { isStorageKeyInTenant } from "@/lib/storage/provider-registry";
 import { formatMinorUnits } from "@/lib/billing/money";
 
 /**
@@ -35,8 +36,12 @@ async function loadInvoicePdfBytes(invoiceId: string): Promise<{ fileName: strin
   const invoice = await prisma.invoice.findUnique({ where: { id: invoiceId }, include: { pdfMediaAsset: true } });
   if (!invoice?.pdfMediaAsset) return null;
 
-  const provider = getDefaultObjectStorageProvider();
-  const result = await provider.read(invoice.pdfMediaAsset.storageKey).catch(() => null);
+  const pdf = invoice.pdfMediaAsset;
+  // Read from the provider recorded on the PDF's own row (F2); never follow a key outside its tenant.
+  if (!isStorageKeyInTenant(pdf.tenantId, pdf.storageKey)) return null;
+  const result = await Promise.resolve()
+    .then(() => getDefaultStorageResolver().forRecorded(pdf.storageProvider).read(pdf.storageKey))
+    .catch(() => null);
   if (!result) return null;
   return { fileName: invoice.pdfMediaAsset.fileName, bytes: result.data };
 }

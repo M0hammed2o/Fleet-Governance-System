@@ -13,7 +13,7 @@ import {
   submitFindingForApproval,
 } from "@/lib/repositories/investigation-finding-repository";
 import { generateInvestigationReport } from "@/lib/repositories/investigation-report-repository";
-import { getDefaultObjectStorageProvider } from "@/lib/repositories/media-asset-repository";
+import { getDefaultStorageResolver } from "@/lib/repositories/media-asset-repository";
 import { createTenant } from "./helpers/fixtures";
 import { makeSessionForTenant } from "./helpers/billing-session";
 import { makeInvestigatorSessionForTenant, makeManagerSessionForTenant } from "./helpers/investigation-fixtures";
@@ -54,7 +54,7 @@ describe("investigation reports", () => {
   it.each(["SUBSTANTIATED", "UNSUBSTANTIATED", "INCONCLUSIVE"] as const)("renders and stores a valid professional PDF for %s", async (outcome) => {
     const { manager, investigationCase, finding } = await approvedFinding(outcome);
     const report = await generateInvestigationReport(manager, investigationCase.id, finding.id);
-    const stored = await getDefaultObjectStorageProvider().read(report.storageKey);
+    const stored = await getDefaultStorageResolver().current().provider.read(report.storageKey);
 
     expect(report.ownerType).toBe("INVESTIGATION_REPORT");
     expect(report.contentType).toBe("application/pdf");
@@ -103,7 +103,7 @@ describe("investigation reports", () => {
     ]);
 
     const report = await generateInvestigationReport(restrictedReporter, investigationCase.id, finding.id);
-    const stored = await getDefaultObjectStorageProvider().read(report.storageKey);
+    const stored = await getDefaultStorageResolver().current().provider.read(report.storageKey);
     const pdfText = extractPdfText(stored!.data);
     expect(pdfText).toContain("Confidential ");
     expect(pdfText).not.toContain(secret);

@@ -3,11 +3,14 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
-import { LocalFilesystemStorageProvider } from "@/lib/storage/local-filesystem-provider";
-import { R2CompatibleStorageProvider } from "@/lib/storage/r2-compatible-provider";
-import { S3StorageProvider } from "@/lib/storage/s3-provider";
 import { verifyResourceAccess } from "@/lib/storage/signed-url";
-import type { ObjectStorageProvider } from "@/lib/storage/provider";
+import {
+  assertStorageKeyInTenant,
+  createStorageProviderResolver,
+  isStorageKeyInTenant,
+  objectKeysOf,
+  type StorageProviderResolver,
+} from "@/lib/storage/provider-registry";
 import { classifyContentType, maxBytesForKind, MEDIA_CATEGORY_RULES } from "@/lib/storage/media-categories";
 import { compressImage, generateThumbnail } from "@/lib/storage/image-compression";
 import { PassthroughVideoCompressionProvider } from "@/lib/storage/video-compression";
@@ -18,21 +21,14 @@ import { isProductionDeployment } from "@/lib/config/runtime-config";
 
 export { classifyContentType, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from "@/lib/storage/media-categories";
 
-function createDefaultProvider(): { provider: ObjectStorageProvider; name: string } {
-  const configured = process.env.STORAGE_PROVIDER ?? "local";
-  if (isProductionDeployment() && configured !== "r2" && configured !== "s3") {
-    throw new Error("Production evidence storage is fail-closed until a durable object-storage provider is configured.");
-  }
-  if (configured === "s3") return { provider: new S3StorageProvider(), name: "s3" };
-  if (configured === "r2") return { provider: new R2CompatibleStorageProvider(), name: "r2" };
-  return { provider: new LocalFilesystemStorageProvider(), name: "local" };
-}
-const { provider: defaultProvider, name: defaultProviderName } = createDefaultProvider();
+// F2: new objects go to STORAGE_PROVIDER; existing objects go to the provider recorded on their
+// row (see lib/storage/provider-registry.ts). Production refuses `local` either way.
+const defaultStorage = createStorageProviderResolver({ production: isProductionDeployment() });
 const videoCompressionProvider = new PassthroughVideoCompressionProvider();
 
-/** Shared default provider selection — reused by retention-repository.ts so both files route through the same STORAGE_PROVIDER env-driven choice. */
-export function getDefaultObjectStorageProvider(): ObjectStorageProvider {
-  return defaultProvider;
+/** Shared resolver — reused by retention, billing-email and document-extraction repositories so every read, link and delete of an existing object routes by its recorded provider. */
+export function getDefaultStorageResolver(): StorageProviderResolver {
+  return defaultStorage;
 }
 
 // Short-lived on purpose (SECURITY_AND_POPIA.md "short-lived signed URLs") —
@@ -339,7 +335,7 @@ export interface UploadMediaAssetInput {
  * retry returns the existing row unchanged, no second store() call, no
  * second DB row) → store → create.
  */
-export async function uploadMediaAsset(input: UploadMediaAssetInput, provider: ObjectStorageProvider = defaultProvider) {
+export async function uploadMediaAsset(input: UploadMediaAssetInput, storage: StorageProviderResolver = defaultStorage) {
   if (input.actorUserId) await assertUploadRateLimitNotExceeded(input.tenantId, input.actorUserId, new Date());
   await assertOwnerExistsInTenant(input.tenantId, input.ownerType, input.ownerId);
 
@@ -367,6 +363,7 @@ export async function uploadMediaAsset(input: UploadMediaAssetInput, provider: O
     return existing;
   }
 
+  const { provider, name: providerName } = storage.current();
   const stored = await provider.store(input.tenantId, category, input.fileName, processed.data, processed.contentType);
   const thumbnailStored = processed.thumbnail
     ? await provider.store(input.tenantId, category, `${input.fileName}.thumb.webp`, processed.thumbnail, "image/webp")
@@ -399,7 +396,7 @@ export async function uploadMediaAsset(input: UploadMediaAssetInput, provider: O
         category,
         uploadStatus: "READY",
         scheduledDeletionAt,
-        storageProvider: defaultProviderName,
+        storageProvider: providerName,
         thumbnailStorageKey: thumbnailStored?.storageKey ?? null,
         originalStorageKey: originalStored?.storageKey ?? null,
         compressionProfile: processed.compressionProfile,
@@ -436,6 +433,9 @@ export async function uploadMediaAsset(input: UploadMediaAssetInput, provider: O
         where: { tenantId_idempotencyKey: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } },
       });
       if (race) {
+        // The winner's row references its own objects; the ones this request just wrote are unreferenced.
+        const orphanKeys = [stored.storageKey, thumbnailStored?.storageKey, originalStored?.storageKey].filter((key): key is string => Boolean(key));
+        await Promise.allSettled(orphanKeys.map((key) => provider.delete(key)));
         if (race.checksumSha256 !== checksumSha256) throw new IdempotencyKeyConflictError();
         return race;
       }
@@ -477,7 +477,7 @@ export interface InitiatePresignedUploadResult {
  */
 export async function initiatePresignedUpload(
   input: InitiatePresignedUploadInput,
-  provider: ObjectStorageProvider = defaultProvider,
+  storage: StorageProviderResolver = defaultStorage,
 ): Promise<InitiatePresignedUploadResult> {
   await assertUploadRateLimitNotExceeded(input.tenantId, input.actorUserId, new Date());
   await assertOwnerExistsInTenant(input.tenantId, input.ownerType, input.ownerId);
@@ -486,10 +486,11 @@ export async function initiatePresignedUpload(
     where: { tenantId_idempotencyKey: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } },
   });
   if (existing) {
-    const url = await provider.getSignedReadUrl(existing.storageKey, SIGNED_URL_DEFAULT_EXPIRY_SECONDS).catch(() => null);
+    // A retry of an already-initiated upload never hands out a link: before confirmation the
+    // object is unverified client input, and once READY reads go through mintSignedUrlForMediaAsset.
     return {
       mediaAsset: existing,
-      uploadUrl: url ?? "",
+      uploadUrl: "",
       method: "PUT",
       headers: {},
       expiresAt: new Date(),
@@ -497,6 +498,7 @@ export async function initiatePresignedUpload(
   }
 
   const category = input.category ?? "OTHER_DOCUMENT";
+  const { provider, name: providerName } = storage.current();
   const presigned = await provider.createPresignedUpload(input.tenantId, category, input.fileName, input.contentType, PRESIGNED_UPLOAD_EXPIRY_SECONDS);
 
   const mediaAsset = await prisma.mediaAsset.create({
@@ -515,7 +517,7 @@ export async function initiatePresignedUpload(
       idempotencyKey: input.idempotencyKey,
       category,
       uploadStatus: "PENDING",
-      storageProvider: defaultProviderName,
+      storageProvider: providerName,
       captureMetadata: (input.captureMetadata ?? undefined) as Prisma.InputJsonValue | undefined,
     },
   });
@@ -545,11 +547,15 @@ export async function confirmPresignedUpload(
   tenantId: string,
   actorUserId: string,
   mediaAssetId: string,
-  provider: ObjectStorageProvider = defaultProvider,
+  storage: StorageProviderResolver = defaultStorage,
 ) {
   const asset = await prisma.mediaAsset.findFirst({ where: tenantWhere(tenantId, { id: mediaAssetId }) });
   if (!asset || asset.uploadStatus !== "PENDING") throw new PendingUploadNotFoundError();
 
+  // The object, its re-stored final bytes and its thumbnail all live on the provider recorded when
+  // the upload was initiated, even if STORAGE_PROVIDER has changed since (F2).
+  assertStorageKeyInTenant(tenantId, asset.storageKey);
+  const provider = storage.forRecorded(asset.storageProvider);
   const confirmation = await provider.confirmUpload(asset.storageKey);
   if (!confirmation.exists) {
     await prisma.mediaAsset.update({ where: { id: asset.id }, data: { uploadStatus: "FAILED" } });
@@ -560,6 +566,15 @@ export async function confirmPresignedUpload(
   await prisma.mediaAsset.update({ where: { id: asset.id }, data: { uploadStatus: "PROCESSING" } });
 
   try {
+    // Bound memory BEFORE reading: the read below loads the whole object. The size comes from the
+    // provider's own metadata, never from the client, and the declared content type is signed into
+    // S3/R2 presigned uploads.
+    const declaredKind = classifyContentType(asset.contentType);
+    if (!declaredKind) throw new InvalidFileTypeError(asset.contentType);
+    if (confirmation.fileSizeBytes === null) throw new MediaProcessingError("the stored object's size could not be verified");
+    const declaredMaxBytes = maxBytesForKind(declaredKind);
+    if (confirmation.fileSizeBytes > declaredMaxBytes) throw new FileTooLargeError(declaredKind, confirmation.fileSizeBytes, declaredMaxBytes);
+
     const uploaded = await provider.read(asset.storageKey);
     if (!uploaded) throw new UploadNeverCompletedError();
 
@@ -649,8 +664,8 @@ export async function confirmPresignedUpload(
 export async function cleanupFailedUploads(
   tenantId?: string,
   olderThanMs: number = FAILED_UPLOAD_CLEANUP_AGE_MS,
-  provider: ObjectStorageProvider = defaultProvider,
-): Promise<{ cleanedCount: number }> {
+  storage: StorageProviderResolver = defaultStorage,
+): Promise<{ cleanedCount: number; retainedCount: number }> {
   const cutoff = new Date(Date.now() - olderThanMs);
   const stale = await prisma.mediaAsset.findMany({
     where: {
@@ -662,20 +677,44 @@ export async function cleanupFailedUploads(
     take: FAILED_UPLOAD_CLEANUP_BATCH_SIZE,
   });
 
+  let cleanedCount = 0;
+  let retainedCount = 0;
   for (const asset of stale) {
-    await provider.delete(asset.storageKey).catch(() => {});
+    const keys = objectKeysOf(asset);
+    // A key outside the row's tenant is never sent to any provider. The row itself is only a failed
+    // upload record, so it is still removed, and the skip is recorded.
+    const keysInTenant = keys.every((key) => isStorageKeyInTenant(asset.tenantId, key));
+    if (keysInTenant) {
+      let provider;
+      try {
+        provider = storage.forRecorded(asset.storageProvider);
+      } catch {
+        // Unknown or unavailable provider: keep the row so the object stays findable by an operator.
+        retainedCount += 1;
+        continue;
+      }
+      const results = await Promise.allSettled(keys.map((key) => provider.delete(key)));
+      if (results.some((result) => result.status === "rejected")) {
+        // Deletes are idempotent for missing objects, so this is a real failure. Keep the row and
+        // retry on the next run rather than orphaning an object with no record pointing at it.
+        retainedCount += 1;
+        continue;
+      }
+    }
     await recordAudit({
       tenantId: asset.tenantId,
       userId: asset.capturedByUserId,
       action: "mediaAsset.failedUploadCleaned",
       entityType: "MediaAsset",
       entityId: asset.id,
-      beforeValue: { uploadStatus: asset.uploadStatus, createdAt: asset.createdAt },
+      beforeValue: { uploadStatus: asset.uploadStatus, createdAt: asset.createdAt, storageProvider: asset.storageProvider },
+      afterValue: keysInTenant ? undefined : { objectDeleteSkipped: "storage key outside the record's tenant" },
     });
     await prisma.mediaAsset.delete({ where: { id: asset.id } });
+    cleanedCount += 1;
   }
 
-  return { cleanedCount: stale.length };
+  return { cleanedCount, retainedCount };
 }
 
 // --- Phase 8B: storage usage accounting -------------------------------------
@@ -737,14 +776,19 @@ export async function deleteReplaceableMediaAsset(
   actorUserId: string,
   mediaAssetId: string,
   reason: string,
-  provider: ObjectStorageProvider = defaultProvider,
+  storage: StorageProviderResolver = defaultStorage,
 ) {
   const asset = await prisma.mediaAsset.findFirst({ where: tenantWhere(tenantId, { id: mediaAssetId }) });
   if (!asset) return null;
   if (!REPLACEABLE_OWNER_TYPES.has(asset.ownerType)) throw new MediaDeletionBlockedError("This evidence type must use the formal retention deletion workflow.");
   if (asset.legalHold || asset.investigationHold) throw new MediaDeletionBlockedError("This file is protected by a legal or investigation hold.");
+  // Resolve and validate before any state change, so an unknown provider or a foreign key fails
+  // closed with the record untouched (F2).
+  const keys = objectKeysOf(asset);
+  keys.forEach((key) => assertStorageKeyInTenant(tenantId, key));
+  const provider = storage.forRecorded(asset.storageProvider);
   if (asset.binaryDeletedAt) {
-    await Promise.all([asset.storageKey, asset.thumbnailStorageKey, asset.originalStorageKey].filter((key): key is string => Boolean(key)).map((key) => provider.delete(key)));
+    await Promise.all(keys.map((key) => provider.delete(key)));
     return asset;
   }
 
@@ -756,7 +800,7 @@ export async function deleteReplaceableMediaAsset(
     await tx.mediaAsset.update({ where: { id: asset.id }, data: { binaryDeletedAt: new Date(), retentionStatus: "DELETED" } });
     await recordAudit({ tenantId, userId: actorUserId, action: "mediaAsset.replaceableBinaryDeleted", entityType: "MediaAsset", entityId: asset.id, reason, beforeValue: { ownerType: asset.ownerType, ownerId: asset.ownerId }, afterValue: { binaryDeleted: true, structuredRecordPreserved: true } }, tx);
   });
-  await Promise.all([asset.storageKey, asset.thumbnailStorageKey, asset.originalStorageKey].filter((key): key is string => Boolean(key)).map((key) => provider.delete(key)));
+  await Promise.all(keys.map((key) => provider.delete(key)));
   return prisma.mediaAsset.findUnique({ where: { id: asset.id } });
 }
 
@@ -793,12 +837,13 @@ export async function mintSignedUrlForMediaAsset(
   actorUserId: string,
   mediaAssetId: string,
   expiresInSeconds: number = SIGNED_URL_DEFAULT_EXPIRY_SECONDS,
-  provider: ObjectStorageProvider = defaultProvider,
+  storage: StorageProviderResolver = defaultStorage,
 ): Promise<MintSignedUrlResult | null> {
   const asset = await prisma.mediaAsset.findFirst({ where: tenantWhere(tenantId, { id: mediaAssetId, binaryDeletedAt: null }) });
   if (!asset) return null;
 
-  const url = await provider.getSignedReadUrl(asset.storageKey, expiresInSeconds);
+  assertStorageKeyInTenant(tenantId, asset.storageKey);
+  const url = await storage.forRecorded(asset.storageProvider).getSignedReadUrl(asset.storageKey, expiresInSeconds);
 
   await recordAudit({
     tenantId,
@@ -828,7 +873,7 @@ export interface ServeRawMediaInput {
  * held mediaAsset:VIEW at mint time, but this closes the loop even if that
  * ever changed). Only on success does it read the bytes from disk.
  */
-export async function serveRawMediaAsset(input: ServeRawMediaInput, provider: ObjectStorageProvider = defaultProvider) {
+export async function serveRawMediaAsset(input: ServeRawMediaInput, storage: StorageProviderResolver = defaultStorage) {
   const verification = verifyResourceAccess(input.storageKey, input.expiresAt, input.signature, "read");
   if (!verification.valid) throw new InvalidOrExpiredSignedUrlError(verification.reason);
 
@@ -841,7 +886,13 @@ export async function serveRawMediaAsset(input: ServeRawMediaInput, provider: Ob
     throw new InvalidOrExpiredSignedUrlError("invalid_signature");
   }
 
-  const file = await provider.read(input.storageKey);
+  // This route verifies signatures minted by the LOCAL provider only. A valid-looking signature for
+  // an object recorded on r2/s3 cannot have come from this deployment's own link minting, so it is
+  // answered exactly like a bad signature (F2).
+  if (asset.storageProvider !== "local" || !isStorageKeyInTenant(asset.tenantId, input.storageKey)) {
+    throw new InvalidOrExpiredSignedUrlError("invalid_signature");
+  }
+  const file = await storage.forRecorded(asset.storageProvider).read(input.storageKey);
   if (!file) throw new MediaAssetNotFoundForStorageKeyError();
 
   return { file, asset };

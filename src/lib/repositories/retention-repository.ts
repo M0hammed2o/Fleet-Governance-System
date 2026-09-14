@@ -2,7 +2,10 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
-import { getDefaultObjectStorageProvider } from "@/lib/repositories/media-asset-repository";
+import { getDefaultStorageResolver } from "@/lib/repositories/media-asset-repository";
+import { requirePermission } from "@/lib/auth/authorize";
+import { assertStorageKeyInTenant, isStorageKeyInTenant, objectKeysOf, type StorageProviderResolver } from "@/lib/storage/provider-registry";
+import type { AuthenticatedSession } from "@/lib/auth/session";
 import { getEffectiveRetentionPolicy } from "@/lib/repositories/retention-policy-repository";
 import {
   evaluateDeletionEligibility,
@@ -12,10 +15,9 @@ import {
 } from "@/lib/retention/deletion-rules";
 import { getArchiveTierForBytes } from "@/lib/retention/archive-pricing";
 import { NoOpStorageBillingHookProvider, type StorageBillingHookProvider } from "@/lib/retention/storage-billing-hook";
-import type { ObjectStorageProvider } from "@/lib/storage/provider";
 import type { MediaCategory, MediaAsset, Prisma } from "@/generated/prisma/client";
 
-const defaultProvider = getDefaultObjectStorageProvider();
+const defaultStorage = getDefaultStorageResolver();
 const defaultBillingHook: StorageBillingHookProvider = new NoOpStorageBillingHookProvider();
 
 // Approved evidence enters this recovery window before permanent deletion —
@@ -468,7 +470,7 @@ export async function completeDeletionRequest(
   tenantId: string,
   deletionRequestId: string,
   now: Date = new Date(),
-  storage: Pick<ObjectStorageProvider, "delete"> = defaultProvider,
+  storage: StorageProviderResolver = defaultStorage,
 ) {
   const request = await prisma.deletionRequest.findFirst({ where: tenantWhere(tenantId, { id: deletionRequestId }) });
   if (!request) throw new DeletionRequestNotFoundError();
@@ -505,8 +507,18 @@ export async function completeDeletionRequest(
     const eligibility = await checkEligibility(tenantId, asset);
     if (!eligibility.allowed) continue; // gained a hold during the recovery window — skip, don't delete
 
-    const keys = [asset.storageKey, asset.thumbnailStorageKey, asset.originalStorageKey].filter((k): k is string => Boolean(k));
-    const results = await Promise.allSettled(keys.map((key) => storage.delete(key)));
+    // Each object is deleted from the provider recorded on its own row (F2), never from whatever
+    // STORAGE_PROVIDER is today. An unknown provider or a key outside the tenant counts as a failure:
+    // nothing is deleted and nothing is certified.
+    const keys = objectKeysOf(asset);
+    let results: PromiseSettledResult<void>[];
+    try {
+      if (!keys.every((key) => isStorageKeyInTenant(tenantId, key))) throw new Error("storage key outside tenant");
+      const provider = storage.forRecorded(asset.storageProvider);
+      results = await Promise.allSettled(keys.map((key) => provider.delete(key)));
+    } catch {
+      results = [{ status: "rejected", reason: null }];
+    }
     if (results.some((r) => r.status === "rejected")) {
       failedAssetIds.push(asset.id);
       continue;
@@ -586,7 +598,56 @@ export async function getDeletionRequestInTenant(tenantId: string, deletionReque
 
 // --- Export request workflow --------------------------------------------------
 
-const EXPORT_SIGNED_URL_EXPIRY_SECONDS = 24 * 60 * 60; // 24h — long enough to actually download a batch, unlike the 5-minute inline-view default
+/**
+ * F1. An export stays AVAILABLE for 24 hours, but no link in it lives that long. Presigned S3 URLs
+ * die with the temporary task-role credentials that signed them, and a day-long bearer link is a
+ * liability anyway. The manifest therefore stores metadata only; each download link is minted on
+ * demand by an authorised user (`mintExportDownloadUrl`) and lasts `EXPORT_DOWNLOAD_URL_SECONDS`.
+ */
+export const EXPORT_AVAILABILITY_SECONDS = 24 * 60 * 60;
+export const EXPORT_DOWNLOAD_URL_SECONDS = 5 * 60;
+
+export class ExportRequestNotAvailableError extends Error {
+  constructor() {
+    super("This export is no longer available (expired or revoked). Create a new export.");
+    this.name = "ExportRequestNotAvailableError";
+  }
+}
+export class ExportAssetNotAvailableError extends Error {
+  constructor() {
+    super("This file is not part of the export, or has been deleted or changed since the export was created.");
+    this.name = "ExportAssetNotAvailableError";
+  }
+}
+
+interface ExportManifestEntry {
+  mediaAssetId: string;
+  fileName: string;
+  category: string;
+  checksumSha256: string;
+  fileSizeBytes: number;
+}
+
+function manifestEntries(manifest: Prisma.JsonValue | null): ExportManifestEntry[] {
+  const assets = (manifest as { assets?: unknown } | null)?.assets;
+  if (!Array.isArray(assets)) return [];
+  return assets.filter((entry): entry is ExportManifestEntry =>
+    typeof entry === "object" && entry !== null && typeof (entry as ExportManifestEntry).mediaAssetId === "string" && typeof (entry as ExportManifestEntry).checksumSha256 === "string",
+  );
+}
+
+/** Strips any link stored by exports created before F1 so a stale long-lived URL is never served again. */
+function withoutStoredLinks<T extends { manifest: Prisma.JsonValue | null }>(request: T): T {
+  const manifest = request.manifest as { assets?: unknown; generatedAt?: unknown } | null;
+  if (!manifest || !Array.isArray(manifest.assets)) return request;
+  const assets = manifest.assets.map((entry) => {
+    if (typeof entry !== "object" || entry === null) return entry;
+    const { signedUrl: _dropped, ...rest } = entry as Record<string, unknown>;
+    void _dropped;
+    return rest;
+  });
+  return { ...request, manifest: { ...manifest, assets } as Prisma.JsonValue };
+}
 
 export interface CreateExportRequestInput {
   tenantId: string;
@@ -605,17 +666,14 @@ export interface CreateExportRequestInput {
 export async function createExportRequest(input: CreateExportRequestInput) {
   const assets = await prisma.mediaAsset.findMany({ where: scopeWhere(input.tenantId, input.scope) });
 
-  const expiresAt = new Date(Date.now() + EXPORT_SIGNED_URL_EXPIRY_SECONDS * 1000);
-  const manifest = await Promise.all(
-    assets.map(async (asset) => ({
-      mediaAssetId: asset.id,
-      fileName: asset.fileName,
-      category: asset.category,
-      checksumSha256: asset.checksumSha256,
-      fileSizeBytes: asset.fileSizeBytes,
-      signedUrl: await defaultProvider.getSignedReadUrl(asset.storageKey, EXPORT_SIGNED_URL_EXPIRY_SECONDS),
-    })),
-  );
+  const expiresAt = new Date(Date.now() + EXPORT_AVAILABILITY_SECONDS * 1000);
+  const manifest: ExportManifestEntry[] = assets.map((asset) => ({
+    mediaAssetId: asset.id,
+    fileName: asset.fileName,
+    category: asset.category,
+    checksumSha256: asset.checksumSha256,
+    fileSizeBytes: asset.fileSizeBytes,
+  }));
 
   const totalBytes = assets.reduce((sum, a) => sum + a.fileSizeBytes, 0);
 
@@ -627,7 +685,7 @@ export async function createExportRequest(input: CreateExportRequestInput) {
       dateRangeEnd: input.scope.dateRangeEnd ?? null,
       requestedByUserId: input.actorUserId,
       status: "READY",
-      manifest: { assets: manifest, generatedAt: new Date().toISOString() },
+      manifest: { assets: manifest, generatedAt: new Date().toISOString() } as unknown as Prisma.InputJsonValue,
       expiresAt,
       assetCount: assets.length,
       totalBytes,
@@ -649,11 +707,77 @@ export async function createExportRequest(input: CreateExportRequestInput) {
 export async function getExportRequestInTenant(tenantId: string, exportRequestId: string) {
   const request = await prisma.exportRequest.findFirst({ where: tenantWhere(tenantId, { id: exportRequestId }) });
   if (!request) throw new ExportRequestNotFoundError();
-  return request;
+  return withoutStoredLinks(request);
 }
 
 export async function listExportRequestsInTenant(tenantId: string) {
-  return prisma.exportRequest.findMany({ where: tenantWhere(tenantId), orderBy: { requestedAt: "desc" } });
+  const requests = await prisma.exportRequest.findMany({ where: tenantWhere(tenantId), orderBy: { requestedAt: "desc" } });
+  return requests.map(withoutStoredLinks);
+}
+
+/**
+ * Mints a short-lived download link for one file of an export (F1). Re-checked on every call:
+ * the caller's `retention:EXPORT` permission, the export belongs to the caller's tenant (another
+ * tenant's id is simply not found), it is READY and inside its availability window, the file is in
+ * its manifest, and the file still exists unchanged. The link comes from the provider recorded on
+ * the file's own row (F2). Each mint is audited.
+ */
+export async function mintExportDownloadUrl(
+  session: AuthenticatedSession,
+  exportRequestId: string,
+  mediaAssetId: string,
+  now: Date = new Date(),
+  storage: StorageProviderResolver = defaultStorage,
+): Promise<{ url: string; expiresAt: Date }> {
+  await requirePermission(session, "retention", "EXPORT");
+  const request = await prisma.exportRequest.findFirst({ where: tenantWhere(session.tenantId, { id: exportRequestId }) });
+  if (!request) throw new ExportRequestNotFoundError();
+  if (request.status !== "READY" || !request.expiresAt || request.expiresAt <= now) throw new ExportRequestNotAvailableError();
+
+  const entry = manifestEntries(request.manifest).find((candidate) => candidate.mediaAssetId === mediaAssetId);
+  if (!entry) throw new ExportAssetNotAvailableError();
+
+  const asset = await prisma.mediaAsset.findFirst({
+    where: tenantWhere(session.tenantId, { id: mediaAssetId, binaryDeletedAt: null, uploadStatus: "READY" } satisfies Prisma.MediaAssetWhereInput),
+  });
+  if (!asset || asset.checksumSha256 !== entry.checksumSha256) throw new ExportAssetNotAvailableError();
+
+  assertStorageKeyInTenant(session.tenantId, asset.storageKey);
+  const url = await storage.forRecorded(asset.storageProvider).getSignedReadUrl(asset.storageKey, EXPORT_DOWNLOAD_URL_SECONDS);
+
+  await recordAudit({
+    tenantId: session.tenantId,
+    userId: session.userId,
+    action: "retention.exportDownloadUrlMinted",
+    entityType: "ExportRequest",
+    entityId: request.id,
+    afterValue: { mediaAssetId, expiresInSeconds: EXPORT_DOWNLOAD_URL_SECONDS },
+  });
+  return { url, expiresAt: new Date(now.getTime() + EXPORT_DOWNLOAD_URL_SECONDS * 1000) };
+}
+
+/** Ends an export's availability early. Idempotent for an already unavailable export. */
+export async function revokeExportRequest(session: AuthenticatedSession, exportRequestId: string, reason: string, now: Date = new Date()) {
+  await requirePermission(session, "retention", "EXPORT");
+  if (!reason.trim()) throw new Error("A reason is required to revoke an export.");
+  const request = await prisma.exportRequest.findFirst({ where: tenantWhere(session.tenantId, { id: exportRequestId }) });
+  if (!request) throw new ExportRequestNotFoundError();
+  // Conditional update: a concurrent revoke or the expiry job cannot both "win" and double-audit.
+  const updated = await prisma.exportRequest.updateMany({
+    where: { id: request.id, status: { in: ["PENDING", "READY"] } },
+    data: { status: "EXPIRED", expiresAt: now },
+  });
+  if (updated.count === 0) return { revoked: false };
+  await recordAudit({
+    tenantId: session.tenantId,
+    userId: session.userId,
+    action: "retention.exportRevoked",
+    entityType: "ExportRequest",
+    entityId: request.id,
+    beforeValue: { status: request.status, expiresAt: request.expiresAt?.toISOString() ?? null },
+    reason: reason.trim(),
+  });
+  return { revoked: true };
 }
 
 /**
@@ -666,6 +790,8 @@ export async function listExportRequestsInTenant(tenantId: string) {
  * finds nothing left to do the second time.
  */
 export async function expireOldExportRequests(now: Date = new Date(), tenantId?: string): Promise<{ expiredCount: number }> {
+  // Since F1 no link is stored in a manifest; download links are minted per file and re-check
+  // availability themselves, so this keeps listing status honest rather than enforcing access.
   const result = await prisma.exportRequest.updateMany({
     where: { ...(tenantId ? { tenantId } : {}), status: { in: ["PENDING", "READY"] }, expiresAt: { not: null, lt: now } },
     data: { status: "EXPIRED" },

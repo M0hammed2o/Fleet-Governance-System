@@ -40,6 +40,8 @@ import {
 import { getArchiveTierForBytes, ARCHIVE_PRICING_TIERS, NO_ARCHIVE_TIER } from "@/lib/retention/archive-pricing";
 import type { StorageBillingHookProvider } from "@/lib/retention/storage-billing-hook";
 import { createTenant, createRole, createUser, createSite, createGate, createDriver, createVehicle, fakeImageBytes } from "./helpers/fixtures";
+import { InMemoryStorageProvider } from "./helpers/in-memory-storage";
+import { createStorageProviderResolver } from "@/lib/storage/provider-registry";
 
 function unique() {
   return crypto.randomUUID();
@@ -486,7 +488,9 @@ describe("deletion request workflow — dual-control and 30-day recovery (Phase 
     await approveDeletionRequest(tenant.id, approver.id, deletionRequest.id);
     await prisma.deletionRequest.update({ where: { id: deletionRequest.id }, data: { recoveryExpiresAt: new Date(Date.now() - 1000) } });
 
-    const refusingStorage = { delete: async () => { throw new Error("AccessDenied for bucket internal-bucket-name"); } };
+    const refusingLocal = new InMemoryStorageProvider("local");
+    refusingLocal.delete = async () => { throw new Error("AccessDenied for bucket internal-bucket-name"); };
+    const refusingStorage = createStorageProviderResolver({ configured: "local", factories: { local: () => refusingLocal } });
     const error = await completeDeletionRequest(tenant.id, deletionRequest.id, new Date(), refusingStorage).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DeletionIncompleteError);
     expect((error as DeletionIncompleteError).failedCount).toBe(1);
@@ -514,7 +518,9 @@ describe("deletion request workflow — dual-control and 30-day recovery (Phase 
     await approveDeletionRequest(tenant.id, approver.id, deletionRequest.id);
     await prisma.deletionRequest.update({ where: { id: deletionRequest.id }, data: { recoveryExpiresAt: new Date(Date.now() - 1000) } });
 
-    const refusesSecond = { delete: async (key: string) => { if (key === second.storageKey) throw new Error("throttled"); } };
+    const partlyRefusingLocal = new InMemoryStorageProvider("local");
+    partlyRefusingLocal.delete = async (key: string) => { if (key === second.storageKey) throw new Error("throttled"); };
+    const refusesSecond = createStorageProviderResolver({ configured: "local", factories: { local: () => partlyRefusingLocal } });
     await expect(completeDeletionRequest(tenant.id, deletionRequest.id, new Date(), refusesSecond)).rejects.toBeInstanceOf(DeletionIncompleteError);
     expect((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: first.id } })).retentionStatus).toBe("DELETED");
     expect((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: second.id } })).retentionStatus).toBe("PENDING_DELETION");
@@ -549,7 +555,10 @@ describe("deletion request workflow — dual-control and 30-day recovery (Phase 
 });
 
 describe("export request workflow (Phase 8C)", () => {
-  it("generates a manifest with a signed URL per matching asset", async () => {
+  // F1 (2026-09-15): the manifest no longer embeds 24-hour signed URLs; links are minted per file
+  // on demand (tests/export-download-links.test.ts). This replaces the earlier assertion that each
+  // entry carried a signed URL, which was the defect.
+  it("generates a manifest of every matching asset with checksums and no stored download links", async () => {
     const tenant = await createTenant();
     const actor = await makeActor(tenant.id);
     const driver = await createDriver(tenant.id);
@@ -559,11 +568,12 @@ describe("export request workflow (Phase 8C)", () => {
     const request = await createExportRequest({ tenantId: tenant.id, actorUserId: actor.id, scope: { categories: ["OTHER_DOCUMENT"] } });
     expect(request.status).toBe("READY");
     expect(request.assetCount).toBe(2);
-    const manifest = request.manifest as { assets: Array<{ signedUrl: string; checksumSha256: string }> };
+    const manifest = request.manifest as { assets: Array<Record<string, unknown>> };
     expect(manifest.assets).toHaveLength(2);
     for (const entry of manifest.assets) {
-      expect(entry.signedUrl).toContain("/api/media/raw");
       expect(entry.checksumSha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(entry).not.toHaveProperty("signedUrl");
+      expect(JSON.stringify(entry)).not.toContain("/api/media/raw");
     }
   });
 
