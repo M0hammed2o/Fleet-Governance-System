@@ -9,7 +9,7 @@ import {
   ExportRequestNotReadyError,
   NoBackupDestinationConfiguredError,
 } from "@/lib/repositories/backup-transfer-repository";
-import type { BackupTransferPayload, BackupTransferResult, BackupDestinationProvider } from "@/lib/backup/backup-destination-provider";
+import { NoOpBackupDestinationProvider, NO_BACKUP_PROVIDER_FAILURE_REASON, type BackupTransferPayload, type BackupTransferResult, type BackupDestinationProvider } from "@/lib/backup/backup-destination-provider";
 import { hashManifest } from "@/lib/backup/manifest-encryption";
 import { createTenant, createRole, createUser } from "./helpers/fixtures";
 
@@ -171,5 +171,28 @@ describe("Phase 9: recordBackupRestoreVerification", () => {
     expect(verified.restoreVerifiedAt).not.toBeNull();
     expect(verified.restoreVerificationMethod).toBe("Downloaded and opened a sample file from the destination");
     expect(verified.restoreVerifiedByUserId).toBe(actor.id);
+  });
+});
+
+describe("default provider when no real backup delivery exists", () => {
+  it("records the transfer as FAILED with an explicit reason and refuses a restore attestation — nothing was sent", async () => {
+    const tenant = await createTenant();
+    const actor = await makeActor(tenant.id);
+    await upsertBackupDestination({ tenantId: tenant.id, actorUserId: actor.id, type: "S3_COMPATIBLE", label: "Customer bucket", hostOrEndpoint: "s3.example.test" });
+    const exportRequest = await makeReadyExport(tenant.id, actor.id);
+    const transfer = await initiateBackupTransfer(tenant.id, exportRequest.id, actor.id);
+
+    const result = await deliverPendingBackupTransfers(new NoOpBackupDestinationProvider(), new Date(), tenant.id);
+    expect(result.transferred).toBe(0);
+    expect(result.failed).toBe(1);
+
+    const updated = await prisma.backupTransferRecord.findUniqueOrThrow({ where: { id: transfer.id } });
+    expect(updated.status).toBe("FAILED");
+    expect(updated.transferredAt).toBeNull();
+    expect(updated.failureReason).toBe(NO_BACKUP_PROVIDER_FAILURE_REASON);
+
+    await expect(
+      recordBackupRestoreVerification({ tenantId: tenant.id, transferId: transfer.id, actorUserId: actor.id, method: "claimed restore" }),
+    ).rejects.toThrow(/has not completed/);
   });
 });

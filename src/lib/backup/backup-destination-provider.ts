@@ -49,12 +49,19 @@ export class DevConsoleBackupDestinationProvider implements BackupDestinationPro
   }
 }
 
-/** Silently discards — for environments (e.g. test runs) where even console output is unwanted noise. */
+export const NO_BACKUP_PROVIDER_FAILURE_REASON =
+  "No backup delivery provider is configured for this environment, so nothing was sent to the destination.";
+
+/**
+ * The default wherever no real delivery provider exists — including production. It sends nothing, so
+ * it reports `delivered: false`: a transfer that went nowhere must never show as TRANSFERRED, and a
+ * restore can never be attested against it.
+ */
 export class NoOpBackupDestinationProvider implements BackupDestinationProvider {
   readonly channel = "NOOP" as const;
 
   async transfer(payload: BackupTransferPayload): Promise<BackupTransferResult> {
     void payload; // intentionally discarded — see this module's docstring.
-    return { delivered: true, remoteChecksumVerified: false };
+    return { delivered: false, remoteChecksumVerified: false, failureReason: NO_BACKUP_PROVIDER_FAILURE_REASON };
   }
 }
