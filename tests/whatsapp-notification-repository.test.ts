@@ -7,7 +7,7 @@ import {
 } from "@/lib/repositories/whatsapp-notification-repository";
 import { upsertWhatsAppPreference } from "@/lib/repositories/whatsapp-preference-repository";
 import type { WhatsAppMessage, WhatsAppNotificationProvider, WhatsAppDeliveryResult } from "@/lib/notifications/whatsapp-provider";
-import { NoOpWhatsAppProvider } from "@/lib/notifications/whatsapp-provider";
+import { NoOpWhatsAppProvider, NO_WHATSAPP_PROVIDER_FAILURE_REASON } from "@/lib/notifications/whatsapp-provider";
 import { createTenant, createSite, createVehicle, createDriver, createRole, createUser } from "./helpers/fixtures";
 
 class RecordingProvider implements WhatsAppNotificationProvider {
@@ -132,10 +132,30 @@ describe("Phase 8: deliverPendingWhatsAppNotifications", () => {
     expect(record.status).toBe("PENDING");
   });
 
-  it("the no-op provider always reports delivered without external side effects", async () => {
+  // Corrected 2026-09-15 (register R-11): this previously asserted delivered: true, which is the defect.
+  it("the no-op provider sends nothing and reports it as not delivered", async () => {
     const provider = new NoOpWhatsAppProvider();
     const result = await provider.send({ tenantId: "t", phoneNumber: "+27821234567", category: "OVERDUE_RETURN", body: "test" });
-    expect(result.delivered).toBe(true);
+    expect(result).toEqual({ delivered: false, failureReason: NO_WHATSAPP_PROVIDER_FAILURE_REASON });
+  });
+
+  it("delivering through the no-op provider records FAILED and meters no WhatsApp usage", async () => {
+    const tenant = await createTenant();
+    const role = await createRole(tenant.id);
+    const admin = await createUser({ tenantId: tenant.id, roleId: role.id, email: crypto.randomUUID() + "@example.test" });
+    await upsertWhatsAppPreference({ tenantId: tenant.id, optedIn: true, phoneNumber: "+27821234567", enabledCategories: ["OVERDUE_RETURN"], configuredByUserId: admin.id });
+    await prisma.tenantWhatsAppPreference.update({ where: { tenantId: tenant.id }, data: { approvedTemplateCategories: ["OVERDUE_RETURN"] } });
+    const now = new Date("2026-07-06T12:00:00Z");
+    await makeOverdueMovement(tenant.id, now);
+    await generateDueWhatsAppNotifications(now, tenant.id);
+
+    const result = await deliverPendingWhatsAppNotifications(new NoOpWhatsAppProvider(), now, tenant.id);
+    expect(result.delivered).toBe(0);
+    const record = await prisma.whatsAppNotificationRecord.findFirstOrThrow({ where: { tenantId: tenant.id } });
+    expect(record.status).toBe("FAILED");
+    expect(record.deliveredAt).toBeNull();
+    expect(record.failureReason).toBe(NO_WHATSAPP_PROVIDER_FAILURE_REASON);
+    expect(await getWhatsAppUsageForPeriod(tenant.id, new Date(now.getTime() - 60_000), new Date(now.getTime() + 60_000))).toBe(0);
   });
 });
 

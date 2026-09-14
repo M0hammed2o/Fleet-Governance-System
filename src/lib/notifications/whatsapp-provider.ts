@@ -49,12 +49,17 @@ export class DevConsoleWhatsAppProvider implements WhatsAppNotificationProvider 
   }
 }
 
-/** Silently discards — for environments (e.g. test runs) where even console output is unwanted noise. Always "succeeds". */
+export const NO_WHATSAPP_PROVIDER_FAILURE_REASON = "No WhatsApp provider is configured, so nothing was sent.";
+
+/**
+ * The default wherever no real channel exists, including production. It sends nothing, so it
+ * reports `delivered: false`: records stay FAILED (never SENT) and are not counted as billable WhatsApp usage.
+ */
 export class NoOpWhatsAppProvider implements WhatsAppNotificationProvider {
   readonly channel = "NOOP" as const;
 
   async send(message: WhatsAppMessage): Promise<WhatsAppDeliveryResult> {
     void message; // intentionally discarded — see this module's docstring.
-    return { delivered: true };
+    return { delivered: false, failureReason: NO_WHATSAPP_PROVIDER_FAILURE_REASON };
   }
 }

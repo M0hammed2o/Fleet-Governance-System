@@ -4,7 +4,7 @@ import {
   generateDueDocumentExpiryNotifications,
   deliverPendingDocumentExpiryNotifications,
 } from "@/lib/repositories/document-expiry-notification-repository";
-import { NoOpDocumentExpiryNotificationProvider } from "@/lib/documents/expiry-notification-provider";
+import { NoOpDocumentExpiryNotificationProvider, NO_DOCUMENT_EXPIRY_PROVIDER_FAILURE_REASON } from "@/lib/documents/expiry-notification-provider";
 import type {
   DocumentExpiryNotificationBatch,
   DocumentExpiryNotificationProvider,
@@ -178,7 +178,8 @@ describe("Phase 4: deliverPendingDocumentExpiryNotifications", () => {
     expect(thirdResult.batchesAttempted).toBe(0);
   });
 
-  it("the no-op provider always reports delivered without external side effects", async () => {
+  // Corrected 2026-09-15 (register R-10): this previously asserted delivered: true, which is the defect.
+  it("the no-op provider sends nothing and reports it as not delivered", async () => {
     const provider = new NoOpDocumentExpiryNotificationProvider();
     const result = await provider.send({
       tenantId: "t",
@@ -188,6 +189,6 @@ describe("Phase 4: deliverPendingDocumentExpiryNotifications", () => {
       earliestExpiryDate: new Date(),
       latestExpiryDate: new Date(),
     });
-    expect(result.delivered).toBe(true);
+    expect(result).toEqual({ delivered: false, failureReason: NO_DOCUMENT_EXPIRY_PROVIDER_FAILURE_REASON });
   });
 });

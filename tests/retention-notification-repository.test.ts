@@ -6,7 +6,7 @@ import {
   deliverPendingRetentionNotifications,
   RETENTION_NOTIFICATION_AVAILABLE_ACTIONS,
 } from "@/lib/repositories/retention-notification-repository";
-import { NoOpRetentionNotificationProvider } from "@/lib/retention/notification-provider";
+import { NoOpRetentionNotificationProvider, NO_RETENTION_NOTIFICATION_PROVIDER_FAILURE_REASON } from "@/lib/retention/notification-provider";
 import type { RetentionNotificationBatch, RetentionNotificationProvider, RetentionNotificationDeliveryResult } from "@/lib/retention/notification-provider";
 import { createTenant, createRole, createUser, createDriver } from "./helpers/fixtures";
 
@@ -175,7 +175,8 @@ describe("8E-003: deliverPendingRetentionNotifications", () => {
     expect(thirdResult.batchesAttempted).toBe(0);
   });
 
-  it("the no-op provider always reports delivered without external side effects, for environments that want silence", async () => {
+  // Corrected 2026-09-15 (register R-12): this previously asserted delivered: true, which is the defect.
+  it("the no-op provider sends nothing and reports it as not delivered", async () => {
     const provider = new NoOpRetentionNotificationProvider();
     const result = await provider.send({
       tenantId: "t",
@@ -187,6 +188,6 @@ describe("8E-003: deliverPendingRetentionNotifications", () => {
       assetCount: 0,
       availableActions: [],
     });
-    expect(result.delivered).toBe(true);
+    expect(result).toEqual({ delivered: false, failureReason: NO_RETENTION_NOTIFICATION_PROVIDER_FAILURE_REASON });
   });
 });

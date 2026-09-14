@@ -69,12 +69,17 @@ export class DevConsoleRetentionNotificationProvider implements RetentionNotific
   }
 }
 
-/** Silently discards — for environments (e.g. some test runs) where even console output is unwanted noise. Always "succeeds". */
+export const NO_RETENTION_NOTIFICATION_PROVIDER_FAILURE_REASON = "No retention notification provider is configured, so nothing was sent.";
+
+/**
+ * The default wherever no real channel exists, including production. It sends nothing, so it
+ * reports `delivered: false`: a pre-deletion warning that reached nobody must never be recorded as SENT, because that record is the evidence the customer was warned.
+ */
 export class NoOpRetentionNotificationProvider implements RetentionNotificationProvider {
   readonly channel = "NOOP" as const;
 
   async send(batch: RetentionNotificationBatch): Promise<RetentionNotificationDeliveryResult> {
     void batch; // intentionally discarded — see this module's docstring.
-    return { delivered: true };
+    return { delivered: false, failureReason: NO_RETENTION_NOTIFICATION_PROVIDER_FAILURE_REASON };
   }
 }

@@ -54,12 +54,17 @@ export class DevConsoleDocumentExpiryNotificationProvider implements DocumentExp
   }
 }
 
-/** Silently discards — for environments (e.g. some test runs) where even console output is unwanted noise. Always "succeeds". */
+export const NO_DOCUMENT_EXPIRY_PROVIDER_FAILURE_REASON = "No document-expiry notification provider is configured, so nothing was sent.";
+
+/**
+ * The default wherever no real channel exists, including production. It sends nothing, so it
+ * reports `delivered: false`: a reminder that reached nobody must never be recorded as SENT.
+ */
 export class NoOpDocumentExpiryNotificationProvider implements DocumentExpiryNotificationProvider {
   readonly channel = "NOOP" as const;
 
   async send(batch: DocumentExpiryNotificationBatch): Promise<DocumentExpiryNotificationDeliveryResult> {
     void batch; // intentionally discarded — see this module's docstring.
-    return { delivered: true };
+    return { delivered: false, failureReason: NO_DOCUMENT_EXPIRY_PROVIDER_FAILURE_REASON };
   }
 }
