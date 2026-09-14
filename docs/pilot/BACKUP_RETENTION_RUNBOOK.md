@@ -73,7 +73,7 @@ On a versioned bucket, deleting an object leaves a noncurrent version until the 
 | Link lifetime | Signed URLs in an export expire after **24 hours** (`EXPORT_SIGNED_URL_EXPIRY_SECONDS`); the hourly `retention.expireExportLinks` job marks old exports expired |
 | Encryption | The manifest is encrypted with AES-256-GCM **only if** `BACKUP_MANIFEST_ENCRYPTION_KEY` (32 bytes, base64) is set. That variable is not yet listed in `.env.example`. |
 | Delivery provider | **None exists.** Only a development console logger and a no-op provider. Since commit `5ae718e` the no-op provider (the default everywhere, including production) records the transfer as **FAILED** with the reason "No backup delivery provider is configured…". Before that commit it wrongly showed **Transferred**. |
-| Retries | 3 attempts with back-off, then stops (`backup.deliverTransfers` job — **missing from `JOB_MANIFEST.md`**) |
+| Retries | 3 attempts with back-off, then stops (`backup.deliverTransfers` job; listed in `JOB_MANIFEST.md` since 2026-09-14) |
 | Restore verification | Manual attestation (method, notes, user), only allowed after a transfer reaches TRANSFERRED or VERIFIED |
 
 **Consequence:** do not tell the customer that GenBridge delivers backups to their own storage during the pilot.

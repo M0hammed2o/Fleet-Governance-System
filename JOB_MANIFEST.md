@@ -30,6 +30,11 @@ Pilot V1 Workstream 11. Every scheduled background need this platform has is alr
 | `investigation.retryFailedNotifications` | `POST /api/jobs/investigations/retry-failed-notifications` | **Hourly** | Recommended once investigations are in active use with a customer | Only retries notifications still marked failed; a successfully delivered notification is never retried. |
 | `investigation.notifyOverdueTasks` | `POST /api/jobs/investigations/notify-overdue-tasks` | **Daily** | Recommended once investigations are in active use | Only notifies for tasks past their due date not already notified today; safe to re-run same-day without duplicate notifications (see the repository's own dedup window). |
 | `investigation.notifyExpiringExternalAccess` | `POST /api/jobs/investigations/notify-expiring-external-access` | **Daily** | Recommended once external-auditor access grants are in active use | Only notifies for grants expiring within the configured lead time, not already notified. |
+| `documentExpiry.generateNotifications` | `POST /api/jobs/document-expiry/generate` | **Daily** | Recommended once compliance documents with expiry dates are loaded | Added 2026-09-14 (route and registry entry existed; this manifest row was missing). Behaviour details not re-verified for this row. |
+| `documentExpiry.deliverNotifications` | `POST /api/jobs/document-expiry/deliver` | **Hourly** | Paired with `generate` | Added 2026-09-14 (row was missing). Behaviour details not re-verified for this row. |
+| `whatsapp.generateNotifications` | `POST /api/jobs/whatsapp/generate` | — | **Not for Pilot V1** (no approved WhatsApp sender) | Added 2026-09-14 (row was missing). |
+| `whatsapp.deliverNotifications` | `POST /api/jobs/whatsapp/deliver` | — | **Not for Pilot V1** | Added 2026-09-14 (row was missing). |
+| `backup.deliverTransfers` | `POST /api/jobs/backup/deliver-transfers` | — | **Not for Pilot V1** (no real delivery provider) | Retries PENDING/FAILED transfers, at most 3 attempts. With the default no-op provider every attempt records FAILED (since commit `5ae718e`). See `docs/pilot/BACKUP_RETENTION_RUNBOOK.md` §3. |
 
 ## What a scheduler needs to be told, once selected
 

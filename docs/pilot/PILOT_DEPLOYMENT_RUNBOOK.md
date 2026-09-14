@@ -152,7 +152,7 @@ From `JOB_MANIFEST.md`. Every job is `POST` with the scheduler token.
 | `analytics.calculateIndicators` | Daily | Yes |
 | `reconciliation.backfillTrackerData` | 15–30 min | No — no tracker provider |
 | `billing.runRecurringCycle` | Daily | No — no PSP |
-| `backup.deliverTransfers` | — | No — no delivery provider; **missing from `JOB_MANIFEST.md`** |
+| `backup.deliverTransfers` | — | No — no delivery provider |
 
 ## 9. Storage provider changes after go-live
 
