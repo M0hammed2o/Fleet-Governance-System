@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { describe, it, expect } from "vitest";
 import { prisma } from "@/lib/db/prisma";
-import { runJob, JobAlreadyRunningError } from "@/lib/jobs/run-job";
+import { runJob, JobAlreadyRunningError, ABANDONED_JOB_RUN_MS, ABANDONED_JOB_RUN_MESSAGE } from "@/lib/jobs/run-job";
 import { authorizeJobRequest, InvalidServiceTokenError, ServiceAuthNotConfiguredError } from "@/lib/jobs/service-auth";
 import { expireOldExportRequests, reportArchiveUsageForAllTenants } from "@/lib/repositories/retention-repository";
 import { expireDueSupportAccessSessions } from "@/lib/repositories/support-access-repository";
@@ -65,6 +65,43 @@ describe("8E-004: runJob — concurrency, bookkeeping, failure logging", () => {
 
     const runs = await prisma.jobRun.findMany({ where: { jobName } });
     expect(runs).toHaveLength(2);
+  });
+});
+
+describe("scheduler safety: abandoned RUNNING rows (2026-09-15)", () => {
+  it("recovers a run abandoned past the maximum run time, so the job is not blocked forever", async () => {
+    const jobName = `test.abandoned.${crypto.randomUUID()}`;
+    const abandoned = await prisma.jobRun.create({ data: { jobName, status: "RUNNING", startedAt: new Date(Date.now() - ABANDONED_JOB_RUN_MS - 60_000) } });
+
+    await expect(runJob(jobName, async () => ({ ok: true }))).resolves.toEqual({ ok: true });
+
+    const recovered = await prisma.jobRun.findUniqueOrThrow({ where: { id: abandoned.id } });
+    expect(recovered.status).toBe("FAILED");
+    expect(recovered.errorMessage).toBe(ABANDONED_JOB_RUN_MESSAGE);
+    expect(await prisma.jobRun.count({ where: { jobName, status: "SUCCEEDED" } })).toBe(1);
+  });
+
+  it("still refuses to overlap a run that is inside the maximum run time", async () => {
+    const jobName = `test.recent.${crypto.randomUUID()}`;
+    await prisma.jobRun.create({ data: { jobName, status: "RUNNING", startedAt: new Date(Date.now() - 5 * 60_000) } });
+    await expect(runJob(jobName, async () => ({ ok: true }))).rejects.toBeInstanceOf(JobAlreadyRunningError);
+    expect(await prisma.jobRun.count({ where: { jobName, status: "RUNNING" } })).toBe(1);
+  });
+
+  it("two schedulers firing together after an abandoned run start exactly one new run", async () => {
+    const jobName = `test.race.${crypto.randomUUID()}`;
+    await prisma.jobRun.create({ data: { jobName, status: "RUNNING", startedAt: new Date(Date.now() - ABANDONED_JOB_RUN_MS - 60_000) } });
+    let executions = 0;
+    const slow = async () => {
+      executions += 1;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return { ok: true };
+    };
+    const results = await Promise.allSettled([runJob(jobName, slow), runJob(jobName, slow)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(rejected?.reason).toBeInstanceOf(JobAlreadyRunningError);
+    expect(executions).toBe(1);
   });
 });
 

@@ -10,6 +10,15 @@ export class JobAlreadyRunningError extends Error {
   }
 }
 
+/**
+ * A RUNNING row older than this is treated as abandoned. The process that owned it was killed
+ * (deploy drain, out-of-memory, container restart) before it could record SUCCEEDED or FAILED, and
+ * the partial unique index would otherwise refuse every later run of that job forever. Every job
+ * works in bounded batches and finishes in minutes, so an hour is far past any genuine run.
+ */
+export const ABANDONED_JOB_RUN_MS = 60 * 60 * 1000;
+export const ABANDONED_JOB_RUN_MESSAGE = "Abandoned: the run did not finish within the maximum run time (process stopped or crashed).";
+
 function isUniqueConstraintViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && "code" in err && (err as { code?: string }).code === "P2002";
 }
@@ -30,8 +39,16 @@ function isUniqueConstraintViolation(err: unknown): boolean {
  * failed run just leaves whatever was incomplete eligible for the next
  * tick to pick back up.
  */
-export async function runJob<T>(jobName: string, fn: () => Promise<T>): Promise<T> {
+export async function runJob<T>(jobName: string, fn: () => Promise<T>, now: Date = new Date()): Promise<T> {
   const startedAt = Date.now();
+  // Conditional update, so concurrent invocations cannot both "recover" and then both run: the
+  // partial unique index below still admits only one new RUNNING row.
+  const abandoned = await prisma.jobRun.updateMany({
+    where: { jobName, status: "RUNNING", startedAt: { lt: new Date(now.getTime() - ABANDONED_JOB_RUN_MS) } },
+    data: { status: "FAILED", finishedAt: now, errorMessage: ABANDONED_JOB_RUN_MESSAGE },
+  });
+  if (abandoned.count > 0) logger.warn("job.abandoned_run_recovered", { jobName, recoveredCount: abandoned.count });
+
   let run: { id: string };
   try {
     run = await prisma.jobRun.create({ data: { jobName, status: "RUNNING" } });

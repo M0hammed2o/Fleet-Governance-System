@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
+import { logger } from "@/lib/observability/logger";
 import { getDefaultStorageResolver } from "@/lib/repositories/media-asset-repository";
 import { requirePermission } from "@/lib/auth/authorize";
 import { assertStorageKeyInTenant, isStorageKeyInTenant, objectKeysOf, type StorageProviderResolver } from "@/lib/storage/provider-registry";
@@ -539,6 +540,8 @@ export async function completeDeletionRequest(
       entityId: request.id,
       afterValue: { failedCount: failedAssetIds.length, failedAssetIds, deletedAssetIds: manifest.map((m) => m.mediaAssetId) },
     });
+    // Structured log for alerting (CloudWatch metric filter on this event); ids only, no provider error text.
+    logger.error("retention.deletion_incomplete", { tenantId, deletionRequestId: request.id, failedCount: failedAssetIds.length });
     throw new DeletionIncompleteError(failedAssetIds.length);
   }
 
