@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Prepared | 2026-09-14, against commit `5ae718e`; migration counts updated for `20260914200000_tenant_platform_links` (47 migrations). Reviewed at `65f0a6f`: release gate corrected to two consecutive passes (§4), first-environment bootstrap gap added (§4.1), configuration inventory gaps added (§3.6), pilot job schedule aligned with the deletion and false-success controls (§8). Open items: `PILOT_READINESS_MISMATCH_REGISTER.md`. |
+| Prepared | 2026-09-14, against commit `5ae718e`; migration counts updated for `20260914200000_tenant_platform_links` (47 migrations). Reviewed at `65f0a6f`: release gate corrected to two consecutive passes (§4), first-environment bootstrap gap added (§4.1), configuration inventory gaps added (§3.6), pilot job schedule aligned with the deletion and false-success controls (§8). Updated 2026-09-15: §3.6 resolved (R-15), §4.1 bootstrap/import path defined (R-14), §10 blocked items refreshed. Open items: `PILOT_READINESS_MISMATCH_REGISTER.md`. |
 | Audience | The GenBridge operator who performs the pilot release, and the approver |
 | Status | **Procedure only. Nothing in this document has been executed.** No account, resource, DNS record, secret or deployment was created while writing it. |
 | Authority | This runbook authorises nothing. Every production action needs explicit approval in the change record: target, blast radius, rollback and verified backup. |
@@ -74,16 +74,16 @@ Names are in `.env.example`. Values live only in the secret manager. Run `APP_EN
 
 Run the read-only check from `PILOT_CONFIGURATION_DEFAULTS.md` §11 (M6) on the pilot database. Expected: settings row at R3,999 base, 5 users, R129/vehicle, R79/extra user; no `TenantPricingAgreement` on the pilot tenant unless one was deliberately negotiated.
 
-### 3.6 Configuration inventory gaps (Verified at `65f0a6f`)
+### 3.6 Configuration inventory gaps (found at `65f0a6f`; resolved 2026-09-15, register R-15)
 
-Variables read by application code but missing from the documented sources. Update `.env.example` and root `CONFIGURATION_AND_SECRETS_INVENTORY.md` (names and classification only, never values) before staging.
+**Resolved:** every variable below, plus the remaining host/operator-only variables, is now named in `.env.example` and/or root `CONFIGURATION_AND_SECRETS_INVENTORY.md`. A rerun of the code scan found no variable missing from both. The table is kept as the record of what was found. Note the production-relevant rule it surfaced: **`MOBILE_PASSWORD_AUTH_ENABLED` must be `true` for mobile sign-in in production.**
 
 | Variable | In `.env.example` | In inventory | Pilot rule |
 |---|---|---|---|
 | `BACKUP_MANIFEST_ENCRYPTION_KEY` | No | No | Secret; required before any real backup delivery |
 | `BACKUP_DESTINATION_PROVIDER` | No | No | Leave unset (no-op) |
-| `DOCUMENT_EXPIRY_NOTIFICATION_PROVIDER` | No | No | Leave unset; its no-op reports false delivery (register R-10) |
-| `WHATSAPP_NOTIFICATION_PROVIDER` | No | No | Leave unset (register R-11) |
+| `DOCUMENT_EXPIRY_NOTIFICATION_PROVIDER` | No (added 2026-09-15) | No (added 2026-09-15) | Leave unset; no-op records not sent since `083992c` (R-10) |
+| `WHATSAPP_NOTIFICATION_PROVIDER` | No (added 2026-09-15) | No (added 2026-09-15) | Leave unset (R-11) |
 | `DOCUMENT_INTELLIGENCE_PROVIDER` | No | No | Synthetic only; confirm value with engineering |
 | `PILOT_MODE` | No | No | Changes mobile/facial behaviour; confirm intended value with engineering |
 | `MOBILE_PASSWORD_AUTH_ENABLED` | No | No | Confirm the pilot decision |
@@ -116,8 +116,8 @@ Run in order. Stop at the first failure and go to §7.
 | # | Rule | Status |
 |---|---|---|
 | B1 | **Never** run `npm run seed`, `npm run pilot:seed`, `scripts/provision-live-demo.ts`, or enable `DEMO_SELF_SERVICE_ENABLED` against the pilot database. The demo seed creates fictional tenants and users with a shared development password. | Rule |
-| B2 | Create the first Platform Administrator and the Customer #1 tenant | **Blocked:** no production bootstrap script exists in the repository (Verified: `scripts/` has demo/pilot seeders only). Engineering must provide a reviewed, audited one-off procedure: single named administrator, no shared or default password, audit entry. |
-| B3 | Import Customer #1 master data (sites, gates, vehicles, drivers, users) | **Blocked:** the pilot import/seed commands accept only named loopback dev/test databases (root `CONFIGURATION_AND_SECRETS_INVENTORY.md`). A reviewed production import path is required. Keep `npm run pilot:import:dry` output as evidence first. |
+| B2 | Create the first Platform Administrator and the Customer #1 tenant | Follow `PILOT_BOOTSTRAP_AND_IMPORT.md` §1–§3: `scripts/bootstrap-platform-admin.ts` (dry run first; invitation link, no password), then tenant create in `/platform/tenants`, then the provisioning API with the temporary-password control. **Script and tests not yet executed** (register R-14); run `npx vitest run tests/platform-bootstrap.test.ts` and a staging dry run first. |
+| B3 | Import Customer #1 master data | Use the in-app **Admin → Import** (preview/commit, tenant-scoped, audited) in the order in `PILOT_BOOTSTRAP_AND_IMPORT.md` §5, and invite users one by one (§4). The loopback-only pilot seeder and its CSV templates are **not** the production path; their headers differ. Documents, operating hours and geofences are configured in the product. |
 
 ## 5. Migrations
 
@@ -174,8 +174,8 @@ From `JOB_MANIFEST.md`. Every job is `POST` with the scheduler token.
 | `retention.expireExportLinks` | Hourly | Yes |
 | `retention.completeDueDeletions` | Daily | **No** during the pilot: deletion does not check backup success (register R-07; `BACKUP_RETENTION_RUNBOOK.md` §6.3). Corrected from "Yes" on 2026-09-14. When enabled after the pilot, it also retries incomplete deletions (§6.2). |
 | `retention.generateNotifications` | Daily | Optional (creates records only) |
-| `retention.deliverNotifications` | Hourly | **No** until register R-12 is fixed: its no-op provider marks notifications delivered although nothing is sent. Corrected from "Yes" on 2026-09-14. |
-| `documentExpiry.generateNotifications` / `deliverNotifications` | Daily / hourly | **No** until register R-10 is fixed (no-op provider reports delivery). Expiry warnings still show in-app from the document data itself. |
+| `retention.deliverNotifications` | Hourly | **No** for the pilot: no delivery provider exists. Since `083992c` (R-12, pending independent verification) the no-op records these as FAILED, never delivered, so scheduling it is safe but adds only failed rows. |
+| `documentExpiry.generateNotifications` / `deliverNotifications` | Daily / hourly | **No** for the pilot: no provider exists. Since `083992c` (R-10, pending independent verification) records become FAILED, never SENT. Expiry warnings still show in-app from the document data itself. |
 | `whatsapp.generateNotifications` / `deliverNotifications` | — | No — no WhatsApp provider (register R-11) |
 | `supportAccess.expireDueSessions` | Every 5–15 min | Yes (defence in depth) |
 | `storage.recalculateUsageSummaries` | Daily | Yes |
@@ -197,6 +197,7 @@ Each media record stores the provider that holds it, but reads do **not** route 
 | D1–D5 | Founder decisions |
 | Object storage verified on a hosted bucket | No R2 or AWS credentials exist; the S3 provider is tested only against an in-memory S3 emulator |
 | Monitoring and scheduler | Vendor not chosen |
-| First Platform Administrator and Customer #1 tenant creation (§4.1 B2) | No production bootstrap procedure in the repository |
-| Customer #1 master-data import into a hosted database (§4.1 B3) | Import tooling restricted to loopback dev/test databases |
-| Must-fix register items (R-10, R-11, R-12) | Code fixes plus targeted tests, then the two consecutive release-gate passes |
+| First Platform Administrator bootstrap (§4.1 B2) | Procedure and script exist (2026-09-15); blocked only on running `tests/platform-bootstrap.test.ts` (Docker and RAM) and a staging dry run |
+| Customer #1 master-data import (§4.1 B3) | Not blocked: in-app Admin → Import |
+| Password change/reset (register R-24) | Not built; interim control in `PILOT_BOOTSTRAP_AND_IMPORT.md` §3 |
+| Independent verification of the 2026-09-15 fixes (R-08–R-12, R-17–R-20) and R-14 tests | Targeted test runs, then two consecutive release-gate passes on the final commit (Docker and RAM) |
