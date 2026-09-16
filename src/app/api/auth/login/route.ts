@@ -60,6 +60,17 @@ export async function POST(request: Request) {
     entityId: user.id,
   });
 
+  // R-24: a temporary credential authenticates, but the client must go straight to the
+  // change-password flow; every other API route refuses the session until that completes.
+  const credential = await prisma.user.findUnique({ where: { id: user.id }, select: { mustChangePassword: true } });
+  if (credential?.mustChangePassword) {
+    return NextResponse.json({ ok: true, passwordChangeRequired: true, onboardingRequired: false });
+  }
+
   const onboarding = await prisma.tenantOnboarding.findUnique({ where: { tenantId: user.tenantId }, select: { completedAt: true } });
-  return NextResponse.json({ ok: true, onboardingRequired: Boolean(onboarding && !onboarding.completedAt) });
+  return NextResponse.json({
+    ok: true,
+    passwordChangeRequired: false,
+    onboardingRequired: Boolean(onboarding && !onboarding.completedAt),
+  });
 }

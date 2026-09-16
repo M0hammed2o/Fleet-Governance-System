@@ -23,6 +23,8 @@ type AttentionItem = { label: string; detail: string; href: string; severity: "c
 export default async function DashboardPage() {
   const session = await getSession();
   if (!session) redirect("/login");
+  // R-24: an account still holding a temporary credential may only change its password.
+  if (session.mustChangePassword) redirect("/change-password");
   const [canViewDrivers, canViewVehicles, canViewPlatform, canViewExternalPortal] = await Promise.all([
     hasPermission(session, "driver", "VIEW"), hasPermission(session, "vehicle", "VIEW"),
     hasPermission(session, "platformTenant", "CONFIGURE"), hasPermission(session, "externalAuditorPortal", "VIEW"),

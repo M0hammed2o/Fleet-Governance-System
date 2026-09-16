@@ -63,6 +63,13 @@ export interface AuthenticatedSession {
   roleName: string;
   userStatus: string;
   tenantStatus: string;
+  /**
+   * R-24: true while the account still holds a temporary credential (provisioning or administrator
+   * reset). Optional so the many test fixtures that build a session literal stay valid; absent is
+   * treated exactly like false, and only getSession()/getSessionFromToken() ever set it from the
+   * database, so a caller cannot accidentally bypass the block by omitting it.
+   */
+  mustChangePassword?: boolean;
 }
 
 export interface SessionRecordForValidation {
@@ -74,6 +81,7 @@ export interface SessionRecordForValidation {
   user: {
     roleId: string;
     status: string;
+    mustChangePassword?: boolean;
     role: { name: string };
     tenant: { status: string };
   };
@@ -115,6 +123,7 @@ export function evaluateSession(
       roleName: record.user.role.name,
       userStatus: record.user.status,
       tenantStatus: record.user.tenant.status,
+      mustChangePassword: record.user.mustChangePassword === true,
     },
   };
 }
@@ -196,4 +205,17 @@ export async function revokeAllSessionsForUser(userId: string): Promise<void> {
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+}
+
+/**
+ * Revokes every active session for a user except one — used when a user changes their own password
+ * and stays signed in on the device they changed it from. Any other device, including one holding a
+ * stolen token, is signed out.
+ */
+export async function revokeOtherSessionsForUser(userId: string, keepSessionId: string): Promise<number> {
+  const result = await prisma.session.updateMany({
+    where: { userId, revokedAt: null, id: { not: keepSessionId } },
+    data: { revokedAt: new Date() },
+  });
+  return result.count;
 }

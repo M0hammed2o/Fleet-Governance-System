@@ -6,6 +6,21 @@ import type { PermissionResource, PermissionAction } from "@/lib/auth/permission
 import { logger } from "@/lib/observability/logger";
 import { gateDutyApprovalError } from "@/lib/auth/gate-duty";
 
+/**
+ * R-24: an account holding a temporary credential may authenticate, but may not do anything else
+ * until the password is changed. Routes that are part of completing that flow (change password,
+ * logout) use requireApiSessionAllowingPasswordChange() instead.
+ */
+export const PASSWORD_CHANGE_REQUIRED_MESSAGE =
+  "Your temporary password must be changed before you can continue.";
+
+export class PasswordChangeRequiredError extends Error {
+  constructor() {
+    super(PASSWORD_CHANGE_REQUIRED_MESSAGE);
+    this.name = "PasswordChangeRequiredError";
+  }
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -21,6 +36,7 @@ export async function requireApiPermission(
 ): Promise<AuthenticatedSession> {
   const session = await getSession();
   if (!session) throw new ApiError(401, "Not authenticated");
+  if (session.mustChangePassword) throw new PasswordChangeRequiredError();
   const allowed = await hasPermission(session, resource, action);
   if (!allowed) throw new ApiError(403, "Forbidden");
   if (resource === "gateEvent" && action !== "VIEW") {
@@ -34,6 +50,18 @@ export async function requireApiPermission(
 export async function requireApiSession(): Promise<AuthenticatedSession> {
   const session = await getSession();
   if (!session) throw new ApiError(401, "Not authenticated");
+  if (session.mustChangePassword) throw new PasswordChangeRequiredError();
+  return session;
+}
+
+/**
+ * Authentication only, WITHOUT the R-24 forced-change block — for the two routes that exist to
+ * complete that flow (change password, logout). Never use this for anything that reads or writes
+ * tenant data.
+ */
+export async function requireApiSessionAllowingPasswordChange(): Promise<AuthenticatedSession> {
+  const session = await getSession();
+  if (!session) throw new ApiError(401, "Not authenticated");
   return session;
 }
 
@@ -44,6 +72,9 @@ export async function requireApiSession(): Promise<AuthenticatedSession> {
  * handlers — every route's try/catch should end with `return apiErrorResponse(err)`.
  */
 export function apiErrorResponse(err: unknown): NextResponse {
+  if (err instanceof PasswordChangeRequiredError) {
+    return NextResponse.json({ error: err.message, code: "PASSWORD_CHANGE_REQUIRED" }, { status: 403 });
+  }
   if (err instanceof ApiError) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }

@@ -279,6 +279,13 @@ model User {
   mfaEnabled Boolean @default(false)
   mfaSecret  String?
 
+  // R-24 password lifecycle. `mustChangePassword` is an explicit state, never inferred from
+  // timestamps: provisioning and administrator resets hand out a temporary credential and set it
+  // true, and the API guards refuse every normal operation until the user changes the password.
+  // `passwordChangedAt` is evidence for audits, not an enforcement input.
+  mustChangePassword Boolean   @default(false)
+  passwordChangedAt  DateTime?
+
   roleId String
   role   Role   @relation(fields: [roleId], references: [id])
 

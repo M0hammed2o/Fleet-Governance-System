@@ -27,7 +27,8 @@ export default function LoginPage() {
         setError(data.error ?? "Login failed");
         return;
       }
-      router.push(data.onboardingRequired ? "/onboarding" : "/dashboard");
+      // R-24: a temporary credential can only reach the change-password screen.
+      router.push(data.passwordChangeRequired ? "/change-password" : data.onboardingRequired ? "/onboarding" : "/dashboard");
       router.refresh();
     } catch {
       setError("Could not reach the server. Please try again.");

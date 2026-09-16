@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requirePermission } from "@/lib/auth/authorize";
 import { recordAudit } from "@/lib/audit/record-audit";
 import { hashPassword } from "@/lib/auth/password";
+import { generateTemporaryPassword } from "@/lib/auth/temporary-password";
 import { permissionKey } from "@/lib/auth/permissions";
 import { TENANT_ROLE_DEFINITIONS } from "@/lib/auth/tenant-role-definitions";
 import type { AuthenticatedSession } from "@/lib/auth/session";
@@ -89,6 +90,9 @@ export async function provisionTenantDefaultRolesAndFirstAdmin(
       name: admin.name,
       passwordHash,
       status: "ACTIVE",
+      // R-24: the credential handed back is temporary; the administrator cannot use the product
+      // until they replace it at first sign-in.
+      mustChangePassword: true,
     },
   });
 
@@ -102,13 +106,4 @@ export async function provisionTenantDefaultRolesAndFirstAdmin(
   });
 
   return { adminUserId: user.id, temporaryPassword, rolesCreated };
-}
-
-function generateTemporaryPassword(): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
-  const bytes = new Uint8Array(20);
-  crypto.getRandomValues(bytes);
-  let out = "";
-  for (const b of bytes) out += alphabet[b % alphabet.length];
-  return out;
 }

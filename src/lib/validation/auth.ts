@@ -35,6 +35,17 @@ export const acceptInvitationSchema = z.object({
 });
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: invitePasswordSchema,
+});
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const adminResetPasswordSchema = z.object({
+  reason: z.string().trim().min(1, "A reason is required").max(500),
+});
+export type AdminResetPasswordInput = z.infer<typeof adminResetPasswordSchema>;
+
 export const createTenantSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(200),
   slug: z

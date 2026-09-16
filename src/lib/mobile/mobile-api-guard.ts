@@ -9,7 +9,7 @@ import type {
   PermissionAction,
   PermissionResource,
 } from "@/lib/auth/permissions";
-import { ApiError } from "@/lib/auth/api-guard";
+import { ApiError, PASSWORD_CHANGE_REQUIRED_MESSAGE } from "@/lib/auth/api-guard";
 import { logger } from "@/lib/observability/logger";
 import { gateDutyApprovalError } from "@/lib/auth/gate-duty";
 
@@ -28,6 +28,8 @@ export async function requireMobilePermission(
   action: PermissionAction,
 ) {
   const session = await requireMobileSession(request);
+  // R-24: a temporary credential authenticates but does nothing else, on mobile too.
+  if (session.mustChangePassword) throw new ApiError(403, PASSWORD_CHANGE_REQUIRED_MESSAGE);
   if (!(await hasPermission(session, resource, action)))
     throw new ApiError(403, "This action is not permitted.");
   if (resource === "gateEvent" && action !== "VIEW") {

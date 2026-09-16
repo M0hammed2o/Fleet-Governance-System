@@ -32,7 +32,9 @@ export async function POST(request: Request) {
 
   await prisma.user.update({
     where: { id: invitation.userId },
-    data: { passwordHash, status: "ACTIVE" },
+    // R-24: the user has just chosen this password themselves, so any forced-change state (e.g. an
+    // administrator reset issued before the invitation was accepted) is satisfied and cleared.
+    data: { passwordHash, status: "ACTIVE", mustChangePassword: false, passwordChangedAt: new Date() },
   });
   await markInvitationAccepted(invitation.invitationId);
 
