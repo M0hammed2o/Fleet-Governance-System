@@ -24,7 +24,19 @@ function isolatedSlug() {
 
 afterEach(async () => {
   for (const slug of slugs.splice(0)) {
-    await prisma.tenant.deleteMany({ where: { slug } });
+    // audit_logs is append-only (a DB trigger refuses DELETE), and deleting a tenant cascades into
+    // it. Same teardown the shared fixtures use: drop the audit rows with replication role
+    // `replica` inside one transaction, then delete the tenant.
+    const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
+    if (!tenant) continue;
+    await prisma
+      .$transaction(async (tx) => {
+        await tx.$executeRawUnsafe("SET LOCAL session_replication_role = replica");
+        await tx.auditLog.deleteMany({ where: { tenantId: tenant.id } });
+        await tx.$executeRawUnsafe("SET LOCAL session_replication_role = origin");
+        await tx.tenant.delete({ where: { id: tenant.id } });
+      })
+      .catch(() => {});
   }
 });
 

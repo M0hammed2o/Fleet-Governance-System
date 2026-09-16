@@ -74,6 +74,9 @@ describe("evaluateSession (pure decision logic)", () => {
         roleName: "Test Role",
         userStatus: "ACTIVE",
         tenantStatus: "ACTIVE",
+        // R-24: the forced-change state is carried explicitly on every session, false unless the
+        // account holds a temporary credential.
+        mustChangePassword: false,
       },
     });
   });
