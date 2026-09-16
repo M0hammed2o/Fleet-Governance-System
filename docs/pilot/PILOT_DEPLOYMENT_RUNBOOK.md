@@ -70,6 +70,16 @@ Names are in `.env.example`. Values live only in the secret manager. Run `APP_EN
 
 `DEPLOYMENT_TARGET`, `BACKUP_STRATEGY`, `BACKUP_LAST_RESTORE_TEST_AT`, `INFORMATION_OFFICER_CONFIRMED`, `PAIA_MANUAL_CONFIRMED`, `PILOT_APPROVED`, `PILOT_SUPPORT_OWNER`. These are statements made by people, not credentials. Set them only when the fact is true and recorded.
 
+### 3.4a First credentials (R-24)
+
+| Step | Action |
+|---|---|
+| First Platform Administrator | `scripts/bootstrap-platform-admin.ts` with `--confirm-database` and `--confirm-host`. It creates an **invitation**, not a password; the administrator sets their own password through `/accept-invitation`. |
+| Pilot tenant administrator | `POST /api/platform/tenants/<id>/provision` returns a **one-time temporary password**. Hand it over in person or on a trusted channel. |
+| First sign-in | The account can do nothing until it rotates that password on `/change-password`; every other API call returns `403 PASSWORD_CHANGE_REQUIRED`. |
+| Lost credential | `POST /api/admin/users/<id>/reset-password` (`user:CONFIGURE`, own tenant, reason required): new one-time password, forced change, all that user's sessions revoked, audited. |
+| Not available | Self-service forgot-password (needs an email provider). Plan for an administrator to be reachable during the pilot. |
+
 ### 3.5 Pricing check before the first invoice
 
 Run the read-only check from `PILOT_CONFIGURATION_DEFAULTS.md` §11 (M6) on the pilot database. Expected: settings row at R3,999 base, 5 users, R129/vehicle, R79/extra user; no `TenantPricingAgreement` on the pilot tenant unless one was deliberately negotiated.

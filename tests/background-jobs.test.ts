@@ -88,20 +88,36 @@ describe("scheduler safety: abandoned RUNNING rows (2026-09-15)", () => {
     expect(await prisma.jobRun.count({ where: { jobName, status: "RUNNING" } })).toBe(1);
   });
 
-  it("two schedulers firing together after an abandoned run start exactly one new run", async () => {
+  // The guarantee is that two runs never OVERLAP, so the second scheduler is held until the first
+  // is provably still inside its job function. (A plain Promise.allSettled of two quick jobs is
+  // timing-dependent: on a loaded machine the first can finish before the second even starts, and
+  // then two sequential runs are correct behaviour, not a violation.)
+  it("a second scheduler firing while a recovered run is still executing is refused", async () => {
     const jobName = `test.race.${crypto.randomUUID()}`;
     await prisma.jobRun.create({ data: { jobName, status: "RUNNING", startedAt: new Date(Date.now() - ABANDONED_JOB_RUN_MS - 60_000) } });
+
     let executions = 0;
-    const slow = async () => {
+    let firstIsRunning!: () => void;
+    const started = new Promise<void>((resolve) => { firstIsRunning = resolve; });
+    let releaseFirst!: () => void;
+    const held = new Promise<void>((resolve) => { releaseFirst = resolve; });
+
+    const first = runJob(jobName, async () => {
       executions += 1;
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      firstIsRunning();
+      await held;
       return { ok: true };
-    };
-    const results = await Promise.allSettled([runJob(jobName, slow), runJob(jobName, slow)]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const rejected = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-    expect(rejected?.reason).toBeInstanceOf(JobAlreadyRunningError);
+    });
+
+    await started;
+    // While the first run holds the lock, a second invocation must be refused outright.
+    await expect(runJob(jobName, async () => { executions += 1; return { ok: true }; })).rejects.toBeInstanceOf(JobAlreadyRunningError);
+
+    releaseFirst();
+    await expect(first).resolves.toEqual({ ok: true });
     expect(executions).toBe(1);
+    expect(await prisma.jobRun.count({ where: { jobName, status: "RUNNING" } })).toBe(0);
+    expect(await prisma.jobRun.count({ where: { jobName, status: "SUCCEEDED" } })).toBe(1);
   });
 });
 

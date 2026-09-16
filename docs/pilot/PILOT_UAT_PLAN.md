@@ -128,6 +128,11 @@ Preconditions: pilot Android devices enrolled, app installed per root `MOBILE_RE
 | X-10 | Through the API, request a download link for X-09's export as a second tenant's user, and as a user without retention export permission | Not found (other tenant) / forbidden (no permission); no link issued | API responses | ☐P ☐F | | | | |
 | X-11 | Through the API (`POST /api/retention/export-requests/:id/revoke` with a reason), revoke X-09's export, then request a download link | Revocation recorded in the audit log; no new link can be issued (HTTP 410, "no longer available") | API responses + audit entry | ☐P ☐F | | | | |
 | X-12 | Upload a video file larger than 200 MB (web or mobile) | Rejected with a size message (HTTP 413) before upload processing; the gate workflow is otherwise unaffected | Screenshot | ☐P ☐F | | | | |
+| X-13 | Provision a test tenant administrator (or have one reset by an administrator), then sign in with the temporary password | Sign-in succeeds but lands on "Choose a new password"; opening any other page returns to it; no data is reachable | Screenshots | ☐P ☐F | | | | |
+| X-14 | Complete the change, then try the old temporary password in a new private window | The new password works; the temporary one is rejected | Screenshots | ☐P ☐F | | | | |
+| X-15 | Sign in as the same user on a second device, then change the password on the first | The second device is signed out on its next action; the device that made the change stays signed in | Screenshots | ☐P ☐F | | | | |
+| X-16 | Administrator resets another user's password with a reason, while that user is signed in | The user is signed out immediately; the new temporary password forces a change at next sign-in; the audit log shows `password.admin_reset` with the reason and no password value | Screenshots + audit entry | ☐P ☐F | | | | |
+| X-17 | A user without user-management permission, and a user from another tenant, attempt the same reset | Refused (forbidden / not found); the target's password is unchanged | Screenshots | ☐P ☐F | | | | |
 
 ## 7. Defect log summary (fill during execution)
 

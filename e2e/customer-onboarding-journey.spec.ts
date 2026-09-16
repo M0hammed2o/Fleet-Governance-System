@@ -103,6 +103,8 @@ test.describe.serial("customer onboarding journey — a fresh tenant's full V1 l
     const { tenant } = await tenantRes.json();
 
     const adminEmail = `admin@${slug}.example.test`;
+    // The password the administrator chooses when rotating the temporary one (R-24).
+    const adminPassword = `Journey-Admin-9${suffix}`; // policy: >=10 chars, upper, lower and a digit
     const provisionRes = await platformAdminPage.request.post(`/api/platform/tenants/${tenant.id}/provision`, {
       data: { email: adminEmail, name: "Journey Company Administrator" },
     });
@@ -121,7 +123,23 @@ test.describe.serial("customer onboarding journey — a fresh tenant's full V1 l
     await adminPage.getByLabel("Email").fill(adminEmail);
     await adminPage.getByLabel("Password").fill(temporaryPassword);
     await adminPage.getByRole("button", { name: /sign in/i }).click();
+
+    // --- R-24: the provisioning credential is temporary. The first login lands on the forced
+    // change screen, no other page is reachable until it is completed, and the temporary password
+    // stops working afterwards.
+    await adminPage.waitForURL("**/change-password", { timeout: 45_000 });
+    await adminPage.goto("/admin/users");
+    await expect(adminPage).toHaveURL(/\/change-password/);
+    await adminPage.getByLabel("Current password").fill(temporaryPassword);
+    await adminPage.getByLabel("New password", { exact: true }).fill(adminPassword);
+    await adminPage.getByLabel("Confirm new password").fill(adminPassword);
+    await adminPage.getByRole("button", { name: /change password/i }).click();
     await adminPage.waitForURL(/\/(onboarding|dashboard)/, { timeout: 45_000 });
+
+    const staleLogin = await adminPage.request.post("/api/auth/login", {
+      data: { tenantSlug: slug, email: adminEmail, password: temporaryPassword },
+    });
+    expect(staleLogin.status()).toBe(401);
     await adminPage.goto("/onboarding");
     await expect(adminPage.getByRole("heading", { name: "Set up your company" })).toBeVisible();
 

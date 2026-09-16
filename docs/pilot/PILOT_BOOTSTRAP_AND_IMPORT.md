@@ -56,12 +56,29 @@ Platform Administrator → `/platform/tenants` → create tenant (name, slug). R
 
 There is **no UI control** for this endpoint (register R-25). Call it from the Platform Administrator's own signed-in browser session: the browser console on the application origin, with `fetch(...)` and the same-origin session cookie. Never copy a session cookie into another tool.
 
-**Control for the temporary password (register R-24):** V1 has no password change or reset. A provisioned password is permanent and known to the operator who received it. Therefore, immediately after first sign-in:
+**Temporary password handling (register R-24, fixed 2026-09-16):** the provisioned Company
+Administrator account is created with `mustChangePassword = true`. That credential authenticates and
+nothing else: every other API call is refused with `403 PASSWORD_CHANGE_REQUIRED` until the person
+sets their own password on `/change-password`. The temporary password stops working at that moment,
+and all other sessions for the account are signed out.
 
-1. The provisioned Company Administrator invites a **second** Company Administrator account for the customer's named owner: Admin → Users → invite, using a different email address.
-2. That person accepts the invitation and sets their own password.
-3. They suspend the provisioned account (Admin → Users). Suspended users cannot sign in and are not billed.
-4. Record both audit entries.
+Hand the temporary password over in person or on a channel the customer trusts. Never email or
+message it: no email or WhatsApp provider is connected, so nothing sends it for you.
+
+The earlier workaround (invite a second administrator and suspend the provisioned one) is no longer
+required. Suspending the provisioning account is still reasonable hygiene if the operator who
+received the credential should not retain access.
+
+**If a password is lost or a credential is exposed:** a user with `user:CONFIGURE` calls
+`POST /api/admin/users/<userId>/reset-password` with `{ "reason": "..." }` in their own tenant. It
+returns a new one-time temporary password, forces a change at next sign-in, signs out every session
+that user had, and writes a `password.admin_reset` audit entry with the reason. There is **no
+self-service forgot-password flow** (it needs an email provider); the administrator reset is the
+pilot's recovery path.
+
+**Password policy** (the existing invitation policy, now applied to every change): at least 10
+characters, with an uppercase letter, a lowercase letter and a number; the new password may not be
+the current one. Failed attempts feed the same rate limiter as failed logins.
 
 ## 4. Users (existing, UI; one invitation per user)
 

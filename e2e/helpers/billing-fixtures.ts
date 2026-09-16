@@ -14,6 +14,35 @@ import { expect, type Browser, type BrowserContext, type Page } from "@playwrigh
 const DEV_PASSWORD = "GateFleet!Dev1";
 export const PLATFORM_TENANT_SLUG = "platform";
 
+/**
+ * R-24: an account provisioned with a temporary password must rotate it before it can do anything.
+ * Signs in through the real UI, completes the forced change on /change-password, and returns the
+ * session sitting on the dashboard with `newPassword` in force.
+ */
+export async function loginAndRotateTemporaryPassword(
+  browser: Browser,
+  tenantSlug: string,
+  email: string,
+  temporaryPassword: string,
+  newPassword: string,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/login");
+  await page.getByLabel("Company").fill(tenantSlug);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(temporaryPassword);
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await page.waitForURL("**/change-password", { timeout: 45_000 });
+
+  await page.getByLabel("Current password").fill(temporaryPassword);
+  await page.getByLabel("New password", { exact: true }).fill(newPassword);
+  await page.getByLabel("Confirm new password").fill(newPassword);
+  await page.getByRole("button", { name: /change password/i }).click();
+  await page.waitForURL(/\/(dashboard|onboarding)/, { timeout: 45_000 });
+  return { context, page };
+}
+
 export async function loginNewContext(
   browser: Browser,
   tenantSlug: string,
@@ -98,7 +127,9 @@ export async function provisionFreshBillingTenant(
   expect(provisionRes.ok()).toBe(true);
   const { temporaryPassword } = await provisionRes.json();
 
-  const admin = await loginNewContext(browser, slug, adminEmail, undefined, temporaryPassword);
+  // R-24: the provisioned administrator holds a temporary credential and must rotate it before any
+  // other API call is permitted, so the fixture completes that flow first.
+  const admin = await loginAndRotateTemporaryPassword(browser, slug, adminEmail, temporaryPassword, password);
 
   const rolesRes = await admin.page.request.get("/api/admin/roles");
   expect(rolesRes.ok()).toBe(true);
