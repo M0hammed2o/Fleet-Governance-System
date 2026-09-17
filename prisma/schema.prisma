@@ -3476,11 +3476,13 @@ model PlatformBillingSettings {
   currency                       String  @default("ZAR")
   defaultPaymentTermsDays        Int     @default(30)
   defaultGracePeriodDays         Int     @default(14)
-  // Current public-launch defaults (Phase 10 mandate): R3,999 base,
-  // R129/active vehicle. Configurable via the platform billing settings
-  // API/UI — these are the fallback only, never hardcoded in invoice logic.
+  // Current public-launch defaults (founder decision 2026-09-17): R3,999
+  // base, R199/active vehicle — up from R129, which was the pre-pilot
+  // figure. Configurable via the platform billing settings API/UI — these
+  // are the fallback only, never hardcoded in invoice logic, and changing
+  // them never rewrites an issued invoice or a signed pricing agreement.
   defaultBaseFeeMinorUnits       Int     @default(399900)
-  defaultPerVehicleFeeMinorUnits Int     @default(12900)
+  defaultPerVehicleFeeMinorUnits Int     @default(19900)
 
   // Phase 10 — user seats and fair-use metering allowances. All
   // configurable (never hardcoded in application logic), all with a
@@ -3488,7 +3490,9 @@ model PlatformBillingSettings {
   // beyond what a tenant already has, no fair-use ceiling change) for any
   // tenant billed before these existed.
   defaultIncludedUsers            Int   @default(5)
-  defaultPerUserFeeMinorUnits     Int   @default(7900)
+  // R99 per billable user above the 5 included (founder decision 2026-09-17,
+  // up from R79).
+  defaultPerUserFeeMinorUnits     Int   @default(9900)
   defaultIncludedStorageBytes     Float @default(26843545600)
   defaultIncludedTransferBytes    Float @default(107374182400)
   defaultIncludedOcrPages         Int   @default(500)

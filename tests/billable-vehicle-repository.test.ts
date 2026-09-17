@@ -46,18 +46,18 @@ describe("Phase 10 (P10D): billable-vehicle snapshot", () => {
     // test's own pricing explicitly rather than trust whatever the global
     // PlatformBillingSettings default currently resolves to.
     await createPlatformPricingVersion(session, {
-      baseFeeMinorUnits: 399_900, perVehicleFeeMinorUnits: 12_900,
+      baseFeeMinorUnits: 399_900, perVehicleFeeMinorUnits: 19_900,
       effectiveFrom: new Date(REFERENCE_MONTH.getTime() - 24 * 60 * 60 * 1000),
     });
 
     const snapshot = await generateBillableVehicleSnapshot(tenant.id, REFERENCE_MONTH, null);
     expect(snapshot.vehicleCount).toBe(15);
     expect(snapshot.vehicleIds).toHaveLength(15);
-    // Current public launch defaults: R3,999 base / R129 per vehicle -> R5,934 subtotal before VAT.
+    // Current commercial model (2026-09-17): R3,999 base / R199 per vehicle -> R6,984 before VAT.
     expect(snapshot.baseFeeMinorUnitsApplied).toBe(399_900);
-    expect(snapshot.perVehicleFeeMinorUnitsApplied).toBe(12_900);
+    expect(snapshot.perVehicleFeeMinorUnitsApplied).toBe(19_900);
     const fees = calculateBillableFees({ baseFeeMinorUnits: snapshot.baseFeeMinorUnitsApplied, perVehicleFeeMinorUnits: snapshot.perVehicleFeeMinorUnitsApplied, vehicleCount: snapshot.vehicleCount });
-    expect(fees.subtotalMinorUnits).toBe(593_400);
+    expect(fees.subtotalMinorUnits).toBe(698_400);
   });
 
   it("a larger fleet (40 vehicles) is counted exactly", async () => {

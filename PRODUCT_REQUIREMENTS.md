@@ -166,15 +166,18 @@ Provider-neutral, following the exact `FacialVerificationProvider`/`StorageProvi
 
 ## P10 — Subscriptions, billing and invoicing (Phase 10)
 Full detail in `BILLING_AND_SUBSCRIPTIONS.md`; approved commercial model: configurable monthly base fee
-(default R3,999, 5 users included) + configurable fee per active vehicle (default R129) + fee per additional
-user (default R79), ZAR, excl. VAT unless configured. (Superseded the original R1,999/R299 defaults;
-founder-confirmed 2026-09-14.)
+(default R3,999, 5 users included) + configurable fee per active vehicle (default R199) + fee per additional
+billable user (default R99), ZAR, excl. VAT unless configured. Founder-confirmed 2026-09-17, superseding
+the R129/R79 vehicle and user fees (which had themselves superseded the original R1,999/R299 defaults).
+Worked example: 25 vehicles + 8 users = R3,999 + (25 x R199) + (3 x R99) = R9,271/month before VAT.
+Tracker hardware, tracker subscriptions and tracker API data access are the customer's own cost, paid
+directly to their tracking provider, and are never re-billed through this platform.
 | ID | Requirement | Acceptance criteria | Status | Implementation |
 |---|---|---|---|---|
 | P10A | Tenant-safe billing data model | Integer minor-currency-unit amounts; append-only versioned pricing | done | migration `20260727200000_phase10_billing_and_subscriptions`; DATA_MODEL.md "Phase 10 entities" |
 | P10B | Platform-admin billing configuration | Legal identity, VAT config, invoice numbering, defaults; audited; not editable by ordinary client users | done | `platform-billing-repository.ts`; `/platform/billing/settings` |
 | P10C | Tenant billing profile | Registration/VAT/contacts/terms; tenant-scoped, permission-controlled | done | `tenant-billing-repository.ts`; `/admin/billing`, `/api/billing/profile` |
-| P10D | Billable vehicle calculation | Deterministic snapshot; exact worked example (15 vehicles -> R5,934 before VAT at R3,999 + R129) | done | `billable-vehicle-repository.ts`; `tests/billable-vehicle-repository.test.ts` |
+| P10D | Billable vehicle calculation | Deterministic snapshot; exact worked example (15 vehicles -> R6,984 before VAT at R3,999 + R199) | done | `billable-vehicle-repository.ts`; `tests/billable-vehicle-repository.test.ts` |
 | P10E | Invoice generation | Sequential numbers, immutable snapshot, PDF via existing storage, controlled void/reissue | done | `invoice-repository.ts`, `lib/billing/invoice-pdf.ts` |
 | P10F | Payment-provider abstraction | Interface + NoOp + Mock; no production provider fabricated | done | `lib/billing/payment-provider.ts` — production gateway blocked (INTEGRATIONS.md) |
 | P10G | Payment processing and idempotency | Duplicate/out-of-order webhooks safe; never trusts client-supplied success | done | `payment-repository.ts` |

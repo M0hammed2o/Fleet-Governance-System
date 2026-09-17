@@ -9,11 +9,17 @@ for the specific design decisions this phase made and why.
 One shared multi-tenant SaaS platform. Each customer tenant is billed a **configurable monthly base
 platform fee** plus a **configurable fee per active vehicle**. Current defaults (set in
 `PlatformBillingSettings`, changeable without a code deployment): **R3,999/tenant/month base fee**
-including **5 users**, **R129/active vehicle/month**, **R79/additional user/month**, 25 GiB included
-storage and 100 GiB included monthly transfer (founder-confirmed 2026-09-14; schema defaults in
-migration `20260909004923_billing_user_and_usage_metering`; transfer is not yet metered). Currency ZAR. Prices exclude VAT unless the platform company's own VAT
-registration is configured (see "VAT configuration" below). Hardware, tracker hardware, and
-tracking-company subscriptions are explicitly excluded from this platform's billing. Initial onboarding
+including **5 users**, **R199/active vehicle/month**, **R99/additional billable user/month**, 25 GB included
+storage and 100 GB included monthly transfer (founder-confirmed 2026-09-17, replacing the earlier
+R129/R79 vehicle and user fees; schema defaults in migration `20260917130000_pricing_r199_r99`;
+transfer is not yet metered, so transfer overage is **not** billed automatically). Currency ZAR. Prices exclude VAT unless the platform company's own VAT
+registration is configured (see "VAT configuration" below).
+
+**Tracker costs are not GenBridge costs.** Tracker hardware, tracker subscriptions and tracker API
+data-access charges are contracted and paid by the customer directly with their tracking provider
+(Ctrack, Netstar, Powerfleet-MiX). They are not built into the R199 vehicle fee, and there is
+deliberately **no telematics pass-through charge** on a GenBridge invoice — the platform never
+re-bills a tracking company's fees. Initial onboarding
 and the first training session are free; additional training is invoiced separately (currently a manual,
 off-platform process — not automated in this phase). There is no automatic free trial.
 
@@ -55,8 +61,12 @@ fleet asset the tenant is actively managing through the platform. Only a permane
 (`countActiveVehiclesForTenant()`, `src/lib/repositories/billable-vehicle-repository.ts`).
 
 **Worked example (verified in `tests/billable-vehicle-repository.test.ts`):** 15 active vehicles, no more
-than 5 users, current platform pricing → base fee R3,999.00 + vehicle charge (15 × R129.00 = R1,935.00) =
-**subtotal before VAT R5,934.00**. VAT total depends on whether VAT is configured (see below).
+than 5 users, current platform pricing → base fee R3,999.00 + vehicle charge (15 × R199.00 = R2,985.00) =
+**subtotal before VAT R6,984.00**. VAT total depends on whether VAT is configured (see below).
+
+**Founder's worked example (verified in `tests/billing-user-fee.test.ts`):** 25 vehicles and 8 users →
+R3,999 + (25 × R199) + (3 × R99) = **R9,271.00/month before VAT**. Nothing in that figure is for
+tracker hardware, tracker subscriptions or tracker data access.
 `tests/billing-money.test.ts` exercises the same integer arithmetic with the earlier R1,999/R299 inputs
 (R6,484.00); those are fixed test inputs, not current pricing.
 

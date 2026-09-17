@@ -433,15 +433,19 @@ async function seedBilling(tenantId: string) {
       currency: "ZAR",
       defaultPaymentTermsDays: 30,
       defaultGracePeriodDays: 14,
-      // Founder-confirmed commercial model (2026-09-14): R3,999/month base including 5 users,
-      // R129/vehicle/month, R79/additional user/month, 25 GiB storage and 100 GiB transfer included.
-      // These two values previously read R1,999 + R299 while the migration defaults (and every
-      // already-migrated database) said R3,999 + R129, so a freshly seeded environment billed a
-      // third model matching neither. The included users / per-user fee / storage / transfer
-      // allowances are deliberately left to their migration column defaults rather than repeated
-      // here, so there is exactly one place those numbers live.
+      // Founder-confirmed commercial model (2026-09-17): R3,999/month base including 5 users,
+      // R199/active vehicle/month, R99/additional billable user/month, 25 GB storage and 100 GB
+      // transfer included. The vehicle and user fees were R129/R79 before this date.
+      //
+      // Tracker hardware, tracker subscriptions and tracker API data-access charges are NOT
+      // included and are NOT a GenBridge cost: the customer contracts and pays Ctrack, Netstar
+      // or Powerfleet-MiX directly. There is deliberately no telematics pass-through line.
+      //
+      // The included users / per-user fee / storage / transfer allowances are deliberately left
+      // to their migration column defaults rather than repeated here, so there is exactly one
+      // place those numbers live.
       defaultBaseFeeMinorUnits: 399_900, // R3,999.00
-      defaultPerVehicleFeeMinorUnits: 12_900, // R129.00
+      defaultPerVehicleFeeMinorUnits: 19_900, // R199.00
     },
   });
 

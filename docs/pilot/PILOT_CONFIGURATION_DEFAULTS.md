@@ -189,7 +189,15 @@ Full detail: `STORAGE_MEDIA_POLICY.md` and `BACKUP_RETENTION_RUNBOOK.md`.
 
 ## 11. Commercial configuration review
 
-Target terms: R3,999 base/month · 5 included users · R129/vehicle/month · R79/additional user/month · 25 GB included storage · 100 GB included monthly transfer.
+Target terms (founder-confirmed 2026-09-17, replacing the earlier R129/R79 vehicle and user fees):
+R3,999 base/month · 5 included users · **R199/active vehicle/month** · **R99/additional billable user/month** ·
+25 GB included storage · 100 GB included monthly transfer.
+
+Worked example: 25 vehicles + 8 users = R3,999 + (25 × R199) + (3 × R99) = **R9,271/month** before VAT.
+
+Tracker hardware, tracker subscriptions and tracker API data-access charges are **not** GenBridge costs
+and are **not** included in the R199: the customer pays Ctrack / Netstar / Powerfleet-MiX directly. There
+is no telematics pass-through charge on a GenBridge invoice.
 
 ### 11.1 Where pricing comes from (Verified)
 
@@ -205,8 +213,8 @@ Storage, transfer, OCR and WhatsApp allowances come **only** from `PlatformBilli
 |---|---|---|---|
 | Base fee | R3,999 | `defaultBaseFeeMinorUnits = 399900` | Matches |
 | Included users | 5 | `defaultIncludedUsers = 5` | Matches |
-| Per-vehicle fee | R129 | `defaultPerVehicleFeeMinorUnits = 12900` | Matches |
-| Additional user fee | R79 | `defaultPerUserFeeMinorUnits = 7900` | Matches |
+| Per-vehicle fee | R199 | `defaultPerVehicleFeeMinorUnits = 19900` (migration `20260917130000_pricing_r199_r99`) | Matches in code; **not applied to any existing database row** — the migration changes the column default only |
+| Additional user fee | R99 | `defaultPerUserFeeMinorUnits = 9900` (same migration) | Matches in code; **not applied to any existing database row** |
 | Included storage | 25 GB | `defaultIncludedStorageBytes = 26843545600` (= 25 **GiB**, 1024-based) | Matches in intent. The unit is binary GiB (about 26.8 decimal GB). The code is consistently 1024-based; state "GB" in contracts as 1024-based or accept the small difference. |
 | Included transfer | 100 GB | `defaultIncludedTransferBytes = 107374182400` (= 100 GiB) | Value matches, but **transfer is not metered**. The Usage page reports it as unavailable ("not yet instrumented"). The allowance cannot be monitored or enforced in V1. |
 
