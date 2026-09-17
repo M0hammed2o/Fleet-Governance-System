@@ -6,6 +6,7 @@ import type { AuthenticatedSession } from "@/lib/auth/session";
 import type { SubscriptionStatus } from "@/generated/prisma/client";
 import { getTenantBillingProfileUnchecked } from "@/lib/repositories/tenant-billing-repository";
 import { getPlatformBillingSettingsUnchecked } from "@/lib/repositories/platform-billing-repository";
+import { isCapabilityRestricted, type ArrearsState } from "@/lib/billing/arrears-policy";
 
 /**
  * Phase 10 (P10A/K) — subscription lifecycle state, distinct from the
@@ -267,6 +268,8 @@ export type TenantAccessStatus = "ACTIVE" | "PENDING" | "PAST_DUE_WARNING" | "SU
 export interface TenantAccessStatusResult {
   status: TenantAccessStatus;
   subscriptionStatus: SubscriptionStatus;
+  /** Where this tenant sits on the arrears ladder — see lib/billing/arrears-policy.ts. */
+  arrearsState: ArrearsState;
   /** True only for SUSPENDED — the one access boundary this module enforces (see module docstring). Never true for PAST_DUE. */
   blocksNewMovementCreation: boolean;
 }
@@ -281,9 +284,30 @@ export async function getTenantAccessStatus(tenantId: string): Promise<TenantAcc
     SUSPENDED: "SUSPENDED",
     CANCELLED: "CANCELLED",
   };
+  const arrearsState = toArrearsState(subscription.status);
   return {
     status: statusMap[subscription.status],
     subscriptionStatus: subscription.status,
-    blocksNewMovementCreation: subscription.status === "SUSPENDED",
+    arrearsState,
+    // Unchanged behaviour, now stated once in lib/billing/arrears-policy.ts instead of as a
+    // status comparison here: only a RESTRICTED account loses the ability to start new work,
+    // and no billing state ever withdraws a safety-critical gate capability.
+    blocksNewMovementCreation: isCapabilityRestricted(arrearsState, "CREATE_MOVEMENT"),
   };
+}
+
+/**
+ * Maps the stored subscription status onto the arrears ladder. PENDING and CANCELLED are not
+ * arrears — one has never been billed and the other has left — so both read as ACTIVE here;
+ * whatever restricts them is a different question from non-payment.
+ */
+export function toArrearsState(status: SubscriptionStatus): ArrearsState {
+  switch (status) {
+    case "PAST_DUE":
+      return "GRACE";
+    case "SUSPENDED":
+      return "RESTRICTED";
+    default:
+      return "ACTIVE";
+  }
 }

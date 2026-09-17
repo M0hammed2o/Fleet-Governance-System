@@ -35,6 +35,9 @@ No values belong in this document. `D/T/S/P` mean development/test/staging/produ
 | S3_KMS_KEY_ID | Customer-managed KMS key for evidence objects | O/O/O/R† | Config manager | Security/storage; key ARN or ID | Production blocked; SSE-S3 used outside production |
 | S3_ENDPOINT / S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY | S3-compatible local test target only (MinIO/LocalStack) | O/O/—/— | Local config / local secret | Engineering; **must be empty** in S/P (validation rejects them) | Credentials come from the IAM task role |
 | PAYMENT_PROVIDER | Billing adapter | O/R/R/R | Non-secret config | Finance/technical; enum | Defaults noop; external staging rejected; mock production rejected |
+| PAYFAST_MERCHANT_ID / PAYFAST_MERCHANT_KEY | PayFast merchant identity | —/O/R/R | **Secret** — never in the repo | Finance; provider-issued | Absent = honest no-op; sandbox values are not live credentials |
+| PAYFAST_PASSPHRASE | PayFast signature passphrase | —/O/R/R | **Secret** — never in the repo | Finance; provider-issued | Required for live and for the API; signs every request |
+| PAYFAST_MODE | sandbox / live | —/O/R/R | Non-secret config | Finance; enum | `live` refused unless APP_ENV=production |
 | BILLING_EMAIL_PROVIDER | Invoice email | O/R/R/R | Non-secret config | Product/privacy; enum | Defaults noop; no delivery |
 | PASSWORD_RESET_DELIVERY | Password-reset links | O/O/R/R | Non-secret config | Security; enum | Defaults noop; `dev-console` refused in production; no-op reports non-delivery, never fakes it |
 | INVESTIGATION_NOTIFICATION_PROVIDER | Case notification | O/O/R/R | Non-secret config | Product/privacy; enum | Defaults noop; no delivery |

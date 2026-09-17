@@ -10,6 +10,11 @@
  * touching subscription/invoice logic — see INTEGRATIONS.md.
  */
 
+// Imported for the factory at the bottom of this file. The PayFast adapter imports this
+// module's types and error classes back, but only references them inside method bodies, so the
+// cycle resolves safely at module-evaluation time.
+import { createPayFastProviderFromEnv } from "@/lib/billing/payfast/payfast-provider";
+
 export type PaymentProviderPaymentStatus = "PENDING" | "SUCCESSFUL" | "FAILED";
 
 export interface CreateCheckoutSessionInput {
@@ -235,10 +240,18 @@ export function getDefaultPaymentProvider(): PaymentProvider {
   const selected = process.env.PAYMENT_PROVIDER ?? "noop";
   if (selected === "mock" && process.env.APP_ENV !== "production") {
     cachedProvider = new MockPaymentProvider();
+  } else if (selected === "payfast") {
+    // Real adapter, sandbox-first. createPayFastProviderFromEnv returns null when credentials
+    // are missing, or when live mode is asked for outside production — in either case we keep
+    // the honest NoOp rather than run a half-configured gateway.
+    cachedProvider = createPayFastProviderFromEnv() ?? new NoOpPaymentProvider("payfast-unconfigured");
   } else {
-    // `payfast` names the future boundary only. Until an official adapter
-    // and credentials exist it remains an honest fail-closed provider.
     cachedProvider = new NoOpPaymentProvider(selected);
   }
   return cachedProvider;
+}
+
+/** Tests only — the factory caches, and each test needs its own selection. */
+export function resetPaymentProviderCache(): void {
+  cachedProvider = null;
 }
