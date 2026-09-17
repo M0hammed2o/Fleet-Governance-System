@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AuthShell } from "@/components/auth-shell";
+import { Alert, Button, Field, Input } from "@/components/ui";
 
 /**
  * R-24: the only screen an account holding a temporary credential can use. Every other API route
@@ -45,78 +47,59 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="mb-1 text-xl font-semibold text-slate-900">Choose a new password</h1>
-        <p className="mb-6 text-sm text-slate-500">
-          Your current password was issued to you temporarily. Set your own password to continue. Other devices signed
-          in as you will be signed out.
-        </p>
+    <AuthShell
+      heading="Choose a new password"
+      subheading="Your current password was issued to you temporarily. Set your own password to continue. Other devices signed in as you will be signed out."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Field label="Current password" htmlFor="currentPassword" required>
+          <Input
+            id="currentPassword"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            required
+          />
+        </Field>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="currentPassword" className="mb-1 block text-sm font-medium text-slate-700">
-              Current password
-            </label>
-            <input
-              id="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-              required
-            />
+        <Field
+          label="New password"
+          htmlFor="newPassword"
+          required
+          hint="At least 10 characters, including an uppercase letter, a lowercase letter and a number."
+        >
+          <Input
+            id="newPassword"
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            required
+          />
+        </Field>
+
+        <Field label="Confirm new password" htmlFor="confirmPassword" required>
+          <Input
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+          />
+        </Field>
+
+        {error ? (
+          <div role="alert">
+            <Alert tone="crit" title={error} />
           </div>
+        ) : null}
 
-          <div>
-            <label htmlFor="newPassword" className="mb-1 block text-sm font-medium text-slate-700">
-              New password
-            </label>
-            <input
-              id="newPassword"
-              type="password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-              required
-            />
-            <p className="mt-1 text-xs text-slate-500">
-              At least 10 characters, including an uppercase letter, a lowercase letter and a number.
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="confirmPassword" className="mb-1 block text-sm font-medium text-slate-700">
-              Confirm new password
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-              required
-            />
-          </div>
-
-          {error ? (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-          >
-            {submitting ? "Saving…" : "Change password"}
-          </button>
-        </form>
-      </div>
-    </main>
+        <Button type="submit" variant="primary" size="lg" className="w-full" loading={submitting} loadingText="Saving…">
+          Change password
+        </Button>
+      </form>
+    </AuthShell>
   );
 }
