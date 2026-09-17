@@ -351,7 +351,7 @@ export const TENANT_ROLE_DEFINITIONS: Record<string, { description: string; perm
   },
   // --- Additional non-daily profile 3/3 — renamed "Executive Viewer". ---
   "Executive Read-Only Viewer": {
-    description: "Read-only dashboards and reports for executive oversight. Deliberately no media/evidence access — aggregate reporting only.",
+    description: "Read-only executive oversight: dashboards, reports, exceptions/defects and their evidence. Views only — no create, edit, delete, configure or approval rights, and no compliance-document access.",
     permissions: [
       { resource: "site", action: "VIEW" },
       { resource: "gate", action: "VIEW" },
@@ -360,10 +360,21 @@ export const TENANT_ROLE_DEFINITIONS: Record<string, { description: string; perm
       { resource: "reconciliation", action: "VIEW" },
       { resource: "telematics", action: "VIEW" },
       { resource: "vehicleUsePolicy", action: "VIEW" },
-      // Deliberately no mediaAsset permission at all — dashboards/aggregate
-      // reporting only (SECURITY_AND_POPIA.md "Internal" classification),
-      // never raw evidence, mirroring their existing lack of
-      // complianceDocument access.
+      // Founder decision 2026-09-17, replacing the earlier "aggregate
+      // reporting only, never raw evidence" posture: an owner who cannot
+      // open the defect in front of them cannot act on it. The persona audit
+      // (docs/pilot/PERSONA_COVERAGE_AUDIT.md E8/E9) rated this the one
+      // pilot-critical gap — defects and serious alerts ARE exceptions, so
+      // without exception:VIEW the executive dashboard shows counts the
+      // owner cannot open.
+      //
+      // Read-only only: no CREATE/EDIT/DELETE/CONFIGURE and no APPROVE, so
+      // the owner can see a defect and its evidence but cannot resolve,
+      // clear or delete it. Evidence remains tenant-scoped and served
+      // through the same signed-URL path as every other viewer, and
+      // complianceDocument access is still deliberately withheld.
+      { resource: "exception", action: "VIEW" },
+      { resource: "mediaAsset", action: "VIEW" },
       // Phase 10 — high-level financial/subscription visibility for
       // executive reporting; view-only, same posture as everything else
       // this role holds.
