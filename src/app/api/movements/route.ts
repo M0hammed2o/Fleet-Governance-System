@@ -20,8 +20,15 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const status = url.searchParams.get("status") as MovementStatus | null;
     const page = Number(url.searchParams.get("page") ?? "1") || 1;
+    // Derived view over the real statuses, not a ninth status: overdue means IN_PROGRESS past
+    // the tenant's late-return grace period, so it takes precedence over any status parameter.
+    const overdueOnly = url.searchParams.get("overdue") === "true";
 
-    const result = await listMovementsInTenant(session.tenantId, { status: status ?? undefined, page });
+    const result = await listMovementsInTenant(session.tenantId, {
+      status: status ?? undefined,
+      overdueOnly,
+      page,
+    });
     return NextResponse.json(result);
   } catch (err) {
     return apiErrorResponse(err);

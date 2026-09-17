@@ -40,7 +40,7 @@ const NAV_STRUCTURE: NavEntry[] = [
   {
     label: "Dispatch",
     items: [
-      { label: "Movements", href: "/admin/movements", permission: ["movement", "VIEW"] },
+      { label: "Movements", href: "/dispatch", permission: ["movement", "VIEW"] },
       { label: "Driver–vehicle assignments", href: "/admin/assignments", permission: ["driver", "VIEW"] },
     ],
   },

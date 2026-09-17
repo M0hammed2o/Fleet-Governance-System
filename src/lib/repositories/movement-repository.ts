@@ -4,6 +4,8 @@ import { tenantWhere } from "@/lib/db/tenant-scope";
 import { recordAudit } from "@/lib/audit/record-audit";
 import { assertValidMovementTransition, type MovementStatus } from "@/lib/movements/state-machine";
 import { generateMovementReferenceCode } from "@/lib/movements/reference-code";
+import { isMovementOverdue, overdueByMinutes, overdueCutoff, overdueMovementFilter } from "@/lib/movements/overdue";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 import { isDriverAvailableForMovement } from "@/lib/repositories/driver-repository";
 import { isVehicleAvailableForMovement } from "@/lib/repositories/vehicle-repository";
 import { getTenantAccessStatus } from "@/lib/repositories/subscription-repository";
@@ -49,8 +51,16 @@ export class VehicleNotAvailableError extends Error {
 
 export interface ListMovementsOptions {
   status?: MovementStatus;
+  /**
+   * Overdue is derived, never stored: IN_PROGRESS past the tenant's late-return grace period
+   * (lib/movements/overdue.ts). It is a filter over the real statuses, not a ninth status, so
+   * nothing about the movement state machine changes.
+   */
+  overdueOnly?: boolean;
   page?: number;
   pageSize?: number;
+  /** Injectable for tests; production callers use the default. */
+  now?: Date;
 }
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -58,8 +68,17 @@ const DEFAULT_PAGE_SIZE = 25;
 export async function listMovementsInTenant(tenantId: string, options: ListMovementsOptions = {}) {
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, options.pageSize ?? DEFAULT_PAGE_SIZE));
+  const now = options.now ?? new Date();
 
-  const where = tenantWhere(tenantId, options.status ? { status: options.status } : {});
+  const cutoff = overdueCutoff(
+    now,
+    await getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES),
+  );
+
+  const where = tenantWhere(tenantId, {
+    ...(options.status ? { status: options.status } : {}),
+    ...(options.overdueOnly ? overdueMovementFilter(cutoff) : {}),
+  });
 
   const [items, total] = await Promise.all([
     prisma.movementAuthorisation.findMany({
@@ -72,7 +91,18 @@ export async function listMovementsInTenant(tenantId: string, options: ListMovem
     prisma.movementAuthorisation.count({ where }),
   ]);
 
-  return { items, total, page, pageSize };
+  // Flagged on every row, not only when filtering, so a dispatcher looking at the full list
+  // still sees which vehicles are late without having to switch filters.
+  return {
+    items: items.map((movement) => ({
+      ...movement,
+      overdue: isMovementOverdue(movement, cutoff),
+      overdueByMinutes: overdueByMinutes(movement, cutoff),
+    })),
+    total,
+    page,
+    pageSize,
+  };
 }
 
 export async function getMovementInTenant(tenantId: string, movementId: string) {

@@ -35,7 +35,7 @@ test("core customer routes have no horizontal overflow or unnamed controls at 39
     ...(vehicleId ? [`/admin/vehicles/${vehicleId}`] : []),
     "/admin/drivers",
     ...(driverId ? [`/admin/drivers/${driverId}`] : []),
-    "/admin/movements",
+    "/dispatch",
     "/gate",
     "/admin/documents",
     "/admin/reconciliations",

@@ -57,9 +57,9 @@ export default async function DashboardPage() {
   const attention: AttentionItem[] = [
     m.unresolvedInvestigations > 0 && { label: "Unresolved investigations", detail: `${m.unresolvedInvestigations} open`, href: "/investigations", severity: "critical" as const },
     m.trackerMismatchCount > 0 && { label: "Tracker vs gate mismatches", detail: `${m.trackerMismatchCount} open discrepanc${m.trackerMismatchCount === 1 ? "y" : "ies"}`, href: "/admin/reconciliations", severity: "critical" as const },
-    m.overdueMovements > 0 && { label: "Overdue vehicles", detail: `${m.overdueMovements} past expected return`, href: "/admin/movements", severity: "critical" as const },
+    m.overdueMovements > 0 && { label: "Overdue vehicles", detail: `${m.overdueMovements} past expected return`, href: "/dispatch?filter=OVERDUE", severity: "critical" as const },
     trackerUnavailable && { label: "Tracker unavailable", detail: dashboard.trackerConfiguration.connectionState.replaceAll("_", " ").toLowerCase(), href: "/admin/tracker-configuration", severity: "warning" as const },
-    m.dispatchesAwaitingApproval > 0 && { label: "Approvals waiting", detail: `${m.dispatchesAwaitingApproval} submitted dispatch${m.dispatchesAwaitingApproval === 1 ? "" : "es"}`, href: "/admin/movements", severity: "warning" as const },
+    m.dispatchesAwaitingApproval > 0 && { label: "Approvals waiting", detail: `${m.dispatchesAwaitingApproval} submitted dispatch${m.dispatchesAwaitingApproval === 1 ? "" : "es"}`, href: "/dispatch?filter=SUBMITTED", severity: "warning" as const },
     m.expiringDocuments > 0 && { label: "Document expiries", detail: `${m.expiringDocuments} due or expired within ${m.documentExpiryWarningDays} days`, href: "/admin/documents", severity: "warning" as const },
     m.documentsNeedingReview > 0 && { label: "Documents need review", detail: `${m.documentsNeedingReview} awaiting confirmation`, href: "/admin/documents", severity: "warning" as const },
     m.openExceptions > 0 && { label: "Open exceptions", detail: `${m.openExceptions} in the operational review queue`, href: "/admin/reconciliations", severity: "warning" as const },
@@ -134,7 +134,7 @@ export default async function DashboardPage() {
           <Card>
             <div className="flex items-center justify-between">
               <h2 className="text-[21px] font-semibold text-ink">Current movements</h2>
-              <Link href="/admin/movements" prefetch={false} className={CARD_LINK}>View all →</Link>
+              <Link href="/dispatch" prefetch={false} className={CARD_LINK}>View all →</Link>
             </div>
             <p className="mt-2 text-[13px] text-ink-2">{m.departuresToday} out / {m.returnsToday} in today · {m.dispatchesAwaitingApproval} awaiting approval · {m.overdueMovements} overdue</p>
           </Card>
