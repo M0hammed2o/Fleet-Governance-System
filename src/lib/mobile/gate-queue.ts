@@ -3,11 +3,14 @@ import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import type { AuthenticatedSession } from "@/lib/auth/session";
 import { trackerSummaries } from "./tracker-summary";
+import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
+import { isMovementOverdue, overdueByMinutes, overdueCutoff } from "@/lib/movements/overdue";
 import type { Prisma } from "@/generated/prisma/client";
 
 export async function getMobileGateQueue(
   session: AuthenticatedSession,
   input: { query?: string; page?: number },
+  now: Date = new Date(),
 ) {
   const page = Math.max(1, input.page ?? 1);
   const pageSize = 20;
@@ -48,10 +51,14 @@ export async function getMobileGateQueue(
     }),
     prisma.movementAuthorisation.count({ where }),
   ]);
-  const trackers = await trackerSummaries(
-    session,
-    movements.map((movement) => movement.vehicleId),
-  );
+  const [trackers, lateReturnToleranceMinutes] = await Promise.all([
+    trackerSummaries(
+      session,
+      movements.map((movement) => movement.vehicleId),
+    ),
+    getGovernanceSettingValue(session.tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES),
+  ]);
+  const cutoff = overdueCutoff(now, lateReturnToleranceMinutes);
   return {
     items: movements.map((movement) => ({
       id: movement.id,
@@ -82,6 +89,8 @@ export async function getMobileGateQueue(
             ? "Approved for departure checks."
             : "In progress and eligible for return checks.",
       },
+      overdue: isMovementOverdue(movement, cutoff),
+      overdueByMinutes: overdueByMinutes(movement, cutoff),
       tracker: trackers.get(movement.vehicleId)!,
     })),
     total,

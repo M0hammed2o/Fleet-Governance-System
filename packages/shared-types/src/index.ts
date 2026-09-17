@@ -80,6 +80,10 @@ export interface GateQueueItem {
   driver: { id: string; name: string; employeeNumber: string | null };
   site: { id: string; name: string };
   authorization: { allowed: boolean; reason: string };
+  /** IN_PROGRESS and past the tenant's late-return grace period (lib/movements/overdue.ts). */
+  overdue: boolean;
+  /** Whole minutes past the grace period; null when not overdue. */
+  overdueByMinutes: number | null;
   tracker: TrackerSummary;
 }
 
