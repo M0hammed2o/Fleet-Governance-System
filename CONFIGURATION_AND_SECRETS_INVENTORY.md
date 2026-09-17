@@ -36,6 +36,7 @@ No values belong in this document. `D/T/S/P` mean development/test/staging/produ
 | S3_ENDPOINT / S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY | S3-compatible local test target only (MinIO/LocalStack) | O/O/—/— | Local config / local secret | Engineering; **must be empty** in S/P (validation rejects them) | Credentials come from the IAM task role |
 | PAYMENT_PROVIDER | Billing adapter | O/R/R/R | Non-secret config | Finance/technical; enum | Defaults noop; external staging rejected; mock production rejected |
 | BILLING_EMAIL_PROVIDER | Invoice email | O/R/R/R | Non-secret config | Product/privacy; enum | Defaults noop; no delivery |
+| PASSWORD_RESET_DELIVERY | Password-reset links | O/O/R/R | Non-secret config | Security; enum | Defaults noop; `dev-console` refused in production; no-op reports non-delivery, never fakes it |
 | INVESTIGATION_NOTIFICATION_PROVIDER | Case notification | O/O/R/R | Non-secret config | Product/privacy; enum | Defaults noop; no delivery |
 | AUDITOR_INVITATION_PROVIDER | Auditor invitations | O/O/R/R | Non-secret config | Security/privacy; enum | Defaults noop; no delivery |
 | RETENTION_NOTIFICATION_PROVIDER | Retention notices | O/O/R/R | Non-secret config | Privacy/ops; enum | Defaults noop; no delivery |

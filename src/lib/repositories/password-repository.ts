@@ -8,6 +8,7 @@ import { generateTemporaryPassword } from "@/lib/auth/temporary-password";
 import { revokeAllSessionsForUser, revokeOtherSessionsForUser, type AuthenticatedSession } from "@/lib/auth/session";
 import { isEligibleToAuthenticate } from "@/lib/auth/login-eligibility";
 import { invitePasswordSchema } from "@/lib/validation/auth";
+import { invalidateOutstandingResetTokens } from "@/lib/repositories/password-reset-repository";
 
 /**
  * R-24 password lifecycle: temporary credential → forced change at first use → normal access.
@@ -108,6 +109,8 @@ export async function changeOwnPassword(input: ChangeOwnPasswordInput): Promise<
   if (updated.count === 0) throw new PasswordChangeConflictError();
 
   const otherSessionsRevoked = await revokeOtherSessionsForUser(user.id, session.sessionId);
+  // A reset link emailed before this change must not still open the door.
+  await invalidateOutstandingResetTokens(user.id, "PASSWORD_CHANGED", now);
 
   await recordAudit({
     tenantId: user.tenantId,
@@ -170,6 +173,9 @@ export async function adminResetUserPassword(input: AdminResetPasswordInput): Pr
   if (updated.count === 0) throw new PasswordChangeConflictError();
 
   await revokeAllSessionsForUser(target.id);
+  // Same reasoning as a self-service change: the credential has moved on, so every outstanding
+  // reset link for this account is dead.
+  await invalidateOutstandingResetTokens(target.id, "ADMIN_RESET", now);
 
   await recordAudit({
     tenantId: session.tenantId,

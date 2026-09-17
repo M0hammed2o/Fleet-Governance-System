@@ -60,6 +60,7 @@ model Tenant {
   users                                 User[]
   roles                                 Role[]
   sessions                              Session[]
+  passwordResetTokens                   PasswordResetToken[]
   approvalDelegations                   ApprovalDelegation[]
   auditLogs                             AuditLog[]
   userPermissionOverrides               UserPermissionOverride[]
@@ -295,6 +296,7 @@ model User {
 
   /** At most one Driver record per login — see Driver.userId. */
   driverProfile                       Driver?                            @relation("DriverLogin")
+  passwordResetTokens                 PasswordResetToken[]               @relation("PasswordResetTokens")
   sessions                            Session[]
   permissionOverrides                 UserPermissionOverride[]
   delegationsGiven                    ApprovalDelegation[]               @relation("DelegationDelegator")
@@ -534,6 +536,39 @@ model Session {
   @@index([tenantId])
   @@index([userId])
   @@map("sessions")
+}
+
+/**
+ * Self-service password reset (R-24 completion). Same storage posture as Session: only a
+ * digest of the token is persisted, so a database leak alone yields nothing usable. The raw
+ * token exists exactly twice — in the delivered link and in the request that redeems it — and
+ * is never logged, audited or returned by any API.
+ *
+ * Single-use and short-lived by construction: `consumedAt` is set the moment a token is
+ * redeemed, `invalidatedAt` when it is superseded (a newer request, a password change, or an
+ * administrator reset), and both are checked alongside `expiresAt` on every redemption.
+ */
+model PasswordResetToken {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User   @relation("PasswordResetTokens", fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash String @unique
+
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  invalidatedAt DateTime?
+  /** Why it was invalidated (SUPERSEDED, PASSWORD_CHANGED, ADMIN_RESET, CONSUMED_SIBLING). */
+  invalidationReason String?
+
+  requestIp String?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([userId, consumedAt])
+  @@map("password_reset_tokens")
 }
 
 enum MobileMutationStatus {

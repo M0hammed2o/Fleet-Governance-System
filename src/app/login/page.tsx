@@ -94,6 +94,12 @@ export default function LoginPage() {
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={submitting} loadingText="Signing in…">
           Sign in
         </Button>
+
+        <p className="text-center text-[13px] text-ink-3">
+          <Link href="/forgot-password" className="font-semibold text-accent hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
       </form>
     </AuthShell>
   );

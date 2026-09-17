@@ -29,6 +29,13 @@ Verification commands for a new session to confirm this state before trusting it
 - `PAYMENT_PROVIDER` / `BILLING_EMAIL_PROVIDER` — Phase 10 billing provider selection; `"mock"` opts into
   the deterministic dev/test provider, any other value (including unset) is the honest no-op. No production
   payment gateway or email vendor is configured — see BILLING_AND_SUBSCRIPTIONS.md.
+- `PASSWORD_RESET_DELIVERY` — how a self-service reset link reaches the user. `"dev-console"` prints it to
+  the server console and is refused in production; anything else, including unset, is the no-op, which
+  reports non-delivery rather than claiming an email was sent. **Until a real provider is configured,
+  self-service reset does not deliver anything**: users who cannot sign in need an administrator reset
+  (`user:CONFIGURE`), which hands over a temporary password out of band. The forgot-password screen still
+  shows the same generic confirmation to everyone, by design — the failure is visible in the server log
+  (`auth.password_reset_delivery_failed`) and in the audit trail, not to an anonymous caller.
 
 ## Database migrations
 Prisma migrations committed to `prisma/migrations/`. Never edit an applied migration file; add a new one.

@@ -95,6 +95,10 @@ const schema = z.object({
   INVESTIGATION_NOTIFICATION_PROVIDER: z.enum(EMAIL_PROVIDERS).default("noop"),
   AUDITOR_INVITATION_PROVIDER: z.enum(EMAIL_PROVIDERS).default("noop"),
   RETENTION_NOTIFICATION_PROVIDER: z.enum(EMAIL_PROVIDERS).default("noop"),
+  // Password-reset link delivery. Same enum and same production rules as every other delivery
+  // channel: the no-op reports non-delivery rather than faking it, and dev-console is refused
+  // in production because a reset link in a log file is a standing account takeover.
+  PASSWORD_RESET_DELIVERY: z.enum(EMAIL_PROVIDERS).default("noop"),
   TELEMATICS_PROVIDER: z.enum(TRACKER_PROVIDERS).default("disabled"),
   MONITORING_PROVIDER: z.enum(MONITORING_PROVIDERS).default("disabled"),
   EMAIL_REQUIRED: booleanValue(false),
@@ -256,6 +260,7 @@ export function validateRuntimeConfiguration(input: RuntimeEnvironmentInput): Ru
       ["INVESTIGATION_NOTIFICATION_PROVIDER", config.INVESTIGATION_NOTIFICATION_PROVIDER],
       ["AUDITOR_INVITATION_PROVIDER", config.AUDITOR_INVITATION_PROVIDER],
       ["RETENTION_NOTIFICATION_PROVIDER", config.RETENTION_NOTIFICATION_PROVIDER],
+      ["PASSWORD_RESET_DELIVERY", config.PASSWORD_RESET_DELIVERY],
     ] as const) {
       if (config.APP_ENV === "production" && (provider === "mock" || provider === "dev-console")) {
         issues.push(issue(variable, "mock/dev-console delivery is forbidden in production"));
