@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | Prepared | 2026-09-17, against commit `e1c41b8` |
+| **Updated** | **2026-09-17 (same day), after the gaps below were implemented at `847d964`..`8bb7dc5`. The audit body is left as written — it is the record of what was found. §12 states what has since changed and what has NOT been verified.** |
 | Method | **Read-only repository inspection.** Routes, mobile screens, RBAC role definitions, validation schemas and repositories were read directly. No feature code was written, nothing was executed beyond reading files, and no UI was exercised in a browser. |
 | Scope | Driver, Security Guard, Dispatch/Logistics, Office/Fleet Administration, Owner/Executive |
 | Status key | **COMPLETE** · **PARTIAL** (backend exists, workflow/UI incomplete) · **MISSING** · **WRONG ROLE/IA** (exists, but the intended user cannot reasonably reach it) · **EXTERNAL BLOCKER** · **PILOT-OK** (acceptable with disclosure/control) |
@@ -169,3 +170,48 @@ Three options, in increasing cost:
 - Facial-verification provider — blocks S3 in production.
 - Email/WhatsApp provider — blocks reminder delivery and scheduled reports.
 - Payment provider — separate commercial workstream.
+
+
+---
+
+## 12. What changed after this audit (same day, commits `847d964`..`8bb7dc5`)
+
+The audit above is deliberately unedited: it records the state at `e1c41b8`. This section records
+what was then built, and — as important — what has not been verified.
+
+| Audit finding | What was done | Verified? |
+|---|---|---|
+| **E8/E9** Executive could see defect counts but not open the defect or its evidence | `exception:VIEW` and `mediaAsset:VIEW` granted to Executive Read-Only Viewer, read-only, with a 24-entry forbidden matrix proving no create/edit/delete/configure/approve and no cross-tenant read | Tests written (`tests/owner-executive-visibility.test.ts`), **NOT RUN** |
+| **D1** No Driver role; a Driver was not a User | `Driver.userId` (optional, unique, ON DELETE SET NULL), a `Driver (Mobile)` role holding exactly one permission (`driverSelfService:VIEW`), one endpoint with no id parameter, and a read-only "My day" screen in the existing Staff app | Schema accepted by `prisma generate`; **migration not applied**; 12 tests written, **NOT RUN** |
+| **G3/G4** No explicit wrong-driver action; no overdue indicator in the gate queue | Wrong-driver action files a CRITICAL supervisor-required exception and escalates in one step; overdue badge added to the queue from one shared definition of overdue | 9 tests written, **NOT RUN**. A real silent-override hole was found and closed while implementing it — see below |
+| **L9/D3** Dispatch's workspace sat under `/admin/*`; no overdue filter | `/dispatch` is the new home with server-side `movement:VIEW`; `/admin/movements` redirects; OVERDUE is a derived view over IN_PROGRESS, not a ninth status | 11 tests written (7 pure, 4 DB-backed), **NOT RUN** |
+| **E1/E2** Owner numbers disagreed between web and mobile | One fleet status summary (out / on site / available / overdue + compliance %), used by both, with the definitions shown next to the figures | 8 tests written, **NOT RUN** |
+| **R-24** No self-service password reset | `/forgot-password`, `/reset-password`, single-use hashed tokens, all sessions revoked on completion, honest no-op delivery | 20 tests written, **NOT RUN**; **migration not applied** |
+
+### Security defect found and fixed during this work
+
+`beginVehicleChecks()` had no from-state precondition, and the gate state table permits
+`EXCEPTION_RAISED → VEHICLE_CHECKS_IN_PROGRESS` and `SUPERVISOR_REVIEW → VEHICLE_CHECKS_IN_PROGRESS`.
+An officer who raised a serious exception could therefore call "start checks" again, return to
+checks, and clear the vehicle — with no supervisor ever seeing the escalation. Those two edges
+belong to `resolveException()` alone, which is where the self-approval and escalation rules live.
+`beginVehicleChecks()` now accepts `IDENTITY_VERIFIED` only. The mobile "Clear movement" button is
+likewise no longer offered during `SUPERVISOR_REVIEW`, where the server has always refused it.
+
+This was a pre-existing hole, not one introduced by the wrong-driver work.
+
+### Still open from this audit
+
+- **E2** live fleet map — EXTERNAL BLOCKER, no tracker adapter (unchanged).
+- **E11** Executive approvals — deliberate role design, unchanged.
+- **E14** mobile executive depth — partially improved (fleet status + compliance); no map, no evidence viewer on mobile.
+- Maintenance, fuel and tyre rotation history — deliberately not built before the pilot, see `INFORMATION_ARCHITECTURE_AND_SCOPE.md` §3.
+- Light mobile dispatch capability — deferred; the dispatcher's web home is now outside `/admin/*`, which was the pilot-blocking half.
+- Movement document attachment — **already existed** (Phase 5C, `MOVEMENT_DOCUMENT`): upload on the movement detail page, listed by `GET /api/movements/[id]`, with tests. No work needed.
+
+### Verification status, stated plainly
+
+Every test named above is written and committed. **None has been executed**, because the machine
+had 0.6–1.0 GB of free RAM throughout and Postgres was not running. The three migrations added
+this day have **not been applied to any database**. ESLint passed on every file changed, and
+`prisma generate` accepted the schema — those are the only tools that actually ran.

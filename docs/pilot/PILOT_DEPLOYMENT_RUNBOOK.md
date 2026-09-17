@@ -50,7 +50,9 @@ Names are in `.env.example`. Values live only in the secret manager. Run `APP_EN
 | `DATABASE_SSL_MODE` | Must require TLS |
 | `SESSION_SECRET`, `MEDIA_URL_SIGNING_SECRET`, `BIOMETRIC_TEMPLATE_ENCRYPTION_KEY`, `JOB_SCHEDULER_TOKEN` | Present, ≥ 32 characters, no placeholder markers. Generate each independently. |
 | `STORAGE_PROVIDER` | `r2` or `s3`; `local` is rejected |
-| `PAYMENT_PROVIDER`, email providers, `TELEMATICS_PROVIDER` | No `mock`, `dev-console` or synthetic values |
+| `PAYMENT_PROVIDER`, email providers, `PASSWORD_RESET_DELIVERY`, `TELEMATICS_PROVIDER` | No `mock`, `dev-console` or synthetic values |
+| `PAYFAST_*` (if `PAYMENT_PROVIDER=payfast`) | `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY` and `PAYFAST_PASSPHRASE` all present. Missing credentials fall back to the honest no-op, which refuses every payment rather than faking one. `PAYFAST_MODE=live` is refused unless `APP_ENV=production` |
+| `PASSWORD_RESET_DELIVERY` | Leave unset for the pilot unless a real provider is configured. **Unset means self-service reset issues links nobody delivers** — users who cannot sign in need an administrator reset. See §3.4b |
 | `DEMO_SELF_SERVICE_ENABLED` | Must not be enabled |
 
 ### 3.2 Storage — `r2`
@@ -82,7 +84,21 @@ Names are in `.env.example`. Values live only in the secret manager. Run `APP_EN
 
 ### 3.5 Pricing check before the first invoice
 
-Run the read-only check from `PILOT_CONFIGURATION_DEFAULTS.md` §11 (M6) on the pilot database. Expected: settings row at R3,999 base, 5 users, R129/vehicle, R79/extra user; no `TenantPricingAgreement` on the pilot tenant unless one was deliberately negotiated.
+Run the read-only check from `PILOT_CONFIGURATION_DEFAULTS.md` §11 (M6) on the pilot database. Expected: settings row at R3,999 base, 5 users, **R199/vehicle, R99/extra user; no `TenantPricingAgreement` on the pilot tenant unless one was deliberately negotiated.
+
+### 3.4b Password reset (R-24 completed 2026-09-17)
+
+Self-service reset is built: `/forgot-password`, `/reset-password`, single-use hashed tokens with a
+30-minute life, all sessions revoked on completion. It needs a delivery provider to be useful.
+
+- `PASSWORD_RESET_DELIVERY` unset (recommended for the pilot) → links are generated but **not
+  delivered**. The forgot-password screen still shows the same generic confirmation to everyone,
+  by design (anti-enumeration). The failure is visible server-side as
+  `auth.password_reset_delivery_failed` and in the audit trail.
+- Interim control for the pilot: an administrator with `user:CONFIGURE` resets the password and
+  hands over the temporary credential out of band, exactly as in `PILOT_BOOTSTRAP_AND_IMPORT.md` §3.
+- Do **not** set `dev-console` in production — the runtime config refuses it, because a reset link
+  in a log file is a standing account takeover.
 
 ### 3.6 Configuration inventory gaps (found at `65f0a6f`; resolved 2026-09-15, register R-15)
 
@@ -132,7 +148,13 @@ Run in order. Stop at the first failure and go to §7.
 ## 5. Migrations
 
 - Apply only with `prisma migrate deploy`. Never `migrate dev`, never edit an applied migration, never mark a failed migration as applied by hand.
-- **Fresh database:** all 47 apply in order.
+- **Fresh database:** all 50 apply in order (47 before 2026-09-17, plus the three added that day).
+- **Added 2026-09-17, all additive, none destructive (Verified by reading the SQL):**
+  `20260917120000_driver_login_link` (one nullable column + unique index + FK on `drivers`),
+  `20260917130000_pricing_r199_r99` (two column DEFAULT changes on `platform_billing_settings`;
+  deliberately no `UPDATE`, so existing rows, issued invoices and signed pricing agreements are
+  untouched), `20260917140000_password_reset_tokens` (one new table).
+  **None of the three has been applied to any database yet** — Postgres was down during the work.
 - **Existing database (the earlier Render/Supabase demo deployment):** it recorded 32 migrations when last checked (`PILOT_V1_READINESS.md`). If that is still true, 15 are pending (Derived: 47 − 32). Confirm with `npx prisma migrate status` against that database before planning. That command only reads migration history.
 - **Destructive statements in the 15 later migrations (Verified by scanning the SQL; the newest, `20260914200000_tenant_platform_links`, only creates a table):**
 
@@ -209,5 +231,7 @@ Each media record stores the provider that holds it, but reads do **not** route 
 | Monitoring and scheduler | Vendor not chosen |
 | First Platform Administrator bootstrap (§4.1 B2) | Procedure and script exist (2026-09-15); blocked only on running `tests/platform-bootstrap.test.ts` (Docker and RAM) and a staging dry run |
 | Customer #1 master-data import (§4.1 B3) | Not blocked: in-app Admin → Import |
-| Password change/reset (register R-24) | Not built; interim control in `PILOT_BOOTSTRAP_AND_IMPORT.md` §3 |
+| Password change/reset (register R-24) | **Built 2026-09-17** (change + self-service reset). Delivery provider still unchosen — see §3.4b. Tests written, not yet run |
+| PayFast payments | **Adapter built 2026-09-17, sandbox-first, never contacted.** Needs sandbox credentials and a publicly reachable `notify_url`. See `PAYFAST_INTEGRATION_STATUS.md` |
+| The three 2026-09-17 migrations | Not applied anywhere; needs a running Postgres |
 | Independent verification of the 2026-09-15 fixes (R-08–R-12, R-17–R-20) and R-14 tests | Targeted test runs, then two consecutive release-gate passes on the final commit (Docker and RAM) |
