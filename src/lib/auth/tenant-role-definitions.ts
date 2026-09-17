@@ -399,6 +399,24 @@ export const TENANT_ROLE_DEFINITIONS: Record<string, { description: string; perm
   // resources, see above) would violate that requirement outright, so this
   // is a new, minimal, additive role rather than a reinterpretation of an
   // existing one — see DECISIONS.md.
+  // --- Persona audit addition (2026-09-17), same additive reasoning as the
+  // case-scoped auditor above: the pilot's drivers had no role at all, so a
+  // driver could only be given a login by handing them someone else's role.
+  // Option B was chosen — a read-only driver experience inside the existing
+  // Staff app, not a second app and not a driver who can act on governance.
+  //
+  // driverSelfService:VIEW is the ONLY grant, and it unlocks exactly one
+  // endpoint, which resolves the Driver record from the signed-in user's own
+  // Driver.userId link. Deliberately absent: movement:VIEW and driver:VIEW
+  // (fleet-wide reads — a driver must not browse colleagues' assignments),
+  // gateEvent/inspection anything (the driver does not perform governance
+  // inspections), exception/mediaAsset (no evidence or investigation access),
+  // and every CREATE/EDIT/APPROVE/CONFIGURE action in the catalogue.
+  "Driver (Mobile)": {
+    description:
+      "Read-only driver access to their own day: their assigned vehicle, their own movements, what is outstanding and who to call. Cannot approve, clear a gate, change documents, configure inspections, see other drivers' work or alter tracker data.",
+    permissions: [{ resource: "driverSelfService", action: "VIEW" }],
+  },
   "External Auditor (Case-Scoped)": {
     description: "Phase 11 restricted, time-limited, case-scoped external auditor access. Holds no general tenant-wide permission — every case/report/evidence view is additionally gated by a live, non-expired, non-revoked ExternalAuditorAccessGrant naming the exact case.",
     permissions: [

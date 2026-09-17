@@ -32,6 +32,8 @@ export interface MobileBootstrapResponse {
     guard: boolean;
     ownerOverview: boolean;
     approvals: boolean;
+    /** Read-only "My Day" for a driver whose login is linked to a Driver record. */
+    driverSelfService: boolean;
     investigations: boolean;
     confidentialInvestigations: boolean;
   };
@@ -112,6 +114,43 @@ export interface MobileMovementDetail {
   site: { id: string; name: string };
   approver: { name: string } | null;
   approvalComments: string | null;
+}
+
+/**
+ * A driver's own day. Read-only, and scoped to the signed-in driver by the server — there is
+ * no id to pass, and nothing here can be acted on from the app.
+ */
+export interface DriverMyDay {
+  driver: { id: string; name: string; employeeNumber: string | null; status: string };
+  assignedVehicle: {
+    id: string;
+    registrationNumber: string;
+    fleetNumber: string | null;
+    operationalStatus: string;
+    assignedSince: string;
+  } | null;
+  escalationInstruction: string;
+  movements: Array<{
+    id: string;
+    referenceCode: string;
+    status: string;
+    destination: string | null;
+    purpose: string | null;
+    siteName: string;
+    vehicle: { registrationNumber: string; fleetNumber: string | null; operationalStatus: string };
+    expectedDepartureAt: string | null;
+    expectedReturnAt: string | null;
+    cargoSummary: string | null;
+    customerReference: string | null;
+    deliveryReference: string | null;
+    purchaseOrderReference: string | null;
+    recipientName: string | null;
+    overdue: boolean;
+    /** The state of the gate check, never its contents — drivers do not see inspection detail. */
+    gateCheck: { direction: string; state: string; outstanding: boolean; hasOpenIssue: boolean } | null;
+    blocked: boolean;
+    blockedReason: string | null;
+  }>;
 }
 
 export interface MobileNotification {

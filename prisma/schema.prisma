@@ -293,6 +293,8 @@ model User {
   updatedAt   DateTime  @updatedAt
   lastLoginAt DateTime?
 
+  /** At most one Driver record per login — see Driver.userId. */
+  driverProfile                       Driver?                            @relation("DriverLogin")
   sessions                            Session[]
   permissionOverrides                 UserPermissionOverride[]
   delegationsGiven                    ApprovalDelegation[]               @relation("DelegationDelegator")
@@ -716,6 +718,16 @@ model Driver {
   facialVerificationEnrolled   Boolean   @default(false)
   facialVerificationProvider   String?
   facialVerificationEnrolledAt DateTime?
+
+  // Optional link to a login, so a driver can see their own day in the Staff
+  // app (persona audit DR1). Optional because most drivers never get a login —
+  // a Driver is an operational record first, an account holder second — and
+  // @unique because one login belongs to at most one driver, which is what
+  // makes "resolve the driver from the session" safe to rely on for access
+  // control. onDelete: SetNull: removing someone's account must never delete
+  // the operational history attached to their driver record.
+  userId String? @unique
+  user   User?   @relation("DriverLogin", fields: [userId], references: [id], onDelete: SetNull)
 
   archivedAt DateTime?
   createdAt  DateTime  @default(now())

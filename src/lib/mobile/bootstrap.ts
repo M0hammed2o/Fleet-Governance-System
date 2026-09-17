@@ -61,6 +61,9 @@ export async function createMobileBootstrap(session: AuthenticatedSession) {
         permissionSet.has("exception:APPROVE") ||
         permissionSet.has("reconciliation:APPROVE") ||
         permissionSet.has("investigationFinding:APPROVE"),
+      // One capability flag in the existing Staff app, not a second app: a driver signs in to
+      // the same build and gets their own day, nothing else (persona audit DR1).
+      driverSelfService: permissionSet.has("driverSelfService:VIEW"),
       investigations: permissionSet.has("investigationCase:VIEW"),
       confidentialInvestigations:
         permissionSet.has("investigationCase:VIEW") &&

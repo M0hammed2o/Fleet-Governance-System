@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type {
+  DriverMyDay,
   GateQueueItem,
   MobileBootstrapResponse,
   MobileNotification,
@@ -91,6 +92,7 @@ function renderRoute(route: string, bootstrap: MobileBootstrapResponse) {
         bootstrap={bootstrap}
       />
     );
+  if (route === "myday") return <DriverMyDayScreen />;
   if (route === "owner") return <OwnerHome bootstrap={bootstrap} />;
   if (route.startsWith("owner/movements/"))
     return (
@@ -154,7 +156,9 @@ function Navigation({
             ? "Gate"
             : area === "owner"
               ? "Overview"
-              : area[0].toUpperCase() + area.slice(1)}
+              : area === "myday"
+                ? "My day"
+                : area[0].toUpperCase() + area.slice(1)}
         </button>
       ))}
     </nav>
@@ -254,6 +258,15 @@ function Home({ bootstrap }: { bootstrap: MobileBootstrapResponse }) {
             <Button label="Open gate queue" onClick={() => navigate("guard")} />
           </Card>
         ) : null}
+        {bootstrap.capabilities.driverSelfService ? (
+          <Card>
+            <AppText variant="heading">My day</AppText>
+            <AppText>
+              Your vehicle, your jobs, what is outstanding and who to call.
+            </AppText>
+            <Button label="Open my day" onClick={() => navigate("myday")} />
+          </Card>
+        ) : null}
         {bootstrap.capabilities.ownerOverview ? (
           <Card>
             <AppText variant="heading">Executive overview</AppText>
@@ -276,6 +289,137 @@ function Home({ bootstrap }: { bootstrap: MobileBootstrapResponse }) {
           />
         </Card>
       </div>
+    </Screen>
+  );
+}
+
+function formatTime(value: string | null): string {
+  if (!value) return "not set";
+  return new Date(value).toLocaleString(undefined, {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/**
+ * The driver's own day: their vehicle, their movements, what is outstanding, what is blocked,
+ * and who to call. Read-only on purpose — there is not a single action on this screen, because
+ * a driver approves nothing, clears nothing and changes no record (persona audit DR1-DR8).
+ */
+function DriverMyDayScreen() {
+  const { client } = useAuth();
+  const [data, setData] = useState<DriverMyDay | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void client
+      .driverMyDay()
+      .then(setData)
+      .catch((reason) =>
+        setError(reason instanceof Error ? reason.message : "Your day is unavailable."),
+      );
+  }, [client]);
+  if (error)
+    return (
+      <Screen>
+        <Banner tone="danger" title="Not available" message={error} />
+      </Screen>
+    );
+  if (!data)
+    return (
+      <Screen>
+        <LoadingState />
+      </Screen>
+    );
+  const blocked = data.movements.filter((movement) => movement.blocked);
+  return (
+    <Screen>
+      <AppText variant="title">My day</AppText>
+      <AppText>
+        {data.driver.name}
+        {data.driver.employeeNumber ? ` · ${data.driver.employeeNumber}` : ""}
+      </AppText>
+      {blocked.length > 0 ? (
+        <Banner
+          tone="danger"
+          title={
+            blocked.length === 1
+              ? "One job is held up"
+              : `${blocked.length} jobs are held up`
+          }
+          message={data.escalationInstruction}
+        />
+      ) : null}
+      <Card accessibilityLabel="My vehicle">
+        <AppText variant="heading">My vehicle</AppText>
+        {data.assignedVehicle ? (
+          <>
+            <AppText>
+              {data.assignedVehicle.registrationNumber}
+              {data.assignedVehicle.fleetNumber ? ` · ${data.assignedVehicle.fleetNumber}` : ""}
+            </AppText>
+            {data.assignedVehicle.operationalStatus !== "OPERATIONAL" ? (
+              <StatusBadge
+                tone="danger"
+                label={data.assignedVehicle.operationalStatus.replaceAll("_", " ")}
+              />
+            ) : null}
+          </>
+        ) : (
+          <AppText>No vehicle is assigned to you at the moment.</AppText>
+        )}
+      </Card>
+      {data.movements.length === 0 ? (
+        <EmptyState
+          title="Nothing scheduled"
+          message="You have no movements today. Your supervisor will tell you if that changes."
+        />
+      ) : null}
+      {data.movements.map((movement) => (
+        <Card key={movement.id} accessibilityLabel={`Movement ${movement.referenceCode}`}>
+          <div className="row-between">
+            <AppText variant="heading">{movement.destination ?? "No destination set"}</AppText>
+            <div className="badge-row">
+              {movement.overdue ? <StatusBadge tone="danger" label="Overdue back" /> : null}
+              <StatusBadge
+                tone={movement.blocked ? "danger" : "success"}
+                label={movement.status.replaceAll("_", " ")}
+              />
+            </div>
+          </div>
+          <AppText variant="caption">
+            {movement.referenceCode} · {movement.siteName} · {movement.vehicle.registrationNumber}
+          </AppText>
+          <AppText>
+            Out {formatTime(movement.expectedDepartureAt)} · back{" "}
+            {formatTime(movement.expectedReturnAt)}
+          </AppText>
+          {movement.cargoSummary ? <AppText>Load: {movement.cargoSummary}</AppText> : null}
+          {movement.recipientName ? <AppText>For: {movement.recipientName}</AppText> : null}
+          {movement.customerReference || movement.deliveryReference || movement.purchaseOrderReference ? (
+            <AppText variant="caption">
+              {[movement.customerReference, movement.deliveryReference, movement.purchaseOrderReference]
+                .filter(Boolean)
+                .join(" · ")}
+            </AppText>
+          ) : null}
+          {movement.gateCheck ? (
+            <AppText variant="caption">
+              Gate check ({movement.gateCheck.direction.toLowerCase()}): {movement.gateCheck.state}
+              {movement.gateCheck.outstanding ? " — still to finish" : ""}
+            </AppText>
+          ) : (
+            <AppText variant="caption">Gate check not started.</AppText>
+          )}
+          {movement.blockedReason ? (
+            <Banner tone="danger" title="Held" message={movement.blockedReason} />
+          ) : null}
+        </Card>
+      ))}
+      <Card accessibilityLabel="If something is wrong">
+        <AppText variant="heading">If something is wrong</AppText>
+        <AppText>{data.escalationInstruction}</AppText>
+      </Card>
     </Screen>
   );
 }

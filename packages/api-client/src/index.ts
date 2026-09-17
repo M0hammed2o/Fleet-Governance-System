@@ -1,5 +1,6 @@
 import type {
   ApiFailureBody,
+  DriverMyDay,
   GateQueueItem,
   MobileBootstrapResponse,
   MobileMovementDetail,
@@ -200,6 +201,10 @@ export class GenbridgeMobileClient {
   }
   ownerOverview() {
     return this.request<OwnerOverview>("/api/mobile/owner/overview");
+  }
+  /** The signed-in driver's own day. No id parameter by design — the server resolves it. */
+  driverMyDay() {
+    return this.request<DriverMyDay>("/api/mobile/driver/my-day");
   }
   facialFallbacks(status: "PENDING" | "APPROVED" | "DENIED" = "PENDING") {
     return this.request<{ fallbacks: MobileManualFallbackSummary[] }>(

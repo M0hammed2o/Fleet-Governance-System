@@ -38,6 +38,16 @@ const AUDIT_LOG_ACTIONS = ["VIEW", "EXPORT"] as const;
 // Phase 2 — master data (PRODUCT_REQUIREMENTS.md MD-001..006)
 const DRIVER_ACTIONS = ["VIEW", "CREATE", "EDIT", "DELETE", "EXPORT"] as const;
 const VEHICLE_ACTIONS = ["VIEW", "CREATE", "EDIT", "DELETE", "EXPORT"] as const;
+/**
+ * A driver reading their OWN day, and nothing else (persona audit DR1-DR8).
+ *
+ * Deliberately not driver:VIEW or movement:VIEW: those are fleet-wide reads, and a driver must
+ * never be able to page through colleagues' assignments or the tenant's movement list. The one
+ * endpoint this unlocks resolves the Driver record from the signed-in user's own link, never
+ * from anything the client sends, so the permission cannot be widened by guessing an id. There
+ * is no CREATE/EDIT/APPROVE here at all — the driver experience is read-only by construction.
+ */
+const DRIVER_SELF_SERVICE_ACTIONS = ["VIEW"] as const;
 const COMPLIANCE_DOCUMENT_ACTIONS = ["VIEW", "CREATE", "EDIT", "DELETE", "AUDIT"] as const;
 const TYRE_CONFIG_ACTIONS = ["VIEW", "CREATE", "EDIT", "DELETE", "CONFIGURE"] as const;
 // EDIT covers draft/submit/cancel by the requester; APPROVE/REJECT are the
@@ -290,6 +300,7 @@ export const PERMISSION_CATALOGUE = {
   role: ROLE_ACTIONS,
   auditLog: AUDIT_LOG_ACTIONS,
   driver: DRIVER_ACTIONS,
+  driverSelfService: DRIVER_SELF_SERVICE_ACTIONS,
   vehicle: VEHICLE_ACTIONS,
   complianceDocument: COMPLIANCE_DOCUMENT_ACTIONS,
   tyrePositionConfig: TYRE_CONFIG_ACTIONS,
