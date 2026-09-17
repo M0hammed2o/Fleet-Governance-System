@@ -39,6 +39,20 @@ export const raiseExceptionSchema = z.object({
   inspectionResultId: z.string().trim().optional(),
 });
 
+/**
+ * The explicit wrong-driver action. Severity is restricted to HIGH/CRITICAL and
+ * `requiresSupervisorApproval` is not accepted from the client at all — the repository
+ * hard-codes it (see reportDriverMismatch).
+ */
+export const reportDriverMismatchSchema = z.object({
+  observedDriverDetails: z
+    .string()
+    .trim()
+    .min(3, "Describe who is at the gate")
+    .max(500),
+  severity: z.enum(["HIGH", "CRITICAL"]).optional(),
+});
+
 export const exceptionOutcomeActionSchema = z.enum([
   "WARNING",
   "MANUAL_REVIEW",

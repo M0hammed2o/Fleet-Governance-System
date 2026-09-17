@@ -280,6 +280,15 @@ function Home({ bootstrap }: { bootstrap: MobileBootstrapResponse }) {
   );
 }
 
+/** "1 h 20 min" / "45 min" — the guard needs the size of the delay, not a timestamp to subtract. */
+function formatOverdue(minutes: number | null): string {
+  if (minutes === null) return "an unknown time";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder === 0 ? `${hours} h` : `${hours} h ${remainder} min`;
+}
+
 function GuardHome({ bootstrap }: { bootstrap: MobileBootstrapResponse }) {
   const { client } = useAuth();
   const [siteId, setSiteId] = useState(bootstrap.sites[0]?.id ?? "");
@@ -376,10 +385,15 @@ function GuardHome({ bootstrap }: { bootstrap: MobileBootstrapResponse }) {
                 <AppText variant="heading">
                   {item.vehicle.registrationNumber}
                 </AppText>
-                <StatusBadge
-                  tone={item.authorization.allowed ? "success" : "danger"}
-                  label={item.authorization.allowed ? "Authorized" : "Blocked"}
-                />
+                <div className="badge-row">
+                  {item.overdue ? (
+                    <StatusBadge tone="danger" label="Overdue return" />
+                  ) : null}
+                  <StatusBadge
+                    tone={item.authorization.allowed ? "success" : "danger"}
+                    label={item.authorization.allowed ? "Authorized" : "Blocked"}
+                  />
+                </div>
               </div>
               <AppText>
                 {item.referenceCode} · {item.driver.name}
@@ -388,6 +402,13 @@ function GuardHome({ bootstrap }: { bootstrap: MobileBootstrapResponse }) {
                 {item.direction === "ENTRY" ? "Departure" : "Return"} ·{" "}
                 {item.site.name}
               </AppText>
+              {item.overdue ? (
+                <AppText variant="caption">
+                  Past expected return by{" "}
+                  {formatOverdue(item.overdueByMinutes)}. Complete the return
+                  check and tell the supervisor.
+                </AppText>
+              ) : null}
               <Tracker tracker={item.tracker} />
               <Button
                 label="Open movement"
@@ -560,6 +581,75 @@ function MovementWorkflow({
   );
 }
 
+/**
+ * The explicit wrong-driver report. Deliberately not a one-tap button: the officer has to say
+ * who is actually at the gate, because that sentence is what the supervisor acts on. The server
+ * files it as a CRITICAL supervisor-required exception and escalates in the same call — the
+ * officer cannot resolve it afterwards (see reportDriverMismatch).
+ */
+function WrongDriverAction({
+  approvedDriverName,
+  online,
+  busy,
+  onAction,
+}: {
+  approvedDriverName: string;
+  online: boolean;
+  busy: boolean;
+  onAction: (body: unknown, message: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [observed, setObserved] = useState("");
+  if (!open)
+    return (
+      <Button
+        tone="danger"
+        label="Wrong driver at the gate"
+        disabled={!online}
+        onClick={() => setOpen(true)}
+      />
+    );
+  return (
+    <Card accessibilityLabel="Report the wrong driver">
+      <AppText variant="heading">Wrong driver at the gate</AppText>
+      <AppText>
+        The approved driver for this movement is {approvedDriverName}. Reporting
+        this holds the vehicle for a supervisor. You will not be able to clear
+        it yourself.
+      </AppText>
+      <Field
+        label="Who is at the gate?"
+        value={observed}
+        onChange={(e) => setObserved(e.currentTarget.value)}
+      />
+      <AppText variant="caption">
+        Record the name and employee or ID number given, or write that the
+        person would not identify themselves.
+      </AppText>
+      <div className="button-row">
+        <Button
+          tone="danger"
+          label="Report and hold for supervisor"
+          disabled={!online || observed.trim().length < 3}
+          busy={busy}
+          onClick={() =>
+            void onAction(
+              { action: "WRONG_DRIVER", input: { observedDriverDetails: observed.trim() } },
+              "Wrong driver reported. The vehicle is held for supervisor review.",
+            )
+          }
+        />
+        <Button
+          tone="secondary"
+          label="Cancel"
+          disabled={busy}
+          onClick={() => setOpen(false)}
+        />
+      </div>
+    </Card>
+  );
+}
+
 function GateEventWorkflow({
   id,
   bootstrap,
@@ -687,6 +777,16 @@ function GateEventWorkflow({
       {event.status === "VEHICLE_CHECKS_IN_PROGRESS" ? (
         <Inspection event={event} busy={busy} onAction={act} />
       ) : null}
+      {["IDENTITY_PENDING", "VEHICLE_CHECKS_IN_PROGRESS"].includes(
+        event.status,
+      ) ? (
+        <WrongDriverAction
+          approvedDriverName={event.driver.name}
+          online={online}
+          busy={busy}
+          onAction={act}
+        />
+      ) : null}
       {event.status === "EXCEPTION_RAISED" ? (
         <Button
           label="Request supervisor review"
@@ -706,18 +806,30 @@ function GateEventWorkflow({
             value={reason}
             onChange={(e) => setReason(e.currentTarget.value)}
           />
+          {event.status === "SUPERVISOR_REVIEW" ? (
+            <AppText variant="caption">
+              Held for supervisor review. Clearing is not available here — a
+              supervisor resolves the exception on the web platform, or the
+              movement is blocked below.
+            </AppText>
+          ) : null}
           <div className="button-row">
-            <Button
-              label="Clear movement"
-              disabled={!online}
-              busy={busy}
-              onClick={() =>
-                void act(
-                  { action: "CLEAR", reason },
-                  "Movement clearance recorded.",
-                )
-              }
-            />
+            {/* CLEARED is only reachable from VEHICLE_CHECKS_IN_PROGRESS (gate-events/
+                state-machine.ts). Offering it during SUPERVISOR_REVIEW promised the officer
+                an override the server has always refused. */}
+            {event.status === "VEHICLE_CHECKS_IN_PROGRESS" ? (
+              <Button
+                label="Clear movement"
+                disabled={!online}
+                busy={busy}
+                onClick={() =>
+                  void act(
+                    { action: "CLEAR", reason },
+                    "Movement clearance recorded.",
+                  )
+                }
+              />
+            ) : null}
             <Button
               tone="danger"
               label="Block movement"

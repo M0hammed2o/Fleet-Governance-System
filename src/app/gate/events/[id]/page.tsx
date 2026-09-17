@@ -110,6 +110,8 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
   const [itemVideoMetadata, setItemVideoMetadata] = useState<Record<string, CapturedVideoMetadata | null>>({});
   const [itemShowRecorder, setItemShowRecorder] = useState<Record<string, boolean>>({});
   const [uploadingItemId, setUploadingItemId] = useState<string | null>(null);
+  const [wrongDriverOpen, setWrongDriverOpen] = useState(false);
+  const [wrongDriverObserved, setWrongDriverObserved] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -317,6 +319,52 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
           <Button size="gate" disabled={busy} onClick={() => call(`/api/gate/gate-events/${id}/vehicle-checks/start`)}>
             Begin guided vehicle inspection
           </Button>
+        )}
+
+        {/* Explicit wrong-driver action. Available in exactly the states the gate event can
+            move to EXCEPTION_RAISED from. The server files it CRITICAL, supervisor-required
+            and escalated — the officer who reports it cannot then resolve or clear it. */}
+        {(event.status === "IDENTITY_PENDING" || event.status === "VEHICLE_CHECKS_IN_PROGRESS") && (
+          wrongDriverOpen ? (
+            <div className="space-y-3 rounded-panel border-l-[3px] border-l-crit-strong bg-crit-tint p-lg">
+              <h2 className="text-[13px] font-semibold text-crit-dark">Wrong driver at the gate</h2>
+              <p className="text-[13px] text-crit-dark">
+                The approved driver for {event.movementAuthorisation.referenceCode} is {event.driver.name}.
+                Reporting this raises a critical exception and holds the vehicle for a supervisor.
+                You will not be able to clear it yourself.
+              </p>
+              <Input
+                value={wrongDriverObserved}
+                onChange={(e) => setWrongDriverObserved(e.target.value)}
+                placeholder="Who is at the gate? Name and employee/ID number given, or that they would not identify themselves"
+              />
+              <div className="flex gap-2">
+                <Button
+                  variant="destructive-primary"
+                  size="gate"
+                  disabled={busy || wrongDriverObserved.trim().length < 3}
+                  onClick={async () => {
+                    const result = await call(`/api/gate/gate-events/${id}/driver-mismatch`, {
+                      observedDriverDetails: wrongDriverObserved.trim(),
+                    });
+                    if (result) {
+                      setWrongDriverOpen(false);
+                      setWrongDriverObserved("");
+                    }
+                  }}
+                >
+                  Report and hold for supervisor
+                </Button>
+                <Button variant="secondary" size="gate" disabled={busy} onClick={() => setWrongDriverOpen(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button variant="destructive-secondary" size="gate" disabled={busy} onClick={() => setWrongDriverOpen(true)}>
+              Wrong driver at the gate
+            </Button>
+          )
         )}
 
         {event.status === "VEHICLE_CHECKS_IN_PROGRESS" && event.inspectionTemplate && (

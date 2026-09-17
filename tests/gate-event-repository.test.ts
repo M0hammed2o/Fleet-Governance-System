@@ -7,6 +7,8 @@ import {
   beginVehicleChecks,
   recordInspectionResult,
   raiseException,
+  reportDriverMismatch,
+  DRIVER_MISMATCH_EXCEPTION_CODE,
   escalateExceptionToSupervisor,
   resolveException,
   clearGateEvent,
@@ -351,6 +353,196 @@ describe("exception resolution — hard self-approval rule (not tenant-configura
     await expect(
       resolveException({ tenantId: tenant.id, exceptionId: exception.id, actorUserId: supervisor.id, outcomeAction: "WARNING" }),
     ).rejects.toBeInstanceOf(ExceptionAlreadyResolvedError);
+  });
+});
+
+describe("explicit wrong-driver action", () => {
+  async function atState(state: "IDENTITY_PENDING" | "VEHICLE_CHECKS_IN_PROGRESS") {
+    const setup = await baseSetup();
+    const movement = await approvedMovement(setup.tenant.id, setup.site.id, setup.vehicle.id, setup.driver.id, setup.requester.id);
+    const gateEvent = await startGateEvent({
+      tenantId: setup.tenant.id,
+      movementAuthorisationId: movement.id,
+      gateId: setup.gate.id,
+      direction: "ENTRY",
+      securityOfficerUserId: setup.officer.id,
+    });
+    await moveToIdentityPending(setup.tenant.id, gateEvent!.id, setup.officer.id);
+    if (state === "VEHICLE_CHECKS_IN_PROGRESS") {
+      await verifyIdentityForGateEvent(setup.tenant.id, gateEvent!.id, setup.officer.id, "normal-capture");
+      await beginVehicleChecks(setup.tenant.id, gateEvent!.id, setup.officer.id);
+    }
+    return { ...setup, movement, gateEvent: gateEvent! };
+  }
+
+  it("raises a CRITICAL supervisor-required exception and escalates in one step, from the identity check", async () => {
+    const { tenant, officer, gateEvent, driver, movement } = await atState("IDENTITY_PENDING");
+
+    const result = await reportDriverMismatch({
+      tenantId: tenant.id,
+      gateEventId: gateEvent.id,
+      actorUserId: officer.id,
+      observedDriverDetails: "Says his name is J. Nkosi, no company ID on him.",
+    });
+
+    expect(result?.exception.severity).toBe("CRITICAL");
+    expect(result?.exception.requiresSupervisorApproval).toBe(true);
+    expect(result?.exception.raisedByUserId).toBe(officer.id);
+    // The description carries both sides so the supervisor does not have to open two screens.
+    expect(result?.exception.description).toContain(driver.name);
+    expect(result?.exception.description).toContain(movement.referenceCode);
+    expect(result?.exception.description).toContain("J. Nkosi");
+    expect(result?.gateEvent?.status).toBe("SUPERVISOR_REVIEW");
+  });
+
+  it("also works once vehicle checks have started", async () => {
+    const { tenant, officer, gateEvent } = await atState("VEHICLE_CHECKS_IN_PROGRESS");
+
+    const result = await reportDriverMismatch({
+      tenantId: tenant.id,
+      gateEventId: gateEvent.id,
+      actorUserId: officer.id,
+      observedDriverDetails: "Different person to the approved driver.",
+    });
+
+    expect(result?.gateEvent?.status).toBe("SUPERVISOR_REVIEW");
+  });
+
+  it("accepts HIGH but nothing lower — severity is never taken below the caller's two allowed values", async () => {
+    const { tenant, officer, gateEvent } = await atState("IDENTITY_PENDING");
+
+    const result = await reportDriverMismatch({
+      tenantId: tenant.id,
+      gateEventId: gateEvent.id,
+      actorUserId: officer.id,
+      observedDriverDetails: "Relief driver sent by the depot, not on the authorisation.",
+      severity: "HIGH",
+    });
+
+    expect(result?.exception.severity).toBe("HIGH");
+    expect(result?.exception.requiresSupervisorApproval).toBe(true);
+  });
+
+  it("ignores a tenant exception-type default that would downgrade it, but still files under that type", async () => {
+    const { tenant, officer, gateEvent } = await atState("IDENTITY_PENDING");
+    // A tenant admin could edit the catalogue entry down to a warning. The action must not
+    // inherit that — the severity and the supervisor requirement are the point of the action.
+    const exceptionType = await prisma.exceptionType.create({
+      data: {
+        tenantId: tenant.id,
+        code: DRIVER_MISMATCH_EXCEPTION_CODE,
+        label: "Driver mismatch",
+        defaultSeverity: "LOW",
+        defaultOutcomeAction: "WARNING",
+        requiresSupervisorApproval: false,
+      },
+    });
+
+    const result = await reportDriverMismatch({
+      tenantId: tenant.id,
+      gateEventId: gateEvent.id,
+      actorUserId: officer.id,
+      observedDriverDetails: "Not the approved driver.",
+    });
+
+    expect(result?.exception.exceptionTypeId).toBe(exceptionType.id);
+    expect(result?.exception.severity).toBe("CRITICAL");
+    expect(result?.exception.requiresSupervisorApproval).toBe(true);
+  });
+
+  it("cannot be resolved by the officer who reported it", async () => {
+    const { tenant, officer, gateEvent } = await atState("IDENTITY_PENDING");
+    const result = await reportDriverMismatch({
+      tenantId: tenant.id,
+      gateEventId: gateEvent.id,
+      actorUserId: officer.id,
+      observedDriverDetails: "Not the approved driver.",
+    });
+
+    await expect(
+      resolveException({
+        tenantId: tenant.id,
+        exceptionId: result!.exception.id,
+        actorUserId: officer.id,
+        outcomeAction: "CLEARED_WITH_OBSERVATION",
+      }),
+    ).rejects.toBeInstanceOf(SelfApprovalNotAllowedError);
+  });
+
+  it("cannot be walked back to vehicle checks by starting checks again (silent-override path)", async () => {
+    const { tenant, officer, gateEvent } = await atState("VEHICLE_CHECKS_IN_PROGRESS");
+    await reportDriverMismatch({
+      tenantId: tenant.id,
+      gateEventId: gateEvent.id,
+      actorUserId: officer.id,
+      observedDriverDetails: "Not the approved driver.",
+    });
+
+    // The state table permits SUPERVISOR_REVIEW -> VEHICLE_CHECKS_IN_PROGRESS, but only
+    // resolveException() owns that edge. Without this precondition the officer could re-enter
+    // checks and then clear the vehicle, with no supervisor ever seeing the report.
+    await expect(beginVehicleChecks(tenant.id, gateEvent.id, officer.id)).rejects.toBeInstanceOf(GateEventPreconditionError);
+    await expect(
+      clearGateEvent({ tenantId: tenant.id, gateEventId: gateEvent.id, actorUserId: officer.id, reason: "Looked fine after all" }),
+    ).rejects.toBeInstanceOf(InvalidGateEventTransitionError);
+
+    const after = await getGateEventInTenant(tenant.id, gateEvent.id);
+    expect(after?.status).toBe("SUPERVISOR_REVIEW");
+  });
+
+  it("lets a supervisor resolve it to a security hold, which denies the gate event", async () => {
+    const { tenant, officer, supervisor, gateEvent } = await atState("IDENTITY_PENDING");
+    const result = await reportDriverMismatch({
+      tenantId: tenant.id,
+      gateEventId: gateEvent.id,
+      actorUserId: officer.id,
+      observedDriverDetails: "Not the approved driver.",
+    });
+
+    const resolved = await resolveException({
+      tenantId: tenant.id,
+      exceptionId: result!.exception.id,
+      actorUserId: supervisor.id,
+      outcomeAction: "SECURITY_HOLD",
+      resolutionNotes: "Vehicle held, depot contacted.",
+    });
+
+    expect(resolved?.gateEvent?.status).toBe("DENIED");
+  });
+
+  it("rejects the report outside the states a gate event can raise an exception from", async () => {
+    const { tenant, officer, gateEvent } = await atState("IDENTITY_PENDING");
+    await cancelGateEvent(tenant.id, gateEvent.id, officer.id);
+
+    await expect(
+      reportDriverMismatch({
+        tenantId: tenant.id,
+        gateEventId: gateEvent.id,
+        actorUserId: officer.id,
+        observedDriverDetails: "Not the approved driver.",
+      }),
+    ).rejects.toBeInstanceOf(GateEventPreconditionError);
+  });
+
+  it("cannot be raised against another tenant's gate event", async () => {
+    const { gateEvent } = await atState("IDENTITY_PENDING");
+    const otherTenant = await createTenant();
+    const otherRole = await createRole(otherTenant.id);
+    const otherOfficer = await createUser({
+      tenantId: otherTenant.id,
+      roleId: otherRole.id,
+      email: `${crypto.randomUUID()}@example.test`,
+    });
+
+    await expect(
+      reportDriverMismatch({
+        tenantId: otherTenant.id,
+        gateEventId: gateEvent.id,
+        actorUserId: otherOfficer.id,
+        observedDriverDetails: "Not the approved driver.",
+      }),
+    ).resolves.toBeNull();
+    expect(await prisma.exception.count({ where: { tenantId: otherTenant.id } })).toBe(0);
   });
 });
 

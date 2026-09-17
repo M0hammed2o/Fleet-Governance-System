@@ -770,6 +770,10 @@ async function seedGateOperations(
     { code: "DAMAGE_FOUND", label: "Unexplained vehicle damage found", defaultSeverity: "HIGH" as const, defaultOutcomeAction: "WORKSHOP_LOCKOUT" as const, requiresSupervisorApproval: true },
     { code: "DOCUMENT_ISSUE", label: "Supporting document issue (not yet expired)", defaultSeverity: "MEDIUM" as const, defaultOutcomeAction: "MANUAL_REVIEW" as const, requiresSupervisorApproval: false },
     { code: "MISSING_PPE", label: "Driver missing required PPE", defaultSeverity: "LOW" as const, defaultOutcomeAction: "WARNING" as const, requiresSupervisorApproval: false },
+    // Filed by the explicit wrong-driver action (reportDriverMismatch). The action hard-codes
+    // CRITICAL + supervisor-required regardless of what this row says; the row exists so the
+    // reports group wrong-driver events under a named type rather than "uncategorised".
+    { code: "DRIVER_MISMATCH", label: "Driver at the gate is not the approved driver", defaultSeverity: "CRITICAL" as const, defaultOutcomeAction: "SECURITY_HOLD" as const, requiresSupervisorApproval: true },
   ];
   const exceptionTypeByCode = new Map<string, string>();
   for (const spec of exceptionTypeSpecs) {

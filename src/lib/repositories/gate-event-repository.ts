@@ -662,7 +662,26 @@ export async function markIdentityVerifiedManually(
 
 // --- Guided vehicle inspection ----------------------------------------------
 
+/**
+ * Starts the guided inspection. Only from IDENTITY_VERIFIED.
+ *
+ * The state table also permits EXCEPTION_RAISED -> VEHICLE_CHECKS_IN_PROGRESS and
+ * SUPERVISOR_REVIEW -> VEHICLE_CHECKS_IN_PROGRESS, but those two edges belong to
+ * resolveException() alone — that is where the self-approval and escalation rules live.
+ * Without this precondition an officer who raised a serious exception could simply call
+ * "start checks" again, land back in VEHICLE_CHECKS_IN_PROGRESS and clear the vehicle,
+ * silently overriding an escalation no supervisor ever saw.
+ */
 export async function beginVehicleChecks(tenantId: string, gateEventId: string, actorUserId: string) {
+  const gateEvent = await prisma.gateEvent.findFirst({ where: tenantWhere(tenantId, { id: gateEventId }) });
+  if (!gateEvent) return null;
+  if (gateEvent.status !== "IDENTITY_VERIFIED") {
+    throw new GateEventPreconditionError(
+      gateEvent.status === "EXCEPTION_RAISED" || gateEvent.status === "SUPERVISOR_REVIEW"
+        ? "This gate event has an open exception. It must be resolved by an authorised approver before checks can continue."
+        : `Gate event must be IDENTITY_VERIFIED to begin vehicle checks (current: ${gateEvent.status}).`,
+    );
+  }
   return transitionGateEvent(tenantId, gateEventId, "VEHICLE_CHECKS_IN_PROGRESS", actorUserId, "gateEvent.vehicleChecksStarted");
 }
 
@@ -834,6 +853,79 @@ export async function raiseException(input: RaiseExceptionInput) {
 
 export async function escalateExceptionToSupervisor(tenantId: string, gateEventId: string, actorUserId: string) {
   return transitionGateEvent(tenantId, gateEventId, "SUPERVISOR_REVIEW", actorUserId, "gateEvent.escalatedToSupervisorReview");
+}
+
+/**
+ * Tenant-configurable exception type for the wrong-driver action. Optional: the action works
+ * whether or not the tenant has this row (only the demo seed creates it), it just files under
+ * the tenant's own catalogue entry when one exists so reporting groups correctly.
+ */
+export const DRIVER_MISMATCH_EXCEPTION_CODE = "DRIVER_MISMATCH";
+
+export interface ReportDriverMismatchInput {
+  tenantId: string;
+  gateEventId: string;
+  actorUserId: string;
+  /** What the officer actually saw — the person's stated name, ID shown, or "refused to identify". */
+  observedDriverDetails: string;
+  /** CRITICAL unless the officer downgrades to HIGH. Nothing lower is accepted. */
+  severity?: "HIGH" | "CRITICAL";
+}
+
+/**
+ * "The person at the gate is not the approved driver" — one explicit action instead of leaving
+ * the officer to describe it in a free-text exception at whatever severity they pick.
+ *
+ * Three properties the persona audit (docs/pilot/PERSONA_COVERAGE_AUDIT.md G4) asked for:
+ *   - severity is HIGH or CRITICAL, never lower, and never inherited from an editable
+ *     ExceptionType default;
+ *   - requiresSupervisorApproval is hard-coded true, so resolveException() refuses the officer
+ *     who raised it (SelfApprovalNotAllowedError) — a wrong-driver report cannot be closed by
+ *     the person who made it;
+ *   - the event is escalated to SUPERVISOR_REVIEW in the same call, so the only ways out are a
+ *     supervisor resolution or DENIED. Combined with beginVehicleChecks()'s precondition there
+ *     is no route back to clearance that a supervisor has not been through.
+ *
+ * Reversing this is deliberately not an officer-side action: an escalation raised in error is
+ * resolved by a supervisor like any other, which leaves the audit trail intact.
+ */
+export async function reportDriverMismatch(input: ReportDriverMismatchInput) {
+  const gateEvent = await prisma.gateEvent.findFirst({
+    where: tenantWhere(input.tenantId, { id: input.gateEventId }),
+    include: { driver: true, movementAuthorisation: { select: { referenceCode: true } } },
+  });
+  if (!gateEvent) return null;
+
+  if (!isValidGateEventTransition(gateEvent.status as GateEventStatus, "EXCEPTION_RAISED")) {
+    throw new GateEventPreconditionError(
+      `A wrong-driver report can only be made while the vehicle is being processed at the gate (current: ${gateEvent.status}).`,
+    );
+  }
+
+  const exceptionType = await prisma.exceptionType.findFirst({
+    where: tenantWhere(input.tenantId, { code: DRIVER_MISMATCH_EXCEPTION_CODE }),
+    select: { id: true },
+  });
+
+  const approvedDriver = gateEvent.driver.employeeNumber
+    ? `${gateEvent.driver.name} (${gateEvent.driver.employeeNumber})`
+    : gateEvent.driver.name;
+
+  const exception = await raiseException({
+    tenantId: input.tenantId,
+    gateEventId: input.gateEventId,
+    actorUserId: input.actorUserId,
+    description:
+      `Wrong driver reported at the gate on ${gateEvent.movementAuthorisation.referenceCode}. ` +
+      `Approved driver: ${approvedDriver}. Officer observation: ${input.observedDriverDetails}`,
+    severity: input.severity ?? "CRITICAL",
+    requiresSupervisorApproval: true,
+    exceptionTypeId: exceptionType?.id ?? null,
+  });
+  if (!exception) return null;
+
+  const escalated = await escalateExceptionToSupervisor(input.tenantId, input.gateEventId, input.actorUserId);
+  return { exception, gateEvent: escalated };
 }
 
 const CONTINUE_OUTCOMES = new Set<ExceptionOutcomeAction>([

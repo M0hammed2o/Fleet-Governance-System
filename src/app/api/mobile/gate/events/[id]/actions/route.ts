@@ -15,6 +15,7 @@ import {
   moveToIdentityPending,
   raiseException,
   recordInspectionResult,
+  reportDriverMismatch,
   runSyntheticFacialVerificationAttempt,
   markIdentityVerifiedManually,
   getGateEventInTenant,
@@ -39,7 +40,8 @@ export async function POST(
         parsed.error.issues[0]?.message ?? "Invalid action.",
       );
     if (
-      parsed.data.action === "RAISE_EXCEPTION" &&
+      (parsed.data.action === "RAISE_EXCEPTION" ||
+        parsed.data.action === "WRONG_DRIVER") &&
       !(await hasPermission(session, "exception", "CREATE"))
     )
       throw new ApiError(403, "This action is not permitted.");
@@ -151,6 +153,15 @@ export async function POST(
                 ...parsed.data.input,
               }),
             };
+          case "WRONG_DRIVER":
+            // Raises a CRITICAL supervisor-required exception AND escalates in one step —
+            // see reportDriverMismatch. Returns { exception, gateEvent }.
+            return reportDriverMismatch({
+              tenantId: session.tenantId,
+              gateEventId: id,
+              actorUserId: session.userId,
+              ...parsed.data.input,
+            });
           case "ESCALATE":
             return {
               gateEvent: await escalateExceptionToSupervisor(

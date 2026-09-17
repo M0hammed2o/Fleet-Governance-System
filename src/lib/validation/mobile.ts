@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   recordInspectionResultSchema,
   raiseExceptionSchema,
+  reportDriverMismatchSchema,
 } from "@/lib/validation/gate-event";
 import { BIOMETRIC_SIMULATOR_SCENARIOS } from "@/lib/facial-verification/simulator";
 
@@ -27,6 +28,10 @@ export const mobileGateActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("RAISE_EXCEPTION"),
     input: raiseExceptionSchema,
+  }),
+  z.object({
+    action: z.literal("WRONG_DRIVER"),
+    input: reportDriverMismatchSchema,
   }),
   z.object({ action: z.literal("ESCALATE") }),
   z.object({
