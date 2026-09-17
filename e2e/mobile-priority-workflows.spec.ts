@@ -288,6 +288,15 @@ async function installMobileApi(
     }
     if (url.pathname.endsWith("/owner/overview")) {
       await fulfill(route, {
+        fleetStatus: {
+          fleetSize: 10,
+          out: 4,
+          onSite: 6,
+          available: 5,
+          overdue: 1,
+          compliance: { percentage: 80, vehiclesWithExpiredDocuments: 2, vehiclesWithoutDocuments: 1 },
+          lateReturnToleranceMinutes: 30,
+        },
         counts: {
           vehiclesOut: 4,
           overdue: 1,
@@ -462,7 +471,13 @@ test("Owner reviews summary, provenance and performs one authorized approval", a
   await signIn(page, "owner", api);
   await page.getByRole("button", { name: "Open overview" }).click();
   await expect(page.getByRole("heading", { name: "Fleet overview" })).toBeVisible();
-  await expect(page.getByLabel("Vehicles out: 4")).toBeVisible();
+  // Out / on site / available / overdue, from the one fleet status summary the web dashboard
+  // uses too (lib/fleet/fleet-status-summary.ts).
+  await expect(page.getByLabel("Out: 4")).toBeVisible();
+  await expect(page.getByLabel("On site: 6")).toBeVisible();
+  await expect(page.getByLabel("Available: 5")).toBeVisible();
+  await expect(page.getByLabel("Overdue: 1")).toBeVisible();
+  await expect(page.getByText("80% of 10 vehicles have no expired document.")).toBeVisible();
   await expect(page.getByText("Synthetic tracker data present")).toBeVisible();
   await expect(page.getByText(/not evidence of wrongdoing/i)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Manual identity fallback approvals" })).toBeVisible();

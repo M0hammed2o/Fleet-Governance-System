@@ -65,10 +65,25 @@ export default async function DashboardPage() {
     m.openExceptions > 0 && { label: "Open exceptions", detail: `${m.openExceptions} in the operational review queue`, href: "/admin/reconciliations", severity: "warning" as const },
   ].filter((item): item is AttentionItem => Boolean(item));
 
+  // Out / on site / available / overdue and the compliance percentage all come from one place
+  // (lib/fleet/fleet-status-summary.ts), and each tile carries the definition its number was
+  // built from — the owner should never have to guess what "available" counted.
+  const f = dashboard.fleetStatus;
   const fleetToday: [string, string | number, string][] = [
     ["Fleet loaded", `${m.totalVehicles} / ${m.declaredVehicles}`, `${m.outstandingVehicles} outstanding`],
-    ["Available", m.activeVehicles, "Operational, not currently out"],
-    ["Currently out", m.vehiclesOut, "On an in-progress movement"],
+    ["Out", f.out, "On a movement in progress — left the site, not yet checked back in"],
+    ["On site", f.onSite, "Every other vehicle on the fleet list, workshop vehicles included"],
+    ["Available", f.available, "On site and operational — could be dispatched now"],
+    [
+      "Overdue",
+      f.overdue,
+      `Out and past the expected return, allowing ${f.lateReturnToleranceMinutes} min grace`,
+    ],
+    [
+      "Document compliance",
+      f.compliance.percentage === null ? "—" : `${f.compliance.percentage}%`,
+      `${f.compliance.vehiclesWithExpiredDocuments} with an expired document · ${f.compliance.vehiclesWithoutDocuments} with none loaded, which this does not count against you`,
+    ],
     ["Unavailable", m.unavailableVehicles, "Workshop, security lockout or decommissioned"],
     ["Drivers", m.totalDrivers, `${m.assignedDrivers} assigned · ${m.unassignedDrivers} unassigned`],
   ];

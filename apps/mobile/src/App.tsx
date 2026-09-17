@@ -1086,13 +1086,40 @@ function OwnerHome({ bootstrap }: { bootstrap: MobileBootstrapResponse }) {
       ) ? (
         <ManualFallbackApprovals bootstrap={bootstrap} />
       ) : null}
+      <Card accessibilityLabel="Where the fleet is right now">
+        <AppText variant="heading">Where the fleet is</AppText>
+        <div className="metrics">
+          <Metric label="Out" value={data.fleetStatus.out} />
+          <Metric label="On site" value={data.fleetStatus.onSite} />
+          <Metric label="Available" value={data.fleetStatus.available} />
+          <Metric
+            label="Overdue"
+            value={data.fleetStatus.overdue}
+            danger={data.fleetStatus.overdue > 0}
+          />
+        </div>
+        <AppText variant="caption">
+          Out means a movement is in progress. On site is everything else, including vehicles in
+          the workshop. Available is on site and operational. Overdue is out and past the
+          expected return, allowing {data.fleetStatus.lateReturnToleranceMinutes} minutes grace.
+        </AppText>
+      </Card>
+      <Card accessibilityLabel="Document compliance">
+        <AppText variant="heading">Document compliance</AppText>
+        <AppText>
+          {data.fleetStatus.compliance.percentage === null
+            ? "No vehicles loaded yet."
+            : `${data.fleetStatus.compliance.percentage}% of ${data.fleetStatus.fleetSize} vehicles have no expired document.`}
+        </AppText>
+        <AppText variant="caption">
+          {data.fleetStatus.compliance.vehiclesWithExpiredDocuments} with an expired document
+          {data.fleetStatus.compliance.vehiclesWithoutDocuments > 0
+            ? ` · ${data.fleetStatus.compliance.vehiclesWithoutDocuments} with no documents loaded at all, which this percentage does not count against you`
+            : ""}
+          .
+        </AppText>
+      </Card>
       <div className="metrics">
-        <Metric label="Vehicles out" value={data.counts.vehiclesOut} />
-        <Metric
-          label="Overdue"
-          value={data.counts.overdue}
-          danger={data.counts.overdue > 0}
-        />
         <Metric
           label="Awaiting approval"
           value={data.counts.awaitingApproval}

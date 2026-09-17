@@ -4,6 +4,8 @@ import { tenantWhere } from "@/lib/db/tenant-scope";
 import type { AuthenticatedSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/authorize";
 import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
+import { overdueCutoff, overdueMovementFilter } from "@/lib/movements/overdue";
+import { getFleetStatusSummary } from "@/lib/fleet/fleet-status-summary";
 import type { Prisma } from "@/generated/prisma/client";
 
 export async function getMobileOwnerOverview(session: AuthenticatedSession) {
@@ -14,7 +16,7 @@ export async function getMobileOwnerOverview(session: AuthenticatedSession) {
     "VIEW",
   );
   const lateReturnToleranceMinutes = await getGovernanceSettingValue(session.tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES);
-  const overdueCutoff = new Date(now.getTime() - lateReturnToleranceMinutes * 60_000);
+  const cutoff = overdueCutoff(now, lateReturnToleranceMinutes);
   const [
     vehiclesOut,
     overdue,
@@ -26,6 +28,7 @@ export async function getMobileOwnerOverview(session: AuthenticatedSession) {
     recentGateEvents,
     recentReconciliations,
     investigations,
+    fleetStatus,
   ] = await Promise.all([
     prisma.movementAuthorisation.findMany({
       where: tenantWhere(session.tenantId, {
@@ -34,11 +37,14 @@ export async function getMobileOwnerOverview(session: AuthenticatedSession) {
       distinct: ["vehicleId"],
       select: { vehicleId: true },
     }),
+    // Was "any non-terminal movement past its return time", which counted movements that had
+    // never left the site and disagreed with the web dashboard's own overdue number for the
+    // same fleet. Both now use the shared definition (lib/movements/overdue.ts).
     prisma.movementAuthorisation.count({
-      where: tenantWhere(session.tenantId, {
-        expectedReturnAt: { lt: overdueCutoff },
-        status: { notIn: ["COMPLETED", "CANCELLED", "REJECTED", "EXPIRED"] },
-      } satisfies Prisma.MovementAuthorisationWhereInput),
+      where: tenantWhere(
+        session.tenantId,
+        overdueMovementFilter(cutoff) satisfies Prisma.MovementAuthorisationWhereInput,
+      ),
     }),
     prisma.movementAuthorisation.count({
       where: tenantWhere(session.tenantId, {
@@ -99,6 +105,7 @@ export async function getMobileOwnerOverview(session: AuthenticatedSession) {
           },
         })
       : Promise.resolve([]),
+    getFleetStatusSummary(session.tenantId, now),
   ]);
   const latestByVehicle = new Map<string, (typeof latestTracking)[number]>();
   for (const event of latestTracking)
@@ -123,6 +130,7 @@ export async function getMobileOwnerOverview(session: AuthenticatedSession) {
       openExceptions,
       highRiskIndicators,
     },
+    fleetStatus,
     tracker: { fresh, stale, unavailable, synthetic },
     recentActivity: recentGateEvents.map((event) => ({
       id: event.id,

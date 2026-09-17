@@ -125,7 +125,28 @@ export interface MobileNotification {
   deepLink: string | null;
 }
 
+/**
+ * Out / on site / available / overdue plus one compliance percentage, computed once in
+ * lib/fleet/fleet-status-summary.ts. The definitions the numbers are built from live there and
+ * are shown to the owner next to the figures.
+ */
+export interface FleetStatusSummary {
+  fleetSize: number;
+  out: number;
+  onSite: number;
+  available: number;
+  overdue: number;
+  compliance: {
+    /** Null for an empty fleet — unknown, not 100%. */
+    percentage: number | null;
+    vehiclesWithExpiredDocuments: number;
+    vehiclesWithoutDocuments: number;
+  };
+  lateReturnToleranceMinutes: number;
+}
+
 export interface OwnerOverview {
+  fleetStatus: FleetStatusSummary;
   counts: {
     vehiclesOut: number;
     overdue: number;

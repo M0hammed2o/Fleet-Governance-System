@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { calculateRatingsForTenant } from "@/lib/repositories/driver-rating-repository";
 import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 import { getTrackerConfiguration } from "@/lib/repositories/tracker-provider-config-repository";
+import { overdueCutoff, overdueMovementFilter } from "@/lib/movements/overdue";
+import { getFleetStatusSummary } from "@/lib/fleet/fleet-status-summary";
 
 const TRACKER_MISMATCH_CATEGORIES = ["TRACKER_ODOMETER_VARIANCE", "TRACKER_RETURN_TIME_VARIANCE", "TRACKER_DRIVER_MISMATCH"] as const;
 const GATE_DISCREPANCY_CATEGORIES = ["ODOMETER", "FUEL"] as const;
@@ -25,7 +27,9 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
     getGovernanceSettingValue(tenantId, GOVERNANCE_SETTING_KEYS.LATE_RETURN_TOLERANCE_MINUTES),
   ]);
   const warningDate = new Date(now.getTime() + expiryWarningDays * 86_400_000);
-  const overdueCutoff = new Date(now.getTime() - lateReturnToleranceMinutes * 60_000);
+  // One definition of overdue, shared with the gate queue, the dispatch list and the owner
+  // summary (lib/movements/overdue.ts) — this used to be an inline copy of the same arithmetic.
+  const cutoff = overdueCutoff(now, lateReturnToleranceMinutes);
   const todayStart = startOfToday(now);
   const [
     tenant, totalVehicles, activeVehicles, unavailableVehicles, totalDrivers, assignedDrivers,
@@ -33,7 +37,7 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
     vehiclesOut, dispatchesAwaitingApproval, overdueMovements, departuresToday, returnsToday,
     trackerMismatchCount, odometerFuelDiscrepancyCount, unresolvedInvestigations,
     highRiskVehicleIndicators, highRiskDriverIndicators, recentSevereExceptions,
-    documentsNeedingReview,
+    documentsNeedingReview, fleetStatus,
   ] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, demoWorkspace: true, onboardingProgress: { select: { declaredFleetSize: true, completedAt: true } } } }),
     prisma.vehicle.count({ where: { tenantId, archivedAt: null } }),
@@ -53,7 +57,7 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
     getTrackerConfiguration(tenantId),
     prisma.movementAuthorisation.findMany({ where: { tenantId, status: "IN_PROGRESS" }, distinct: ["vehicleId"], select: { vehicleId: true } }),
     prisma.movementAuthorisation.count({ where: { tenantId, status: "SUBMITTED" } }),
-    prisma.movementAuthorisation.count({ where: { tenantId, status: "IN_PROGRESS", expectedReturnAt: { lt: overdueCutoff } } }),
+    prisma.movementAuthorisation.count({ where: { tenantId, ...overdueMovementFilter(cutoff) } }),
     prisma.gateEvent.count({ where: { tenantId, direction: "EXIT", completedAt: { gte: todayStart } } }),
     prisma.gateEvent.count({ where: { tenantId, direction: "ENTRY", completedAt: { gte: todayStart } } }),
     prisma.reconciliationDiscrepancy.count({ where: { tenantId, status: "OPEN", category: { in: [...TRACKER_MISMATCH_CATEGORIES] } } }),
@@ -63,11 +67,13 @@ export async function getManagementDashboard(tenantId: string, now = new Date())
     prisma.analyticsIndicator.findMany({ where: { tenantId, subjectType: "DRIVER", severity: { in: ["HIGH", "CRITICAL"] }, status: { in: ["OPEN", "ESCALATED"] } }, distinct: ["subjectId"], select: { subjectId: true, subjectLabel: true } }),
     prisma.exception.findMany({ where: { tenantId, resolvedAt: null, severity: { in: ["HIGH", "CRITICAL"] } }, orderBy: { raisedAt: "desc" }, take: 5, select: { id: true, severity: true, description: true, raisedAt: true, vehicle: { select: { registrationNumber: true } }, gateEvent: { select: { vehicle: { select: { registrationNumber: true } } } } } }),
     prisma.documentExtraction.count({ where: { tenantId, status: { in: ["NEEDS_REVIEW", "EXTRACTED"] } } }),
+    getFleetStatusSummary(tenantId, now),
   ]);
   if (!tenant) return null;
   const declared = tenant.onboardingProgress?.declaredFleetSize ?? totalVehicles;
   return {
     tenant,
+    fleetStatus,
     metrics: {
       totalVehicles,
       declaredVehicles: declared,
