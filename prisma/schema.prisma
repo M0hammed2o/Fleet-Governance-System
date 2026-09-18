@@ -294,7 +294,9 @@ model User {
   updatedAt   DateTime  @updatedAt
   lastLoginAt DateTime?
 
-  /** At most one Driver record per login — see Driver.userId. */
+  /**
+   * At most one Driver record per login — see Driver.userId.
+   */
   driverProfile                       Driver?                            @relation("DriverLogin")
   passwordResetTokens                 PasswordResetToken[]               @relation("PasswordResetTokens")
   sessions                            Session[]
@@ -543,7 +545,6 @@ model Session {
  * digest of the token is persisted, so a database leak alone yields nothing usable. The raw
  * token exists exactly twice — in the delivered link and in the request that redeems it — and
  * is never logged, audited or returned by any API.
- *
  * Single-use and short-lived by construction: `consumedAt` is set the moment a token is
  * redeemed, `invalidatedAt` when it is superseded (a newer request, a password change, or an
  * administrator reset), and both are checked alongside `expiresAt` on every redemption.
@@ -557,10 +558,12 @@ model PasswordResetToken {
 
   tokenHash String @unique
 
-  expiresAt     DateTime
-  consumedAt    DateTime?
-  invalidatedAt DateTime?
-  /** Why it was invalidated (SUPERSEDED, PASSWORD_CHANGED, ADMIN_RESET, CONSUMED_SIBLING). */
+  expiresAt          DateTime
+  consumedAt         DateTime?
+  invalidatedAt      DateTime?
+  /**
+   * Why it was invalidated (SUPERSEDED, PASSWORD_CHANGED, ADMIN_RESET, CONSUMED_SIBLING).
+   */
   invalidationReason String?
 
   requestIp String?
