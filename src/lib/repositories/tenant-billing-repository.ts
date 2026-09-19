@@ -219,9 +219,11 @@ export interface EffectivePricing {
  * caller has already established its own authorisation.
  */
 export async function getEffectivePricingForTenant(tenantId: string, at: Date = new Date()): Promise<EffectivePricing> {
+  // Same deterministic tie-break as getCurrentPlatformPricing: two agreements for one tenant
+  // can share an effective date, and which one is billed must not depend on row order.
   const agreement = await prisma.tenantPricingAgreement.findFirst({
     where: { tenantId, effectiveFrom: { lte: at } },
-    orderBy: { effectiveFrom: "desc" },
+    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }, { id: "desc" }],
   });
   if (agreement) {
     return {

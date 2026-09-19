@@ -193,9 +193,15 @@ export interface CurrentPlatformPricing {
 }
 
 export async function getCurrentPlatformPricing(at: Date = new Date()): Promise<CurrentPlatformPricing> {
+  // Deterministic tie-break. PlatformPricingVersion is an append-only ledger and
+  // effectiveFrom is caller-supplied, so two versions can legitimately share one effective
+  // date (a same-day correction, or two administrators scheduling the same date). Ordering by
+  // effectiveFrom alone left the winner to the database's row order, which made the price a
+  // customer is actually charged non-deterministic between runs with identical inputs. Latest
+  // effectiveFrom wins; among equals the most recently created wins; id breaks a createdAt tie.
   const version = await prisma.platformPricingVersion.findFirst({
     where: { effectiveFrom: { lte: at } },
-    orderBy: { effectiveFrom: "desc" },
+    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }, { id: "desc" }],
   });
   if (version) {
     return {
@@ -254,7 +260,7 @@ export async function getPlatformBillingDashboard(session: AuthenticatedSession)
       prisma.payment.findFirst({ where: { tenantId: tenant.id, status: "SUCCESSFUL" }, orderBy: { occurredAt: "desc" } }),
       prisma.paymentAttempt.count({ where: { tenantId: tenant.id, status: "FAILED" } }),
       prisma.billingEmailDelivery.count({ where: { tenantId: tenant.id, status: "FAILED" } }),
-      prisma.tenantPricingAgreement.findFirst({ where: { tenantId: tenant.id, effectiveFrom: { lte: new Date() } }, orderBy: { effectiveFrom: "desc" } }),
+      prisma.tenantPricingAgreement.findFirst({ where: { tenantId: tenant.id, effectiveFrom: { lte: new Date() } }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }, { id: "desc" }] }),
     ]);
 
     const currentPricing = pricingAgreement
