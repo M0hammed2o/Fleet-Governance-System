@@ -405,7 +405,11 @@ export class PayFastPaymentProvider implements PaymentProvider {
  * Builds the provider from the environment, or returns null when it is not configured — the
  * caller then keeps the honest NoOp rather than a half-configured gateway.
  */
-export function createPayFastProviderFromEnv(env = process.env): PayFastPaymentProvider | null {
+// Typed as a plain string record rather than NodeJS.ProcessEnv: ProcessEnv satisfies it, and a
+// caller (a test, or a config loader) can pass an explicit subset without an unsafe cast.
+export function createPayFastProviderFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): PayFastPaymentProvider | null {
   const merchantId = env.PAYFAST_MERCHANT_ID?.trim();
   const merchantKey = env.PAYFAST_MERCHANT_KEY?.trim();
   if (!merchantId || !merchantKey) return null;

@@ -7,7 +7,7 @@ import { allowedMobileOrigin, configuredMobileOrigins } from "@/lib/mobile/cors"
 import { evaluateRequestPolicy } from "@/lib/security/request-policy";
 
 function bootstrap(overrides: Partial<MobileBootstrapResponse["capabilities"]> = {}): MobileBootstrapResponse {
-  return { principal: { userId: "user-1", name: "Synthetic User", roleName: "Role label is not authority", tenant: { id: "tenant-1", name: "Synthetic Tenant", slug: "synthetic" }, permissions: [], sessionExpiresAt: new Date(Date.now() + 60_000).toISOString() }, sites: [], capabilities: { guard: false, ownerOverview: false, approvals: false, investigations: false, confidentialInvestigations: false, ...overrides }, environment: { appEnv: "development", syntheticOnly: true, pushEnabled: false, offlineMutations: false } };
+  return { principal: { userId: "user-1", name: "Synthetic User", roleName: "Role label is not authority", tenant: { id: "tenant-1", name: "Synthetic Tenant", slug: "synthetic" }, permissions: [], sessionExpiresAt: new Date(Date.now() + 60_000).toISOString() }, sites: [], capabilities: { guard: false, ownerOverview: false, approvals: false, driverSelfService: false, investigations: false, confidentialInvestigations: false, ...overrides }, environment: { appEnv: "development", syntheticOnly: true, pushEnabled: false, offlineMutations: false } };
 }
 
 describe("mobile security foundation", () => {

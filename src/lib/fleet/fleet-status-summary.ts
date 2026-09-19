@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
 import { overdueCutoff, overdueMovementFilter } from "@/lib/movements/overdue";
+// See my-day.ts: `satisfies` stops enum literals widening through tenantWhere's generic.
+import type { Prisma } from "@/generated/prisma/client";
 
 /**
  * The four numbers an owner asks for first — how many vehicles are out, how many are on site,
@@ -54,12 +56,12 @@ export async function getFleetStatusSummary(tenantId: string, now = new Date()):
       select: { id: true, operationalStatus: true },
     }),
     prisma.movementAuthorisation.findMany({
-      where: tenantWhere(tenantId, { status: "IN_PROGRESS" }),
+      where: tenantWhere(tenantId, { status: "IN_PROGRESS" } satisfies Prisma.MovementAuthorisationWhereInput),
       distinct: ["vehicleId"],
       select: { vehicleId: true },
     }),
     prisma.movementAuthorisation.findMany({
-      where: tenantWhere(tenantId, overdueMovementFilter(cutoff)),
+      where: tenantWhere(tenantId, overdueMovementFilter(cutoff) satisfies Prisma.MovementAuthorisationWhereInput),
       distinct: ["vehicleId"],
       select: { vehicleId: true },
     }),

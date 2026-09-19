@@ -61,6 +61,16 @@ async function requestReset(setup: Awaited<ReturnType<typeof userSetup>>, now?: 
   return { provider, result, rawToken: result.rawTokenForTesting! };
 }
 
+/** Awaits a rejection and returns the Error, failing loudly if the call unexpectedly resolves. */
+async function rejectionFrom(promise: Promise<unknown>): Promise<Error> {
+  return promise.then(
+    () => {
+      throw new Error("expected the call to reject, but it resolved");
+    },
+    (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+  );
+}
+
 describe("password reset — account enumeration", () => {
   it("returns the same shape for an unknown address as for a real one", async () => {
     const setup = await userSetup();
@@ -194,16 +204,16 @@ describe("password reset — the token itself", () => {
     const { rawToken } = await requestReset(setup);
     await completePasswordReset({ tenantSlug: setup.tenant.slug, rawToken, newPassword: NEW_PASSWORD });
 
-    const used = await completePasswordReset({
-      tenantSlug: setup.tenant.slug,
-      rawToken,
-      newPassword: "YetAnother!321",
-    }).catch((e) => e as Error);
-    const never = await completePasswordReset({
-      tenantSlug: setup.tenant.slug,
-      rawToken: "not-a-real-token",
-      newPassword: "YetAnother!321",
-    }).catch((e) => e as Error);
+    const used = await rejectionFrom(
+      completePasswordReset({ tenantSlug: setup.tenant.slug, rawToken, newPassword: "YetAnother!321" }),
+    );
+    const never = await rejectionFrom(
+      completePasswordReset({
+        tenantSlug: setup.tenant.slug,
+        rawToken: "not-a-real-token",
+        newPassword: "YetAnother!321",
+      }),
+    );
 
     expect(used.message).toBe(never.message);
   });

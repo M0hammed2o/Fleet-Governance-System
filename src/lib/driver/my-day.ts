@@ -4,6 +4,9 @@ import { tenantWhere } from "@/lib/db/tenant-scope";
 import type { AuthenticatedSession } from "@/lib/auth/session";
 import { isMovementOverdue, overdueCutoff } from "@/lib/movements/overdue";
 import { getGovernanceSettingValue, GOVERNANCE_SETTING_KEYS } from "@/lib/repositories/governance-settings-repository";
+// `satisfies` keeps enum literals from widening to `string` as they pass through
+// tenantWhere's generic — the same idiom the other repositories use.
+import type { Prisma } from "@/generated/prisma/client";
 
 /**
  * "My Day" — everything a driver needs to do their job, and nothing else (persona audit
@@ -29,7 +32,7 @@ function startOfDay(now: Date): Date {
 
 export async function getDriverMyDay(session: AuthenticatedSession, now = new Date()) {
   const driver = await prisma.driver.findFirst({
-    where: tenantWhere(session.tenantId, { userId: session.userId, archivedAt: null }),
+    where: tenantWhere(session.tenantId, { userId: session.userId, archivedAt: null } satisfies Prisma.DriverWhereInput),
     select: { id: true, name: true, employeeNumber: true, status: true },
   });
   // Not an error: a signed-in user who is not linked to a driver record simply has no day to
@@ -40,7 +43,11 @@ export async function getDriverMyDay(session: AuthenticatedSession, now = new Da
   const dayStart = startOfDay(now);
   const [assignment, movements, lateReturnToleranceMinutes] = await Promise.all([
     prisma.driverVehicleAssignment.findFirst({
-      where: tenantWhere(session.tenantId, { driverId: driver.id, status: "ACTIVE", effectiveTo: null }),
+      where: tenantWhere(session.tenantId, {
+        driverId: driver.id,
+        status: "ACTIVE",
+        effectiveTo: null,
+      } satisfies Prisma.DriverVehicleAssignmentWhereInput),
       orderBy: { effectiveFrom: "desc" },
       select: {
         effectiveFrom: true,
@@ -56,7 +63,7 @@ export async function getDriverMyDay(session: AuthenticatedSession, now = new Da
           { status: { in: ["APPROVED", "IN_PROGRESS", "SUBMITTED"] } },
           { updatedAt: { gte: dayStart } },
         ],
-      }),
+      } satisfies Prisma.MovementAuthorisationWhereInput),
       orderBy: [{ expectedDepartureAt: "asc" }, { createdAt: "desc" }],
       take: 20,
       select: {

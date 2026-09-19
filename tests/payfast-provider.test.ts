@@ -17,6 +17,7 @@ import {
   PayFastServerConfirmationError,
   createPayFastProviderFromEnv,
   mapPayFastStatus,
+  type PayFastConfig,
 } from "@/lib/billing/payfast/payfast-provider";
 
 /**
@@ -30,15 +31,15 @@ import {
  * what we decided it should do, not that the provider agrees.
  */
 
-const CONFIG = {
+const CONFIG: PayFastConfig = {
   merchantId: "10000100",
   merchantKey: "46f0cd694581a",
   passphrase: "test-passphrase",
-  mode: "sandbox" as const,
+  mode: "sandbox",
   appOrigin: "https://fleet.example.test",
 };
 
-function provider(overrides: Partial<typeof CONFIG> = {}) {
+function provider(overrides: Partial<PayFastConfig> = {}) {
   return new PayFastPaymentProvider({ ...CONFIG, ...overrides });
 }
 
@@ -163,9 +164,9 @@ describe("PayFast provider configuration", () => {
   });
 
   it("returns null from the environment factory when credentials are missing", () => {
-    expect(createPayFastProviderFromEnv({} as NodeJS.ProcessEnv)).toBeNull();
+    expect(createPayFastProviderFromEnv({})).toBeNull();
     expect(
-      createPayFastProviderFromEnv({ PAYFAST_MERCHANT_ID: "10000100" } as NodeJS.ProcessEnv),
+      createPayFastProviderFromEnv({ PAYFAST_MERCHANT_ID: "10000100" }),
     ).toBeNull();
   });
 
@@ -176,7 +177,7 @@ describe("PayFast provider configuration", () => {
       PAYFAST_PASSPHRASE: "x",
       PAYFAST_MODE: "live",
       APP_ENV: "staging",
-    } as NodeJS.ProcessEnv);
+    });
     expect(built).toBeNull();
   });
 
@@ -186,7 +187,7 @@ describe("PayFast provider configuration", () => {
       PAYFAST_MERCHANT_KEY: "46f0cd694581a",
       PAYFAST_MODE: "sandbox",
       APP_URL: "https://fleet.example.test",
-    } as NodeJS.ProcessEnv);
+    });
     expect(built?.isProductionCapable).toBe(false);
   });
 });
