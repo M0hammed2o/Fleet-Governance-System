@@ -112,7 +112,15 @@ export default function GateLookupPage() {
       <div className="mx-auto max-w-xl space-y-4">
         <h1 className="text-[21px] font-semibold text-ink">Find approved movement</h1>
 
-        <form onSubmit={handleSearch} className="flex gap-2">
+        {/* Stacks below the sm breakpoint, then becomes one row.
+            Button size="lg" carries `w-full sm:w-auto`, so as a flex item in a
+            horizontal row it claimed 100% of the container next to the flex-1
+            input and pushed the page into horizontal overflow (53px at 390px,
+            e2e/responsive-and-accessibility-qa.spec.ts). Stacking makes that
+            `w-full` correct instead of fighting it, and a guard on a phone gets a
+            full-width field and a full-width Search button rather than two
+            cramped controls. Nothing is hidden at any width. */}
+        <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
           <input
             aria-label="Movement search"
             value={query}
