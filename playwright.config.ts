@@ -26,10 +26,14 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: "http://localhost:3000",
-    trace: "on-first-retry",
+    // "on-first-retry" captured nothing locally, because `retries` is 0 outside CI —
+    // which is why the 2026-09-19 run left 13 failures with no traces to classify.
+    // "retain-on-failure" records every failing run, locally included.
+    trace: "retain-on-failure",
     // Phase 9I requirement: a failing spec's page state should be
     // inspectable afterward without needing to reproduce it live.
     screenshot: "only-on-failure",
+    video: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [

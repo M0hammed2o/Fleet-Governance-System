@@ -14,6 +14,9 @@
 # testing
 /coverage
 /test-results
+# Timestamped copies of test-results, kept so a failing Playwright run's traces,
+# screenshots and error-context files survive the next run (which clears test-results).
+/test-results-archive-*
 /artifacts
 /screenshots
 *.apk
