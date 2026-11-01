@@ -35,10 +35,24 @@ export interface FleetOverviewData {
   can: { createMovement: boolean; createVehicle: boolean; viewGate: boolean; exportReports: boolean; viewAudit: boolean; viewMedia: boolean; viewDrivers: boolean };
 }
 
+export interface FleetTrendsData {
+  months: Array<{ month: string; label: string; trips: number; km: number; utilisation: number; downtimeDays: number; exceptions: number }>;
+  totals: { trips: number; km: number; downtimeDays: number; exceptions: number; avgUtilisation: number };
+  fleetSize: number;
+  maintenanceDue: Array<{ id: string; code: string; reg: string; model: string; reason: string }>;
+  overdueInspections: Array<{ id: string; code: string; reg: string; model: string; lastInspection: string | null }>;
+  expiring: Array<{ id: string; code: string; reg: string; model: string; document: string; expiry: string; expired: boolean }>;
+  highUtilisation: Array<{ id: string; code: string; reg: string; model: string; km: number; trips: number; days: number }>;
+  mix: Array<{ type: string; label: string; vehicles: number; km30: number; trips30: number }>;
+  scenarios: Array<{ id: string; vehicleId: string; referenceCode: string; label: string; purpose: string | null; destination: string | null }>;
+  definitions: Record<string, string>;
+}
+
 export interface MountOptions {
   route: "dashboard" | "vehicles";
   data: FleetOverviewData;
   perf: FleetPerformanceView;
+  trends?: FleetTrendsData | null;
   selectedId?: string | null;
   initialQuery?: string;
   navigate: (href: string) => void;
@@ -462,13 +476,81 @@ export function mountFleetUI(root: HTMLElement, opts: MountOptions): () => void 
     }
     return `${head}
       ${kpis()}
+      ${scenarioStrip()}
       ${rail()}
       <div class="fg-dash-main">
         ${hero(v)}
         <div class="fg-dash-side">${driverCard(v)}${loadCard(v)}</div>
       </div>
-      <div class="fg-dash-bottom">${alertsCard()}${perfCard()}${gateCard()}</div>`;
+      <div class="fg-dash-bottom">${alertsCard()}${perfCard()}${gateCard()}</div>
+      ${performanceSection()}`;
   }
+
+  /* ---------------- twelve-month performance (integration) ---------------- */
+  function scenarioStrip() {
+    const T = opts.trends;
+    if (!D.tenant.demo || !T || !T.scenarios.length) return "";
+    const href = (vid: string) => `/admin/fleet-map?vehicle=${encodeURIComponent(vid)}`;
+    const desc: Record<string, string> = { "Scenario A": "Durban → Johannesburg truck", "Scenario B": "Sales rep client day", "Scenario C": "Service team call-out" };
+    return `<section class="fg-card fg-scenarios" aria-label="Demonstration scenarios">
+      <span class="fg-label">Demonstration scenarios (simulated)</span>
+      ${T.scenarios.map((s) => `<a class="fg-btn sm" href="${href(s.vehicleId)}" data-nav="${href(s.vehicleId)}">${I("pin", 14)}${esc(s.label)} · ${esc(desc[s.label] ?? s.destination ?? "")}</a>`).join("")}
+      <a class="fg-btn sm" href="#performance">${I("layers", 14)}Scenario D · Manager fleet review</a>
+    </section>`;
+  }
+
+  function performanceSection() {
+    const T = opts.trends;
+    if (!T) return "";
+    const W = 520, H = 200, padL = 40, padB = 26, padT = 10;
+    const maxKm = Math.max(1, ...T.months.map((m) => m.km));
+    const scale = Math.pow(10, Math.floor(Math.log10(maxKm)));
+    const top = Math.ceil(maxKm / scale) * scale;
+    const cw = (W - padL) / T.months.length;
+    const bw = Math.min(26, cw * 0.55);
+    const y = (v: number) => padT + (H - padB - padT) * (1 - v / top);
+    const bars = T.months.map((m, i) => {
+      const x = padL + cw * i + (cw - bw) / 2, base = H - padB, t = y(m.km);
+      return `<g data-ktip="${i}"><rect class="hit" x="${padL + cw * i}" y="${padT}" width="${cw}" height="${H - padB - padT}"/>
+        ${m.km ? `<path class="bar ${i === T.months.length - 1 ? "hi" : ""}" d="M${x},${base} L${x},${t + 3} Q${x},${t} ${x + 3},${t} L${x + bw - 3},${t} Q${x + bw},${t} ${x + bw},${t + 3} L${x + bw},${base} Z"/>` : ""}
+        <text class="ax" x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(m.label.split(" ")[0])}</text></g>`;
+    }).join("");
+    const grid = [0, top / 2, top].map((g) => `<line class="grid" x1="${padL}" x2="${W}" y1="${y(g)}" y2="${y(g)}"/><text class="ax" x="${padL - 6}" y="${y(g) + 4}" text-anchor="end">${g >= 1000 ? `${nf(g / 1000)}k` : nf(g)}</text>`).join("");
+    const maxDown = Math.max(1, ...T.months.map((m) => m.downtimeDays));
+    const list = (title: string, ico: string, rows: string[], empty: string) => `<div class="fg-attn"><div class="fg-attn-h">${I(ico, 14)}${title}<span class="ct num">${rows.length}</span></div>${rows.length ? `<ul>${rows.slice(0, 5).join("")}${rows.length > 5 ? `<li class="fg-muted">+ ${rows.length - 5} more</li>` : ""}</ul>` : `<p class="fg-small fg-muted">${empty}</p>`}</div>`;
+    const vlink = (r: { id: string; code: string; model: string }, extra: string) => `<li><button class="fg-link" data-action="select-vehicle" data-id="${r.id}">${esc(r.code)}</button> <span class="fg-muted">${esc(r.model)}</span><span class="rs">${extra}</span></li>`;
+    const day = (iso: string) => esc(new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short" }));
+    return `<section id="performance" class="fg-perf" aria-label="Twelve-month performance">
+      <div class="fg-row-between fg-perf-head"><div><h2 class="fg-perf-title">Twelve-month performance</h2><p class="fg-sub">${nf(T.totals.trips)} completed trips · ${nf(T.totals.km)} km · ${T.totals.avgUtilisation}% average utilisation · ${nf(T.totals.downtimeDays, 1)} workshop days · ${nf(T.totals.exceptions)} exceptions${D.tenant.demo ? " · simulated history" : ""}</p></div>
+        <a class="fg-btn" href="/api/fleet-governance/trends?format=csv">${I("download", 16)}Monthly report (CSV)</a></div>
+      <div class="fg-perf-grid">
+        <section class="fg-card" aria-label="Kilometres per month">
+          <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("road", 16)}</span>Kilometres per month</h3><span class="fg-small fg-muted">gate odometer</span></div>
+          <div class="fg-chart" id="km-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Kilometres per month, last 12 months">${grid}${bars}</svg><div class="fg-tip" id="km-tip" hidden></div></div>
+          <p class="fg-small fg-muted">${esc(T.definitions.km)}</p>
+        </section>
+        <section class="fg-card" aria-label="Utilisation and downtime">
+          <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("gauge", 16)}</span>Utilisation &amp; downtime</h3></div>
+          <div class="fg-mini-wrap"><table class="fg-mini-table"><thead><tr><th>Month</th><th>Trips</th><th>Utilisation</th><th>Workshop days</th></tr></thead><tbody>
+            ${T.months.slice().reverse().map((m) => `<tr><td>${esc(m.label)}</td><td class="num">${nf(m.trips)}</td><td><div class="fg-meter sm"><span style="width:${Math.min(100, m.utilisation)}%"></span></div><span class="num">${m.utilisation}%</span></td><td><div class="fg-meter sm warn"><span style="width:${(m.downtimeDays / maxDown) * 100}%"></span></div><span class="num">${nf(m.downtimeDays, 1)}</span></td></tr>`).join("")}
+          </tbody></table></div>
+          <p class="fg-small fg-muted">${esc(T.definitions.utilisation)}</p>
+        </section>
+        <section class="fg-card" aria-label="Fleet mix">
+          <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("layers", 16)}</span>Fleet mix</h3><span class="fg-small fg-muted">last 30 days</span></div>
+          <ul class="fg-mix">${T.mix.map((r) => { const sample = D.vehicles.find((v) => v.type === r.type); return `<li><span class="fg-rail-thumb">${sample ? vimg(sample, "thumb") : ""}</span><span style="flex:1;min-width:0"><b>${esc(r.label)}</b><span class="fg-small fg-muted" style="display:block">${r.vehicles} vehicle${r.vehicles === 1 ? "" : "s"} · ${nf(r.trips30)} trips</span></span><span class="num" style="font-weight:600">${nf(r.km30)} km</span></li>`; }).join("")}</ul>
+        </section>
+        <section class="fg-card" aria-label="Fleet review">
+          <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("alert", 16)}</span>Fleet review</h3></div>
+          ${list("Maintenance due", "settings", T.maintenanceDue.map((r) => vlink(r, esc(r.reason))), "Nothing due in the next 14 days.")}
+          ${list("Overdue inspections", "inspect", T.overdueInspections.map((r) => vlink(r, r.lastInspection ? `last ${day(r.lastInspection)}` : "never")), "Every vehicle inspected in the last 14 days.")}
+          ${list("Documents expiring", "shield", T.expiring.map((r) => vlink(r, `${esc(r.document)} ${r.expired ? "expired" : "to"} ${day(r.expiry)}`)), "No document expiries in the warning window.")}
+          ${list("Highest utilisation (30 days)", "road", T.highUtilisation.map((r) => vlink(r, `${nf(r.km)} km · ${r.days} days`)), "No completed trips in the last 30 days.")}
+        </section>
+      </div>
+    </section>`;
+  }
+
 
   /* ---------------- vehicles ---------------- */
   const FILTERS: Array<[string, string]> = [["all", "All"], ["on_route", "On route"], ["loading", "Preparing"], ["at_gate", "At gate"], ["delayed", "Overdue"], ["issue", "Issue detected"], ["idle", "Idle"]];
@@ -684,6 +766,7 @@ export function mountFleetUI(root: HTMLElement, opts: MountOptions): () => void 
       <div class="fg-drawer-body">${body}</div>
       <div class="fg-drawer-foot">
         ${inspection?.href ? linkBtn(inspection.href, "Last inspection", "inspect") : linkBtn(v.href, "Full record", "inspect")}
+        ${linkBtn(`/admin/fleet-map?vehicle=${encodeURIComponent(v.id)}`, "Fleet Map & trips", "pin")}
         <button class="fg-btn primary" data-action="select-vehicle" data-id="${v.id}">${I("dashboard", 16)}View on dashboard</button>
       </div>
     </aside>`;
@@ -851,6 +934,20 @@ export function mountFleetUI(root: HTMLElement, opts: MountOptions): () => void 
   }
 
   function onMouseMove(e: MouseEvent) {
+    const ktip = root.querySelector<HTMLElement>("#km-tip");
+    const kg = (e.target as Element).closest?.("#km-chart g[data-ktip]") as SVGGElement | null;
+    if (ktip && opts.trends) {
+      if (!kg) ktip.hidden = true;
+      else {
+        const m = opts.trends.months[+kg.dataset.ktip!];
+        const box = root.querySelector("#km-chart")!.getBoundingClientRect();
+        const r = kg.getBoundingClientRect();
+        ktip.innerHTML = `<div style="opacity:.7">${esc(m.label)}</div><b class="num">${nf(m.km)} km</b> · ${nf(m.trips)} trips`;
+        ktip.style.left = r.left - box.left + r.width / 2 + "px";
+        ktip.style.top = "40px";
+        ktip.hidden = false;
+      }
+    }
     const tip = root.querySelector<HTMLElement>("#perf-tip");
     if (!tip) return;
     const g = (e.target as Element).closest?.("#perf-chart g[data-tip]") as SVGGElement | null;

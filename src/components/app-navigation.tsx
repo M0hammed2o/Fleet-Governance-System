@@ -33,6 +33,7 @@ function isGroup(entry: NavEntry): entry is NavGroup {
 const PRIMARY_NAV: NavLink[] = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { label: "Vehicles", href: "/admin/vehicles", icon: "truck", permission: ["vehicle", "VIEW"] },
+  { label: "Fleet Map", href: "/admin/fleet-map", icon: "pin", permission: ["telematics", "VIEW"] },
   { label: "Dispatch", href: "/dispatch", icon: "dispatch", permission: ["movement", "VIEW"] },
   { label: "Gate Security", href: "/gate", icon: "gate", permission: ["gateEvent", "VIEW"] },
   { label: "Inspections", href: "/gate/events", icon: "inspect", permission: ["gateEvent", "VIEW"] },
@@ -66,7 +67,6 @@ const NAV_STRUCTURE: NavEntry[] = [
   {
     label: "Tracker",
     items: [
-      { label: "Fleet map", href: "/admin/fleet-map", permission: ["telematics", "VIEW"] },
       { label: "Tracker provider", href: "/admin/tracker-configuration", permission: ["telematics", "VIEW"] },
       { label: "Geofences", href: "/admin/geofences", permission: ["telematics", "VIEW"] },
     ],

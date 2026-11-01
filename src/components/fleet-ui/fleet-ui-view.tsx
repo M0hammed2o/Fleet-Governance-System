@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FleetPerformanceView } from "@/lib/repositories/fleet-overview-repository";
-import { mountFleetUI, type FleetOverviewData } from "./fleet-engine";
+import { mountFleetUI, type FleetOverviewData, type FleetTrendsData } from "./fleet-engine";
 import "./fleet-ui.css";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -20,18 +20,20 @@ export function FleetUIView({ route }: { route: "dashboard" | "vehicles" }) {
   const params = useSearchParams();
   const selectedId = params.get("vehicle");
   const query = params.get("q") ?? "";
-  const [state, setState] = useState<{ data: FleetOverviewData; perf: FleetPerformanceView } | null>(null);
+  const [state, setState] = useState<{ data: FleetOverviewData; perf: FleetPerformanceView; trends: FleetTrendsData | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getJson<FleetOverviewData>("/api/fleet-governance/overview"), getJson<FleetPerformanceView>("/api/fleet-governance/performance?range=7d")])
-      .then(([data, perf]) => !cancelled && setState({ data, perf }))
+    // Trends are optional: if they fail, the dashboard still renders without that section.
+    const trends = route === "dashboard" ? getJson<FleetTrendsData>("/api/fleet-governance/trends").catch(() => null) : Promise.resolve(null);
+    Promise.all([getJson<FleetOverviewData>("/api/fleet-governance/overview"), getJson<FleetPerformanceView>("/api/fleet-governance/performance?range=7d"), trends])
+      .then(([data, perf, t]) => !cancelled && setState({ data, perf, trends: t }))
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : "Could not load fleet data"));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [route]);
 
   useEffect(() => {
     if (!state || !rootRef.current) return;
@@ -39,6 +41,7 @@ export function FleetUIView({ route }: { route: "dashboard" | "vehicles" }) {
       route,
       data: state.data,
       perf: state.perf,
+      trends: state.trends,
       selectedId,
       initialQuery: query,
       navigate: (href) => router.push(href),

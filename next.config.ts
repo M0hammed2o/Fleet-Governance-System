@@ -46,7 +46,8 @@ const nextConfig: NextConfig = {
       "default-src 'self'",
       `script-src ${scriptSources.join(" ")}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
+      // Fleet Map basemap tiles (OpenStreetMap, attribution shown on the map). Images only.
+      "img-src 'self' data: blob: https://tile.openstreetmap.org",
       "media-src 'self' blob:",
       "font-src 'self' data:",
       "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com",
