@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 16 196 196" width="240" height="240" role="img" aria-label="Illustrated portrait of Craig Jacobs">
+<defs>
+<radialGradient id="bgD17" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#f2f3f4"/><stop offset="1" stop-color="#E5E6E8"/></radialGradient>
+<radialGradient id="skD17" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#cfa683"/><stop offset=".6" stop-color="#C99A72"/><stop offset="1" stop-color="#a57e5d"/></radialGradient>
+<linearGradient id="hrD17" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#655951"/><stop offset=".5" stop-color="#3A2A20"/><stop offset="1" stop-color="#291d16"/></linearGradient>
+<linearGradient id="shD17" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3d43"/><stop offset="1" stop-color="#1c1d21"/></linearGradient>
+<linearGradient id="wrD17" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#333777"/><stop offset="1" stop-color="#000440"/></linearGradient>
+<clipPath id="cD17"><rect width="240" height="240"/></clipPath>
+</defs>
+<g clip-path="url(#cD17)">
+<rect width="240" height="240" fill="url(#bgD17)"/>
+
+<path d="M101,140 L139,140 L142,188 L98,188Z" fill="#a57e5d"/>
+<path d="M101,150 C110,162 130,162 139,150 L140,170 C128,178 112,178 100,170Z" fill="#89694e" opacity=".45"/>
+<path d="M14,252 C20,200 60,178 100,172 C108,184 132,184 140,172 C180,178 220,200 226,252Z" fill="url(#shD17)"/>
+<path d="M100,172 L120,196 L104,206 L88,178Z" fill="#FF5B14"/><path d="M140,172 L120,196 L136,206 L152,178Z" fill="#FF5B14"/>
+<path d="M120,196 L120,240" stroke="#141518" stroke-width="2"/><circle cx="120" cy="212" r="2.4" fill="#5b5e64"/><circle cx="120" cy="226" r="2.4" fill="#5b5e64"/>
+<rect x="150" y="206" width="34" height="9" rx="3" fill="#FF5B14" opacity=".9"/>
+<ellipse cx="73" cy="113" rx="9" ry="14" fill="#a57e5d"/><ellipse cx="167" cy="113" rx="9" ry="14" fill="#a57e5d"/>
+<path d="M74,100 C74,60 96,45 120,45 C144,45 166,60 166,100 C166,138 148,166 120,166 C92,166 74,138 74,100Z" fill="url(#skD17)"/>
+<ellipse cx="96" cy="132" rx="11" ry="6" fill="#e0574a" opacity=".08"/><ellipse cx="144" cy="132" rx="11" ry="6" fill="#e0574a" opacity=".08"/>
+<ellipse cx="100" cy="111" rx="7.2" ry="4.4" fill="#fff"/><circle cx="100.6" cy="111.3" r="3.9" fill="#3B2618"/><circle cx="100.6" cy="111.3" r="1.7" fill="#0b0b0b"/><circle cx="102" cy="109.8" r="1.1" fill="#fff"/><path d="M92,110 C96,105 104,105 108,110" stroke="#89694e" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="140" cy="111" rx="7.2" ry="4.4" fill="#fff"/><circle cx="140.6" cy="111.3" r="3.9" fill="#3B2618"/><circle cx="140.6" cy="111.3" r="1.7" fill="#0b0b0b"/><circle cx="142" cy="109.8" r="1.1" fill="#fff"/><path d="M132,110 C136,105 144,105 148,110" stroke="#89694e" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M91,100 C96,96 104,96 109,99" stroke="#3A2A20" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M131,99 C136,96 144,96 149,100" stroke="#3A2A20" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M119,117 C117,127 113,133 116,136 C119,138 123,138 126,135" stroke="#89694e" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/><ellipse cx="120" cy="135" rx="8" ry="4" fill="#a57e5d" opacity=".35"/><path d="M106,148 Q120,157 134,148 Q120,152 106,148Z" fill="#7d5f47"/><path d="M107,148 Q120,151 133,148" stroke="#513e2e" stroke-width="1.4" fill="none"/><path d="M110,152.5 Q120,156 130,152.5" stroke="#fff" stroke-width="1" opacity=".25" fill="none"/><path d="M70,108 C58,60 88,30 122,32 C158,32 184,60 170,108 C168,90 160,74 146,68 C130,76 106,76 94,68 C82,76 74,90 70,108Z" fill="url(#hrD17)" /><circle cx="86" cy="46" r="11" fill="url(#hrD17)"/><circle cx="100" cy="40" r="11" fill="url(#hrD17)"/><circle cx="114" cy="46" r="11" fill="url(#hrD17)"/><circle cx="128" cy="40" r="11" fill="url(#hrD17)"/><circle cx="142" cy="46" r="11" fill="url(#hrD17)"/><circle cx="156" cy="40" r="11" fill="url(#hrD17)"/>
+</g></svg>

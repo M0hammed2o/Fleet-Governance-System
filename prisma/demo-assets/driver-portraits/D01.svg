@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 16 196 196" width="240" height="240" role="img" aria-label="Illustrated portrait of Sipho Ndlovu">
+<defs>
+<radialGradient id="bgD01" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#f3f1ee"/><stop offset="1" stop-color="#E6E2DC"/></radialGradient>
+<radialGradient id="skD01" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#7f5c49"/><stop offset=".6" stop-color="#6E4630"/><stop offset="1" stop-color="#5a3927"/></radialGradient>
+<linearGradient id="hrD01" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#4d4a48"/><stop offset=".5" stop-color="#1B1714"/><stop offset="1" stop-color="#13100e"/></linearGradient>
+<linearGradient id="shD01" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3d43"/><stop offset="1" stop-color="#1c1d21"/></linearGradient>
+<linearGradient id="wrD01" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#333777"/><stop offset="1" stop-color="#000440"/></linearGradient>
+<clipPath id="cD01"><rect width="240" height="240"/></clipPath>
+</defs>
+<g clip-path="url(#cD01)">
+<rect width="240" height="240" fill="url(#bgD01)"/>
+
+<path d="M101,140 L139,140 L142,188 L98,188Z" fill="#5a3927"/>
+<path d="M101,150 C110,162 130,162 139,150 L140,170 C128,178 112,178 100,170Z" fill="#4b3021" opacity=".45"/>
+<path d="M14,252 C20,200 60,178 100,172 C108,184 132,184 140,172 C180,178 220,200 226,252Z" fill="url(#shD01)"/>
+<path d="M100,172 L120,196 L104,206 L88,178Z" fill="#FF5B14"/><path d="M140,172 L120,196 L136,206 L152,178Z" fill="#FF5B14"/>
+<path d="M120,196 L120,240" stroke="#141518" stroke-width="2"/><circle cx="120" cy="212" r="2.4" fill="#5b5e64"/><circle cx="120" cy="226" r="2.4" fill="#5b5e64"/>
+<rect x="150" y="206" width="34" height="9" rx="3" fill="#FF5B14" opacity=".9"/>
+<ellipse cx="73" cy="113" rx="9" ry="14" fill="#5a3927"/><ellipse cx="167" cy="113" rx="9" ry="14" fill="#5a3927"/>
+<path d="M74,100 C74,60 96,45 120,45 C144,45 166,60 166,100 C166,138 148,166 120,166 C92,166 74,138 74,100Z" fill="url(#skD01)"/>
+<ellipse cx="96" cy="132" rx="11" ry="6" fill="#e0574a" opacity=".08"/><ellipse cx="144" cy="132" rx="11" ry="6" fill="#e0574a" opacity=".08"/>
+<path d="M76,112 C78,140 92,168 120,168 C148,168 162,140 164,112 C160,130 152,142 140,150 C132,144 108,144 100,150 C88,142 80,130 76,112Z" fill="url(#hrD01)" opacity=".92"/><path d="M104,145 Q120,140 136,145 Q120,143 104,145Z" fill="#1B1714"/><ellipse cx="100" cy="111" rx="7.2" ry="4.4" fill="#fff"/><circle cx="100.6" cy="111.3" r="3.9" fill="#3B2618"/><circle cx="100.6" cy="111.3" r="1.7" fill="#0b0b0b"/><circle cx="102" cy="109.8" r="1.1" fill="#fff"/><path d="M92,110 C96,105 104,105 108,110" stroke="#4b3021" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="140" cy="111" rx="7.2" ry="4.4" fill="#fff"/><circle cx="140.6" cy="111.3" r="3.9" fill="#3B2618"/><circle cx="140.6" cy="111.3" r="1.7" fill="#0b0b0b"/><circle cx="142" cy="109.8" r="1.1" fill="#fff"/><path d="M132,110 C136,105 144,105 148,110" stroke="#4b3021" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M91,100 C96,96 104,96 109,99" stroke="#181512" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M131,99 C136,96 144,96 149,100" stroke="#181512" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M119,117 C117,127 113,133 116,136 C119,138 123,138 126,135" stroke="#4b3021" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/><ellipse cx="120" cy="135" rx="8" ry="4" fill="#5a3927" opacity=".35"/><path d="M106,148 Q120,157 134,148 Q120,152 106,148Z" fill="#442b1e"/><path d="M107,148 Q120,151 133,148" stroke="#2c1c14" stroke-width="1.4" fill="none"/><path d="M110,152.5 Q120,156 130,152.5" stroke="#fff" stroke-width="1" opacity=".25" fill="none"/><path d="M74,100 C72,62 94,42 120,42 C146,42 168,62 166,100 C162,82 154,70 140,64 C126,68 112,68 100,64 C86,70 78,82 74,100Z" fill="url(#hrD01)" opacity=".88"/>
+</g></svg>

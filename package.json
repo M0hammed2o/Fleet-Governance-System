@@ -16,6 +16,8 @@
     "pilot:reset": "tsx prisma/pilot-seed.ts reset",
     "pilot:verify": "tsx prisma/pilot-seed.ts verify",
     "demo:reset": "tsx prisma/pilot-seed.ts seed",
+    "fleet-demo:reset": "tsx prisma/fleet-demo-seed.ts seed",
+    "fleet-demo:remove": "tsx prisma/fleet-demo-seed.ts remove",
     "demo:verify": "tsx prisma/pilot-seed.ts verify",
     "demo:live:verify": "node scripts/verify-live-demo.mjs",
     "demo:live:media": "node scripts/prepare-live-demo-media.mjs",
