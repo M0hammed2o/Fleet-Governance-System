@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiPermission, apiErrorResponse, ApiError } from "@/lib/auth/api-guard";
-import { getVehicleInTenant, updateVehicle, DuplicateVehicleIdentifierError } from "@/lib/repositories/vehicle-repository";
+import { getVehicleInTenant, updateVehicle, DuplicateVehicleIdentifierError, CrossTenantReferenceError } from "@/lib/repositories/vehicle-repository";
 import { prisma } from "@/lib/db/prisma";
 import { tenantWhere } from "@/lib/db/tenant-scope";
 import { updateVehicleSchema } from "@/lib/validation/vehicle";
@@ -64,7 +64,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const before = await getVehicleInTenant(session.tenantId, id);
     if (!before) throw new ApiError(404, "Vehicle not found");
 
-    const { vin, assignedDriverId, tyrePositionConfigId, imageMediaAssetId, ...rest } = parsed.data;
+    const { vin, assignedDriverId, tyrePositionConfigId, imageMediaAssetId, bodyType, ...rest } = parsed.data;
     if (imageMediaAssetId) {
       const asset = await prisma.mediaAsset.findFirst({ where: tenantWhere(session.tenantId, { id: imageMediaAssetId, ownerType: "VEHICLE_IMAGE" as const, ownerId: id, binaryDeletedAt: null }) });
       if (!asset) throw new ApiError(404, "That private image does not belong to this vehicle.");
@@ -72,6 +72,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const updated = await updateVehicle(session.tenantId, id, {
       ...rest,
       ...(vin !== undefined ? { vin: vin || null } : {}),
+      ...(bodyType !== undefined ? { bodyType: bodyType || null } : {}),
       ...(assignedDriverId !== undefined ? { assignedDriverId: assignedDriverId || null } : {}),
       ...(tyrePositionConfigId !== undefined ? { tyrePositionConfigId: tyrePositionConfigId || null } : {}),
       ...(imageMediaAssetId !== undefined ? { imageMediaAssetId: imageMediaAssetId || null } : {}),
@@ -91,6 +92,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   } catch (err) {
     if (err instanceof DuplicateVehicleIdentifierError) {
       return apiErrorResponse(new ApiError(409, err.message));
+    }
+    if (err instanceof CrossTenantReferenceError) {
+      return apiErrorResponse(new ApiError(404, err.message));
     }
     return apiErrorResponse(err);
   }

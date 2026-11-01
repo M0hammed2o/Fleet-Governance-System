@@ -141,7 +141,12 @@ export default function GateLookupPage() {
             {results.map((m) => (
               <li key={m.id}>
                 <button
-                  onClick={() => setSelected(m)}
+                  onClick={() => {
+                    setSelected(m);
+                    // An approved trip is leaving (EXIT); a trip already under
+                    // way is coming back (ENTRY). The officer can still change it.
+                    setDirection(m.status === "IN_PROGRESS" ? "ENTRY" : "EXIT");
+                  }}
                   className="w-full rounded-panel border border-line bg-panel p-md text-left hover:border-line-strong hover:shadow-e1"
                 >
                   <div className="flex items-center justify-between">
@@ -169,7 +174,7 @@ export default function GateLookupPage() {
 
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-mono text-[24px] font-bold text-ink">{selected.vehicle.registrationNumber}</h2>
-              <StatusBadge status={selected.status === "APPROVED" ? "approved" : "pending"} label={selected.status} />
+              <StatusBadge status={selected.status === "APPROVED" || selected.status === "IN_PROGRESS" ? "approved" : "pending"} label={selected.status === "IN_PROGRESS" ? "ON TRIP — RETURN LEG" : selected.status} />
             </div>
 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[15px]">
@@ -195,16 +200,16 @@ export default function GateLookupPage() {
               <dd className="font-mono text-ink">{selected.sealOrContainerReference ?? "—"}</dd>
             </dl>
 
-            {selected.status !== "APPROVED" && (
+            {selected.status !== "APPROVED" && selected.status !== "IN_PROGRESS" && (
               <p className="mt-4 rounded-control bg-warn-tint px-3 py-2 text-[13px] text-warn-dark">
                 This movement is not yet approved — do not clear this vehicle on the strength of this
                 record alone.
               </p>
             )}
 
-            {selected.status === "APPROVED" && (
+            {(selected.status === "APPROVED" || selected.status === "IN_PROGRESS") && (
               <div className="mt-6 space-y-3 border-t border-line-soft pt-4">
-                <h3 className="text-[13px] font-semibold text-ink">Start gate check-in</h3>
+                <h3 className="text-[13px] font-semibold text-ink">{selected.status === "IN_PROGRESS" ? "Start return check-in" : "Start gate check-in"}</h3>
                 <div className="flex gap-2">
                   <select
                     aria-label="Gate"
@@ -222,8 +227,8 @@ export default function GateLookupPage() {
                     onChange={(e) => setDirection(e.target.value as "ENTRY" | "EXIT")}
                     className={SELECT_CLASS.replace("flex-1", "")}
                   >
-                    <option value="ENTRY">Entry</option>
-                    <option value="EXIT">Exit</option>
+                    <option value="EXIT">Exit — leaving site</option>
+                    <option value="ENTRY">Entry — arriving / returning</option>
                   </select>
                 </div>
                 <Button

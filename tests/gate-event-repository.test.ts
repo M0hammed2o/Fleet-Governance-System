@@ -708,3 +708,48 @@ describe("precondition violations surface as typed, catchable errors (not a gene
     ).rejects.toBeInstanceOf(GateEventPreconditionError);
   });
 });
+
+describe("movement lifecycle follows the trip's two legs, whichever direction goes first", () => {
+  async function runLeg(tenantId: string, movementId: string, gateId: string, officerId: string, direction: "ENTRY" | "EXIT") {
+    const gateEvent = await startGateEvent({ tenantId, movementAuthorisationId: movementId, gateId, direction, securityOfficerUserId: officerId });
+    await moveToIdentityPending(tenantId, gateEvent!.id, officerId);
+    await verifyIdentityForGateEvent(tenantId, gateEvent!.id, officerId, "normal-capture");
+    await beginVehicleChecks(tenantId, gateEvent!.id, officerId);
+    await clearGateEvent({ tenantId, gateEventId: gateEvent!.id, actorUserId: officerId, reason: "Checks passed" });
+    const statusAfterClear = (await prisma.movementAuthorisation.findUniqueOrThrow({ where: { id: movementId } })).status;
+    await completeGateEvent(tenantId, gateEvent!.id, officerId);
+    const statusAfterComplete = (await prisma.movementAuthorisation.findUniqueOrThrow({ where: { id: movementId } })).status;
+    return { statusAfterClear, statusAfterComplete };
+  }
+
+  it("EXIT departure starts the trip and the ENTRY return completes it", async () => {
+    const setup = await baseSetup();
+    const movement = await approvedMovement(setup.tenant.id, setup.site.id, setup.vehicle.id, setup.driver.id, setup.requester.id);
+
+    const out = await runLeg(setup.tenant.id, movement.id, setup.gate.id, setup.officer.id, "EXIT");
+    expect(out.statusAfterClear).toBe("IN_PROGRESS");
+    expect(out.statusAfterComplete).toBe("IN_PROGRESS");
+
+    const back = await runLeg(setup.tenant.id, movement.id, setup.gate.id, setup.officer.id, "ENTRY");
+    expect(back.statusAfterClear).toBe("IN_PROGRESS");
+    expect(back.statusAfterComplete).toBe("COMPLETED");
+  });
+
+  it("ENTRY-first (visitor) trips still start on ENTRY and complete on EXIT", async () => {
+    const setup = await baseSetup();
+    const movement = await approvedMovement(setup.tenant.id, setup.site.id, setup.vehicle.id, setup.driver.id, setup.requester.id);
+
+    expect((await runLeg(setup.tenant.id, movement.id, setup.gate.id, setup.officer.id, "ENTRY")).statusAfterClear).toBe("IN_PROGRESS");
+    expect((await runLeg(setup.tenant.id, movement.id, setup.gate.id, setup.officer.id, "EXIT")).statusAfterComplete).toBe("COMPLETED");
+  });
+
+  it("an in-progress trip cannot start a second leg in the same direction as its departure", async () => {
+    const setup = await baseSetup();
+    const movement = await approvedMovement(setup.tenant.id, setup.site.id, setup.vehicle.id, setup.driver.id, setup.requester.id);
+    await runLeg(setup.tenant.id, movement.id, setup.gate.id, setup.officer.id, "EXIT");
+
+    await expect(
+      startGateEvent({ tenantId: setup.tenant.id, movementAuthorisationId: movement.id, gateId: setup.gate.id, direction: "EXIT", securityOfficerUserId: setup.officer.id }),
+    ).rejects.toBeInstanceOf(MovementNotApprovedError);
+  });
+});

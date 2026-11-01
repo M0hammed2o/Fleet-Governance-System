@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiPermission, apiErrorResponse, ApiError } from "@/lib/auth/api-guard";
-import { listVehiclesInTenant, createVehicle, DuplicateVehicleIdentifierError } from "@/lib/repositories/vehicle-repository";
+import { listVehiclesInTenant, createVehicle, DuplicateVehicleIdentifierError, CrossTenantReferenceError } from "@/lib/repositories/vehicle-repository";
 import { createVehicleSchema } from "@/lib/validation/vehicle";
 import { recordAudit } from "@/lib/audit/record-audit";
 
@@ -38,9 +38,10 @@ export async function POST(request: Request) {
     const parsed = createVehicleSchema.safeParse(body);
     if (!parsed.success) throw new ApiError(400, parsed.error.issues[0]?.message ?? "Invalid input");
 
-    const { vin, assignedDriverId, tyrePositionConfigId, ...rest } = parsed.data;
+    const { vin, assignedDriverId, tyrePositionConfigId, bodyType, ...rest } = parsed.data;
     const vehicle = await createVehicle(session.tenantId, {
       ...rest,
+      bodyType: bodyType || undefined,
       vin: vin || undefined,
       assignedDriverId: assignedDriverId || undefined,
       tyrePositionConfigId: tyrePositionConfigId || undefined,
@@ -59,6 +60,9 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof DuplicateVehicleIdentifierError) {
       return apiErrorResponse(new ApiError(409, err.message));
+    }
+    if (err instanceof CrossTenantReferenceError) {
+      return apiErrorResponse(new ApiError(404, err.message));
     }
     return apiErrorResponse(err);
   }

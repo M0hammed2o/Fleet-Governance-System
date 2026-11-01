@@ -70,7 +70,40 @@ function isUniqueConstraintViolation(err: unknown, target: string): boolean {
   );
 }
 
+export class CrossTenantReferenceError extends Error {
+  constructor(public readonly field: "assignedDriverId" | "tyrePositionConfigId" | "attachedToVehicleId") {
+    super(`The referenced ${field === "assignedDriverId" ? "driver" : field === "tyrePositionConfigId" ? "tyre layout" : "vehicle"} was not found in this organisation.`);
+    this.name = "CrossTenantReferenceError";
+  }
+}
+
+/**
+ * The FK columns on Vehicle reference globally unique ids, so the database
+ * alone would happily link a vehicle to another tenant's driver (and the
+ * vehicle list would then leak that driver's name). Every write path checks
+ * the referenced row belongs to the same tenant first.
+ */
+async function assertSameTenantReferences(
+  tenantId: string,
+  data: { assignedDriverId?: unknown; tyrePositionConfigId?: unknown; attachedToVehicleId?: unknown },
+) {
+  const id = (v: unknown) => (typeof v === "string" && v.length > 0 ? v : null);
+  const driverId = id(data.assignedDriverId);
+  if (driverId && !(await prisma.driver.findFirst({ where: tenantWhere(tenantId, { id: driverId }), select: { id: true } }))) {
+    throw new CrossTenantReferenceError("assignedDriverId");
+  }
+  const tyreId = id(data.tyrePositionConfigId);
+  if (tyreId && !(await prisma.tyrePositionConfig.findFirst({ where: tenantWhere(tenantId, { id: tyreId }), select: { id: true } }))) {
+    throw new CrossTenantReferenceError("tyrePositionConfigId");
+  }
+  const attachedId = id(data.attachedToVehicleId);
+  if (attachedId && !(await prisma.vehicle.findFirst({ where: tenantWhere(tenantId, { id: attachedId }), select: { id: true } }))) {
+    throw new CrossTenantReferenceError("attachedToVehicleId");
+  }
+}
+
 export async function createVehicle(tenantId: string, data: Omit<Prisma.VehicleUncheckedCreateInput, "tenantId">) {
+  await assertSameTenantReferences(tenantId, data);
   try {
     return await prisma.vehicle.create({ data: { ...data, tenantId } });
   } catch (err) {
@@ -85,6 +118,7 @@ export async function createVehicle(tenantId: string, data: Omit<Prisma.VehicleU
 }
 
 export async function updateVehicle(tenantId: string, vehicleId: string, data: Prisma.VehicleUncheckedUpdateManyInput) {
+  await assertSameTenantReferences(tenantId, data);
   try {
     const result = await prisma.vehicle.updateMany({
       where: tenantWhere(tenantId, { id: vehicleId }),

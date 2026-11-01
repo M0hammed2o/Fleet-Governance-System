@@ -229,4 +229,17 @@ describe("Phase 10 (P10E): invoice generation", () => {
     const { session: otherTenantSession } = await makeSession("Platform Administrator", [["invoice", "VIEW"]]);
     await expect(getInvoiceForTenant(otherTenantSession, otherTenantSession.tenantId, invoice.id)).rejects.toBeInstanceOf(InvoiceNotFoundError);
   });
+
+  it("a customer session holding invoice:VIEW cannot read another tenant's invoices by passing that tenant's id (platform billing routes take it from the URL)", async () => {
+    const { billingPeriodId, tenant } = await buildSnapshottedPeriod(1);
+    const invoice = await generateInvoiceForBillingPeriod(billingPeriodId, null);
+
+    const { session: customerAccountant } = await makeSession("Accountant", [["invoice", "VIEW"]]);
+    await expect(listInvoicesForTenant(customerAccountant, tenant.id)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(getInvoiceForTenant(customerAccountant, tenant.id, invoice.id)).rejects.toBeInstanceOf(ForbiddenError);
+
+    const { session: platformAdmin } = await makeSession("Platform Administrator", [["invoice", "VIEW"], ["platformTenant", "VIEW"]]);
+    const list = await listInvoicesForTenant(platformAdmin, tenant.id);
+    expect(list.map((i) => i.id)).toContain(invoice.id);
+  });
 });

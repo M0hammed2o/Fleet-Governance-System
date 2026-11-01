@@ -386,13 +386,23 @@ export class InvoiceMustBeVoidedBeforeReissueError extends Error {
   }
 }
 
-export async function listInvoicesForTenant(session: AuthenticatedSession, tenantId: string) {
+/**
+ * `tenantId` arrives from the URL on the platform billing routes. A customer
+ * role holds invoice:VIEW for its *own* invoices, so reading any other
+ * tenant's invoices additionally requires the platform-admin permission.
+ */
+async function requireInvoiceTenantAccess(session: AuthenticatedSession, tenantId: string) {
   await requirePermission(session, "invoice", "VIEW");
+  if (tenantId !== session.tenantId) await requirePermission(session, "platformTenant", "VIEW");
+}
+
+export async function listInvoicesForTenant(session: AuthenticatedSession, tenantId: string) {
+  await requireInvoiceTenantAccess(session, tenantId);
   return prisma.invoice.findMany({ where: tenantWhere(tenantId), orderBy: { issueDate: "desc" }, include: { lineItems: true, payments: true } });
 }
 
 export async function getInvoiceForTenant(session: AuthenticatedSession, tenantId: string, invoiceId: string) {
-  await requirePermission(session, "invoice", "VIEW");
+  await requireInvoiceTenantAccess(session, tenantId);
   const invoice = await prisma.invoice.findFirst({ where: tenantWhere(tenantId, { id: invoiceId }), include: { lineItems: true, payments: true } });
   if (!invoice) throw new InvoiceNotFoundError();
 

@@ -192,6 +192,20 @@ export async function findOpenGateEventForMovement(tenantId: string, movementAut
   });
 }
 
+/** The trip's first leg: the earliest gate event for this movement that completed with a CLEARED decision. */
+async function findCompletedClearedLeg(tenantId: string, movementAuthorisationId: string, excludeGateEventId?: string) {
+  return prisma.gateEvent.findFirst({
+    where: tenantWhere(tenantId, {
+      movementAuthorisationId,
+      status: "COMPLETED" as const,
+      decision: "CLEARED" as const,
+      ...(excludeGateEventId ? { id: { not: excludeGateEventId } } : {}),
+    }),
+    orderBy: { completedAt: "asc" },
+    select: { id: true, direction: true },
+  });
+}
+
 export async function startGateEvent(input: StartGateEventInput) {
   const existing = await findOpenGateEventForMovement(input.tenantId, input.movementAuthorisationId);
   if (existing) return existing;
@@ -200,7 +214,15 @@ export async function startGateEvent(input: StartGateEventInput) {
     where: tenantWhere(input.tenantId, { id: input.movementAuthorisationId }),
   });
   if (!movement) return null;
-  if (movement.status !== "APPROVED") throw new MovementNotApprovedError(movement.status);
+  // APPROVED = the departure leg. IN_PROGRESS = the return leg, allowed only
+  // in the opposite direction to the completed, cleared departure (the trip
+  // shape may be EXIT-then-ENTRY or ENTRY-then-EXIT, see DECISIONS D-010 and the reconciliation direction decision).
+  if (movement.status === "IN_PROGRESS") {
+    const departure = await findCompletedClearedLeg(input.tenantId, movement.id);
+    if (!departure || departure.direction === input.direction) throw new MovementNotApprovedError(movement.status);
+  } else if (movement.status !== "APPROVED") {
+    throw new MovementNotApprovedError(movement.status);
+  }
 
   const [driver, vehicle] = await Promise.all([
     prisma.driver.findUniqueOrThrow({ where: { id: movement.driverId } }),
@@ -1046,15 +1068,14 @@ export async function clearGateEvent(input: DecisionInput) {
   });
   if (!updated) return null;
 
-  // Best-effort wiring into the movement lifecycle: an ENTRY clearance moves
-  // the movement APPROVED -> IN_PROGRESS. Not fatal if the movement is
-  // already past that state for any reason — reconciliation/exit handling is
-  // Phase 5 scope, this is a minimal, non-blocking link forward.
-  if (gateEvent.direction === "ENTRY") {
-    const movement = await prisma.movementAuthorisation.findUnique({ where: { id: gateEvent.movementAuthorisationId } });
-    if (movement?.status === "APPROVED") {
-      await startMovement(input.tenantId, movement.id, input.actorUserId);
-    }
+  // Best-effort wiring into the movement lifecycle: clearing the trip's
+  // first leg moves the movement APPROVED -> IN_PROGRESS, whichever direction
+  // that leg is. This used to fire only on ENTRY (visitor-entry shaped), so a
+  // normal EXIT-then-ENTRY trip stayed APPROVED while away and flipped to
+  // IN_PROGRESS only once it was back. Not fatal if already past that state.
+  const movement = await prisma.movementAuthorisation.findFirst({ where: tenantWhere(input.tenantId, { id: gateEvent.movementAuthorisationId }) });
+  if (movement?.status === "APPROVED" && !(await findCompletedClearedLeg(input.tenantId, movement.id, gateEvent.id))) {
+    await startMovement(input.tenantId, movement.id, input.actorUserId);
   }
 
   return updated;
@@ -1078,9 +1099,12 @@ export async function completeGateEvent(tenantId: string, gateEventId: string, a
   });
   if (!updated) return null;
 
-  if (gateEvent.direction === "EXIT" && gateEvent.decision === "CLEARED") {
-    const movement = await prisma.movementAuthorisation.findUnique({ where: { id: gateEvent.movementAuthorisationId } });
-    if (movement?.status === "IN_PROGRESS") {
+  // Completing a cleared second leg, opposite in direction to the cleared
+  // first leg, completes the trip (IN_PROGRESS -> COMPLETED).
+  if (gateEvent.decision === "CLEARED") {
+    const movement = await prisma.movementAuthorisation.findFirst({ where: tenantWhere(tenantId, { id: gateEvent.movementAuthorisationId }) });
+    const firstLeg = movement?.status === "IN_PROGRESS" ? await findCompletedClearedLeg(tenantId, movement.id, gateEvent.id) : null;
+    if (movement && firstLeg && firstLeg.direction !== gateEvent.direction) {
       await completeMovement(tenantId, movement.id, actorUserId);
     }
   }
