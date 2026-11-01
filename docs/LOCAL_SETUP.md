@@ -24,7 +24,8 @@ Copy `.env.example` to `.env`. Required keys (values are local development secre
 | `SESSION_SECRET` | signs session tokens |
 | `MEDIA_URL_SIGNING_SECRET` | signs private media URLs (driver photos, evidence) |
 | `STORAGE_PROVIDER=local`, `STORAGE_LOCAL_PATH=./.data/media` | private media on disk |
-| `DEMO_SEED_PASSWORD` | password for the fictional demo accounts (12+ characters) |
+| `FLEET_DEMO_ADMIN_PASSWORD` | password for the demo administrator `admin@genbridge-demo.example.test` (14+ characters; a random one was generated into your local `.env` on 2026-11-01 — open `.env` to read or change it, then re-run the demo reset) |
+| `DEMO_SEED_PASSWORD` | password for the other demo accounts (12+ characters) |
 | `BIOMETRIC_TEMPLATE_ENCRYPTION_KEY`, `JOB_SCHEDULER_TOKEN` | present for completeness; not exercised in the demo |
 
 External services: **none required**. Payment, email, tracker, facial-verification and OCR
@@ -38,8 +39,8 @@ powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1 -ResetDemo
 ```
 
 The script checks prerequisites, starts the `gate-fleet-governance-postgres` container, applies
-pending migrations (`prisma migrate deploy` — never resets data), reloads the fictional demo
-tenant (`-ResetDemo`), builds, starts the app with `APP_ENV=development` (a local run; without it
+pending migrations (`prisma migrate deploy` — never resets data), reloads the simulated demo
+tenant with 12 months of history (`-ResetDemo`, ~4–5 min), builds, starts the app with `APP_ENV=development` (a local run; without it
 `next start` would treat the laptop as hosted production and refuse the local database), and
 opens `http://localhost:3000/login`.
 
@@ -52,28 +53,29 @@ Options: `-Dev` (hot-reload dev server, no build), `-SkipBuild` (reuse the last 
 docker start gate-fleet-governance-postgres      # or: docker compose up -d postgres
 npx prisma migrate deploy
 npm run seed                                      # first time only: role templates + platform tenant
-npm run fleet-demo:reset                          # fictional demo tenant (re-run on demo morning)
+npm run genbridge-demo:reset                      # simulated demo tenant, 12 months (re-run on demo morning, ~4–5 min)
+npm run genbridge-demo:verify                     # optional: integrity checks + counts
 $env:APP_ENV = "development"
+$env:DATABASE_CONNECTION_TIMEOUT_MS = "20000"   # busy laptop: allow slower DB connects
 npm run build
 npx next start -p 3000
 ```
 
-## Demo accounts (tenant "Kopano Freight (Fictional Demo)")
+## Demo accounts
 
-Password for all: the value of `DEMO_SEED_PASSWORD` in `.env`.
+Tenant **GenBridge Logistics & Field Services — Demo**, company `genbridge-logistics-demo`. Full account list,
+dataset contents and metric definitions: **docs/DEMO_DATA.md**. Quick reference:
 
-| Email | Role | Use in the demo |
+| Email | Role | Password |
 |---|---|---|
-| `admin@fleet-demo.example.test` | Company Administrator | Dashboard, Vehicles, Audit Trail |
-| `dispatch@fleet-demo.example.test` | Dispatch and Logistics Officer | create and submit a trip |
-| `manager@fleet-demo.example.test` | Security Supervisor / Approving Manager | approve the trip |
-| `gate@fleet-demo.example.test` | Gate Security Officer (on duty at Bayhead Main Gate) | gate check-out / check-in |
-| `fleet@fleet-demo.example.test` | Fleet and GPS Manager | vehicle edits, body type |
-| `auditor@fleet-demo.example.test` | Internal Investigator / Auditor | Audit Trail + CSV export |
-| `executive@fleet-demo.example.test` | Executive Read-Only Viewer | read-only view |
+| `admin@genbridge-demo.example.test` | Company Administrator | `FLEET_DEMO_ADMIN_PASSWORD` |
+| `dispatch1@genbridge-demo.example.test` | Dispatch and Logistics Officer | `DEMO_SEED_PASSWORD` |
+| `supervisor1@genbridge-demo.example.test` | Security Supervisor / Approving Manager | `DEMO_SEED_PASSWORD` |
+| `gate.dbn@genbridge-demo.example.test` | Gate Security Officer (Bayhead Main Gate) | `DEMO_SEED_PASSWORD` |
+| `fleet@` / `accounts@` / `auditor@` / `executive@` / `driver.sipho@` … | other roles | `DEMO_SEED_PASSWORD` |
 
-All `@fleet-demo.example.test` addresses are non-deliverable. All people, registrations,
-customers and routes in this tenant are fictional.
+The earlier small demo tenant "Kopano Freight (Fictional Demo)" may still exist in your local database; it is
+independent and can be removed with `npm run fleet-demo:remove`.
 
 ## Troubleshooting
 
@@ -84,4 +86,6 @@ customers and routes in this tenant are fictional.
 | build or `tsc` exits 134 with no `error TS` lines | out of memory, not a code error — close editors/dev servers and retry |
 | `Run npm run seed first` from the demo seed | the local role template tenant is missing: run `npm run seed` once |
 | Fleet Overview says "Fleet data could not be loaded" | signed out or session expired (12 h) — sign in again |
-| Driver photos show initials | the signed-in role lacks `mediaAsset:VIEW`, or `.data/media` was deleted — re-run `npm run fleet-demo:reset` |
+| Driver photos show initials | most demo drivers have no uploaded photo (18 do); otherwise the role lacks `mediaAsset:VIEW` or `.data/media` was deleted — re-run `npm run genbridge-demo:reset` |
+| Map tiles do not load | no internet, or the network blocks tile.openstreetmap.org — use **Offline basemap** on the Fleet Map |
+| `docker` reports not running although Docker Desktop is up | a stray `C:\Windows\System32\docker` file shadows `docker.exe` in Windows PowerShell; the start script calls `docker.exe` directly, so use the script |

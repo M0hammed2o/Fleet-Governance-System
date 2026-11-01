@@ -115,3 +115,33 @@ Run one file at a time (`--maxWorkers=1`) against the test database after all ch
 
 Earlier in the session, while memory was exhausted, the reconciliation and gate suites showed many 5–30 s timeouts;
 the same suites pass when the machine has headroom, so those were environmental.
+
+---
+
+## 8. Second pass (2026-11-01, later): demo environment, Fleet Map, twelve-month dashboard
+
+### Added
+* **Simulated demo tenant** "GenBridge Logistics & Field Services — Demo": 45 vehicles in the requested mix, 58 people, 12 months / 5 424 trips with gate events, checklists, exceptions, reconciliations, documents, positions and audit history. Deterministic, tenant-scoped, integrity-checked. Details, accounts and definitions: **docs/DEMO_DATA.md**.
+* **Fleet Map** (`/admin/fleet-map`, new "Fleet Map" pill; `telematics:VIEW`): Leaflet + OpenStreetMap tiles (attribution shown, greyscaled to the v0.3 palette), category markers, filters (trucks / sales / company / available / active trips / maintenance), vehicle details panel (driver photo, last position + time, origin → destination, due back), active-trip track, trip history by vehicle and date (km from reconciliations), playback with play/pause, scrubber and speed, **Simulation mode** banner whenever any position is synthetic, and an **offline basemap** (reference towns + illustrative corridors; automatic if tiles fail). Routes are labelled "illustrative" — straight segments between towns, not road-snapped. Replaces the earlier Phase 7 map page (which labelled any fresh point "Live").
+* **Twelve-month performance** on the dashboard: km per month, utilisation & workshop downtime per month, fleet mix (30 days), Fleet review (maintenance due, overdue inspections, expiring documents, highest utilisation), monthly management report CSV, and (demo tenants only) a scenario launcher for A–D.
+* APIs: `/api/fleet-map/state|history|track`, `/api/fleet-governance/trends` (all tenant-scoped; history range limited to 400 days).
+
+### Fixed (found while testing)
+* **CSP blocked all map tiles** (`img-src 'self'`): the Phase 7 map could never have shown tiles. `img-src` now also allows `https://tile.openstreetmap.org` (images only).
+* **Start script failed on this laptop**: a zero-byte `C:\Windows\System32\docker` file shadows `docker.exe` in Windows PowerShell, so the script reported "Docker is not running". The script now resolves `docker.exe` explicitly. The stray file itself was left untouched (system folder).
+* Moved-file path in `tests/phase18a-guard-and-ui.test.ts` (the management dashboard's rating UI now lives at `src/app/dashboard/operations/page.tsx`); assertions unchanged.
+
+### Verification (this laptop, local Docker Postgres)
+| Check | Result |
+|---|---|
+| **Full Vitest suite**, single worker, one uninterrupted run (before the map/trends code) | **1 321 / 1 322 passed** (140 files, 38.6 min). The 1 failure was the moved-file path above; after the fix that file passes 3/3. |
+| New tests: map/trends tenant isolation | 3/3 passed |
+| `npm run build` (full TypeScript check) on the final code | passed (175 pages) |
+| ESLint on new files | 0 errors (2 `<img>` warnings for signed-URL/static images, deliberate) |
+| Demo seed + database integrity checks | passed (no overlaps, odometer/fuel/timestamp rules, full checklists, no self-approval) |
+| Independent SQL cross-check | trend totals and vehicle odometers reconcile with the trips/reconciliations; 0 expired-licence drivers or expired-roadworthy vehicles on trips; every workshop lockout has an open workshop trip |
+| GenBridge end-to-end script (real routes/sessions/DB): dashboard, trends, CSV, map state, Scenarios A/B/C, history, playback track, vehicle + driver records, dispatch → submit → approve (accountant/executive denied) → gate EXIT with 8-item inspection → IN_PROGRESS → dashboard on-route → gate ENTRY → COMPLETED, audit trail (+ simulated label), auditor CSV, analytics, governance CSV, cross-tenant denials, driver role denied the map | **42/42 passed** |
+| Browser QA (Chromium) at 1440 / 1024 / 390 px: dashboard (45-vehicle rail, scenario launcher, 12-month section), map (45 markers, simulation banner, OSM attribution, filters), Scenario A/B/C panels + polylines, history summary, playback advancing, illustrative-path note, offline basemap labels, fleet manager access, driver role redirected; no horizontal overflow; **no console errors** (tile errors included); no failed images; tiles loaded 15/15 | **45/45 passed** |
+| `scripts/start-demo.ps1 -SkipBuild -NoBrowser -Port 3100` | ran to completion; login page 200 |
+
+**Not run:** Playwright e2e suite (`npm run e2e`); the earlier small demo tenant was not re-tested.

@@ -1,50 +1,61 @@
 # Tuesday 3 November 2026 — client demo checklist
 
-Tenant: **Kopano Freight (Fictional Demo)**, all data fictional and labelled "Demonstration tenant" in the UI.
-Password for every demo account = `DEMO_SEED_PASSWORD` in `.env` (see docs/LOCAL_SETUP.md).
+Tenant: **GenBridge Logistics & Field Services — Demo** (company `genbridge-logistics-demo`). All data is simulated and the
+UI says so ("Demonstration tenant" tag, "Simulation mode" banner on the map). Accounts: docs/DEMO_DATA.md.
 
-## Monday evening / Tuesday morning (laptop)
+## Tuesday morning (laptop, ~15 minutes before)
 
-- [ ] Close other dev servers, editors and Docker containers you don't need (this laptop has run out of memory before; builds and tests then fail or crawl).
-- [ ] Start Docker Desktop and wait for "Engine running".
-- [ ] `powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1 -ResetDemo` (reloads the demo data so "on route" trips and times are current — do this **on the morning of the demo**, trips are seeded relative to the time you run it).
-- [ ] Browser opens `http://localhost:3000/login`. Use Chrome or Edge; zoom 100 %.
-- [ ] Open two windows (or a normal + private window) so you can switch roles without signing out: window A = admin/dispatch/manager, window B = gate officer.
-- [ ] Wi-Fi not required after the build (fonts are bundled at build time).
+- [ ] Close other dev servers, editors and unused Docker containers. This laptop has run out of memory before; builds/seeds then crawl.
+- [ ] Start Docker Desktop, wait for "Engine running".
+- [ ] `powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1 -ResetDemo`
+      Reloads 12 months of simulated history ending *now* (~4–5 min), builds (~3 min), starts the app and opens the browser.
+      The seed prints "Integrity checks: all passed" — if it prints problems, stop and investigate.
+- [ ] Chrome or Edge, zoom 100 %. Window A: `admin@` (password `FLEET_DEMO_ADMIN_PASSWORD` in `.env`). Window B (private): `gate.dbn@`.
+- [ ] Internet: needed for map tiles only. Without it the map switches to the **Offline basemap** (towns + illustrative corridors); everything else works offline.
 
-## The walkthrough (≈15 minutes)
+## Main walkthrough (≈20 min): Dashboard → Fleet Map → Vehicle → Driver → Dispatch → Inspection → Gate → Trip → Audit → Reports
 
-| # | Step | Account | What to show / say |
+| # | Step | Account | Show / say |
 |---|---|---|---|
-| 1 | **Dashboard** `/dashboard` | admin@ | KPI cards, vehicle rail (all nine body types), inspection bay with numbered hotspots (click one → popover → "Open record"), Cab/Full/Trailer focus, exceptions list (KF-102 seal mismatch), on-time chart range menu, gate activity feed. Say: speed/axle/tyre telemetry shows "not available" because no tracker/weighbridge is connected; nothing is invented. |
-| 2 | **Vehicles** `/admin/vehicles` | admin@ | Type filter chips with counts, status filters, search ("Hilux"), sort, grid ↔ table, open a vehicle drawer → Compliance tab (KF-103 roadworthy expired), driver profile (portraits are illustrations attached as uploaded photos), Export CSV. |
-| 3 | **Dispatch** `/dispatch` | dispatch@ | Create a trip: site Durban: Bayhead Depot, vehicle **KF-109 (Ford Ranger)**, driver **Nomvula Khumalo**, destination, cargo, seal `SL-900001`, planned departure now, expected return +3 h. Open it → **Submit**. |
-| 4 | Approve | manager@ | Open the trip from Dispatch → **Approve** (self-approval is blocked, which is why a second user approves). |
-| 5 | **Gate check-out + inspection** `/gate` | gate@ (window B) | Search `KF-109` (fleet number, registration, driver name or trip reference all work) → select the new trip → Gate "Bayhead Main Gate", direction defaults to **Exit — leaving site** → Start → identity: open **"Dev-only: simulate with the mock provider"** → **Run mock verification** (say plainly: facial verification has no live provider yet; this local simulator is labelled dev-only) → **Begin guided vehicle inspection** → mark each checklist item PASS → **Clear vehicle** → **Complete gate event**. |
-| 6 | **Trip status** | admin@ | `/dashboard?vehicle=…` or pick KF-109 in the rail: status "On route", checkpoints show Approved ✓, Gate out ✓ with real times. Dispatch list shows IN_PROGRESS. |
-| 7 | Return (optional) | gate@ | Same search (`KF-109`) → status "ON TRIP — RETURN LEG" → direction defaults to **Entry** → checks → Clear → Complete → trip becomes COMPLETED and reconciliation builds. |
-| 8 | **Audit Trail** `/audit` | admin@ or auditor@ | Filter "Record type = MovementAuthorisation" / "GateEvent": every step above appears with who/when. auditor@ can **Export CSV** (admin cannot — role permission). |
-| 9 | **Reports** | admin@ (More → Reports) | Executive analytics / Governance summary: PDF and CSV exports. |
+| 1 | **Dashboard** `/dashboard` | admin@ | KPIs, 45-vehicle rail across nine types, inspection bay hotspots, exceptions, on-time chart, gate feed. Scroll to **Twelve-month performance**: km per month, utilisation & workshop days, fleet mix, Fleet review. Say: 12 months of simulated history; every number is computed from the stored trips, gate inspections and reconciliations. |
+| 2 | **Fleet Map** (pill or Scenario A button) | admin@ | Simulation-mode banner, filters (Trucks / Sales / Company / Available / Active trips / Maintenance), select **GLF-001** → driver, last simulated position + time, Durban → Johannesburg trip, track on the N3 corridor. **Replay active trip** → Play, change speed. Say plainly: positions are simulated on illustrative paths, not live GPS or road-snapped routes. |
+| 3 | **Vehicle** | admin@ | From the map: **Vehicle record** (documents, assignments, movements, history), or Vehicles screen → drawer → Compliance tab. |
+| 4 | **Driver** | admin@ | Click the driver name → profile (licence, PrDP, documents, assignment history). |
+| 5 | **Dispatch** `/dispatch` | `dispatch1@` | New trip: site *Durban: Bayhead Depot*, vehicle **GLF-023** (double cab, kept idle for this), its driver, destination, planned departure now, expected return +3 h → open it → **Submit**. |
+| 6 | Approve | `supervisor1@` | Open the trip → **Approve** (the dispatcher cannot approve their own request). |
+| 7 | **Gate + inspection** `/gate` | `gate.dbn@` (window B) | Search `GLF-023` → pick the APPROVED trip → Gate *Bayhead Main Gate*, direction defaults to **Exit** → Start → open "Dev-only: simulate with the mock provider" → **Run mock verification** (no live facial provider; say so) → **Begin guided vehicle inspection** → record each item (odometer + fuel readings; seal → **N/A**) → **Clear vehicle** → **Complete gate event**. |
+| 8 | **Trip status** | admin@ | Dashboard/Vehicles: GLF-023 **On route**, checkpoint "Gate out" with the real time. Optional return: same search → "ON TRIP — RETURN LEG" → Entry → checks → clear → complete → **Completed**. |
+| 9 | **Audit Trail** `/audit` | admin@ or `auditor@` | Filter Record type = MovementAuthorisation / GateEvent: each step with who/when. Search "SIMULATED" to show the seeded history is labelled. `auditor@` can **Export CSV** (admin cannot — role permission). |
+| 10 | **Reports** | admin@ | Dashboard → **Monthly report (CSV)**; More → Reports → Executive analytics / Governance summary (PDF/CSV). |
 
-## Pre-flight checks (5 minutes before)
+## Scenario segments (pick to suit the audience; buttons on the dashboard)
 
-- [ ] Sign in as admin@ → dashboard loads with "Demonstration tenant" tag and 18 vehicles.
-- [ ] Driver photos appear (not just initials) on the dashboard driver card.
-- [ ] gate@ can open `/gate` and sees "Bayhead Main Gate" in the gate list.
-- [ ] KF-109 is Idle (no active trip) — if not, re-run `npm run fleet-demo:reset`.
+| Scenario | Where | What to show |
+|---|---|---|
+| **A — Logistics** | Fleet Map → GLF-001 | Approved transfer with cargo manifest text + seal, cleared departure gate, simulated position on the N3, Trip history → an earlier completed Durban→JHB leg → playback to arrival; Audit Trail for that trip reference. |
+| **B — Sales rep** | Fleet Map → GLF-034 | Today's client-visit route (Westville, Pinetown, Umhlanga, Ballito); Trip history for the last 14–30 days shows daily visits and total km; dashboard "Highest utilisation". There is no CRM integration — visits are trips. |
+| **C — Service team** | Fleet Map → GLF-022 | Pietermaritzburg call-out in progress, assigned driver, inspections; vehicle record → service records (workshop visits) and documents. Costs are not modelled (no cost fields) — say so if asked. |
+| **D — Manager review** | Dashboard → Twelve-month performance | Fleet review: maintenance due (incl. 2 vehicles in workshop lockout), overdue inspections (parked vehicles, one with an expired roadworthy, one unassigned after its driver's licence expired), documents expiring, highest-utilisation vehicles; workshop downtime by month. |
 
-## Things to avoid / answer honestly
+## Pre-flight (5 minutes before)
 
-- Platform billing action buttons (void/reissue/manual payment) are a known defect (REMAINING_WORK H1).
-- Live GPS map, axle weights, tyre pressures: require integrations not yet configured.
-- Facial recognition: no live provider; the demo uses the clearly labelled dev-only mock verification. In production it fails closed.
-- There is no separate Cargo module yet; cargo and seal are captured on the trip and verified at the gate.
+- [ ] admin@ dashboard shows "Demonstration tenant", 45 vehicles, and the Twelve-month section.
+- [ ] Fleet Map shows map tiles (or switch to Offline basemap deliberately) and the Simulation-mode banner.
+- [ ] GLF-023 shows **Idle** (if not, it was used in a rehearsal: re-run `npm run genbridge-demo:reset`, ~4 min).
 
-## If something goes wrong
+## Answer honestly if asked
 
-| Problem | Recovery |
+- Live GPS / road routing: not connected; the map is in simulation mode with illustrative paths.
+- Fuel, maintenance and operating costs: not modelled in this version.
+- Facial recognition: no live provider; the gate uses a labelled dev-only mock in this local environment and fails closed in production.
+- Platform billing actions (void/reissue/manual payment) have a known defect (REMAINING_WORK H1) — not part of this demo.
+- After the live trip, GLF-023's odometer on its vehicle card does not update from the gate readings (existing behaviour; the trip's reconciliation has the correct km).
+
+## Recovery
+
+| Problem | Fix |
 |---|---|
-| Page shows "Fleet data could not be loaded" | session expired → sign in again |
-| Trip won't start at the gate ("not APPROVED") | it hasn't been approved yet (step 4), or it was already completed |
-| Data looks stale / a trip got stuck mid-demo | `npm run fleet-demo:reset` (≈1 min), refresh |
-| App won't start: port in use | `scripts\start-demo.ps1 -SkipBuild -Port 3100` |
+| "Fleet data could not be loaded" / page error after a long idle | sign in again; if it persists, stop the app (Ctrl+C) and `scripts\start-demo.ps1 -SkipBuild` |
+| Map tiles blank | click **Offline basemap** |
+| Many vehicles stacked at a depot on the map | close the details panel and pick from the vehicle list |
+| Port 3000 in use | `scripts\start-demo.ps1 -SkipBuild -Port 3100` |

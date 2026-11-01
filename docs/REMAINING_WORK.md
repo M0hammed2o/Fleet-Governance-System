@@ -8,7 +8,7 @@ Ordered by severity. "Demo impact" says whether it affects the Tuesday 3 Novembe
 |---|---|---|---|
 | H1 | **Platform billing actions broken**: void / reissue / manual payment / resend look invoices up by the caller's own tenant (`invoice-repository.ts`, `payment-repository.ts:324`, `billing-email-repository.ts:123`), so a Platform Administrator always gets 404. | Invoicing cannot be administered from the platform side. | None unless invoicing is shown. Avoid the platform billing action buttons. |
 | H2 | **Customer can mark own invoice paid**: the Accountant role holds `payment:CREATE` and the platform manual-payment route only checks that permission. | Segregation of duties. Fix together with H1 (route must require a platform permission and resolve the target tenant from the URL). | None. |
-| H3 | **Full Vitest suite (≈1,300 tests) not run** after the changes; 11 related suites (≈130 tests) were run and pass (UI_INTEGRATION_REPORT §7). Machine memory made a full run impractical. | Regressions possible in untested areas. | Run `npm test` on a quieter machine before merging to master. |
+| H3 | **Full Vitest suite run once (1 321/1 322), the failure fixed and re-run** — but not re-run in full after the Fleet Map / trends code was added (those have their own new tests, 3/3). | Low residual risk. | Re-run `npm test` before merging to master. |
 | H4 | **Playwright e2e not run** in this session; `e2e/navigation.spec.ts`, `e2e/phase18a-demo-workflow.spec.ts` and `e2e/customer-onboarding-journey.spec.ts` were updated for the new header/routes but not executed. 13 Playwright failures pre-existed (memory note, 9 unclassified). | Browser-level regressions. | Medium: rehearse the demo path manually (TUESDAY_DEMO_CHECKLIST). |
 
 ## Medium
@@ -20,7 +20,12 @@ Ordered by severity. "Demo impact" says whether it affects the Tuesday 3 Novembe
 | M3 | No Cargo module: cargo is two free-text fields on the trip plus LOAD_VERIFICATION checks. A cargo/seal register (seal issue → verify at gate → reconcile) is not built. The v0.3 nav has no Cargo pill for that reason. |
 | M4 | No CSV export for trips, gate events or inspections (vehicle list CSV exists on the Vehicles screen; audit CSV and analytics CSV/PDF exist). |
 | M5 | Vehicle/driver *create* forms are minimal (registration + fleet no.; name + employee no.); full fields and body type are on the detail pages. |
-| M6 | Telemetry: no tracker, weighbridge or TPMS integration configured, so live speed/location, axle loads and tyre pressures are unavailable (the UI says so). Trip progress is schedule-based. |
+| M6 | Telemetry: no tracker, weighbridge or TPMS integration configured, so live speed/location, axle loads and tyre pressures are unavailable (the UI says so). Trip progress is schedule-based. The demo tenant's positions are simulated and labelled. |
+| M9 | No fuel-transaction, maintenance-cost or operating-cost data model: fleet cost trends cannot be shown. Workshop visits are trips + service-record documents without amounts. |
+| M10 | No cargo-manifest model: cargo is the trip's approved-cargo text, references and seal. |
+| M11 | No road routing: the Fleet Map draws illustrative straight-segment paths between towns (labelled). A routing provider would be needed for road-accurate tracks. |
+| M12 | The vehicle master odometer is not updated from gate odometer readings (existing behaviour) — after a live trip the vehicle card lags; reconciliation has the correct km. |
+| M13 | Map markers parked at the same depot overlap; pick them from the side-panel list. Marker clustering would help with larger fleets. |
 | M7 | Seeded data still carries old names: platform tenant "Gate Fleet Governance — Platform" and invoice supplier trading name in `prisma/seed.ts` (appears on invoice PDFs). Change only with a deliberate data update. |
 | M8 | Login throttling uses the client-spoofable `x-forwarded-for`; demo self-registration throttle counts failures only. |
 

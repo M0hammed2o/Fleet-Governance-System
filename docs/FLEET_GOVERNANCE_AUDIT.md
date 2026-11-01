@@ -55,6 +55,15 @@ Prisma — not merely that a page exists.
 | High (isolation) | Vehicle create/update accepted another tenant's `assignedDriverId`, `tyrePositionConfigId`, `attachedToVehicleId` (global ids; vehicle list would then leak the foreign driver's name). | `assertSameTenantReferences` in `vehicle-repository.ts`; routes return 404. | `tests/vehicle-cross-tenant-references.test.ts` 4/4 — **passed** |
 | High (workflow) | Trip lifecycle inverted / never completes (§2 row 4). | First cleared leg starts the trip; an IN_PROGRESS trip may open a return leg in the opposite direction; completing that cleared leg completes the trip. Gate page offers the return check-in and defaults direction. | 3 new + 2 existing lifecycle tests — **passed** |
 
+## 4b. Found in the second pass (2026-11-01, later)
+
+| Severity | Finding | Fix |
+|---|---|---|
+| Medium | The Content-Security-Policy (`img-src 'self'`) blocked all OpenStreetMap tiles, so the Phase 7 fleet map never showed a basemap; that page also labelled any fresh tracker point "Live", which would have mislabelled synthetic data. | `img-src` also allows `https://tile.openstreetmap.org`; the map page was replaced by the v0.3 Fleet Map with a Simulation-mode indicator. |
+| Medium (demo) | `scripts/start-demo.ps1` reported "Docker is not running" on this laptop: a zero-byte `C:\Windows\System32\docker` file shadows `docker.exe` in Windows PowerShell. | Script resolves `docker.exe` explicitly. |
+
+Fleet Map module status: **Working (simulation)** — markers, filters, details, history, playback and offline basemap verified in a browser; positions come only from stored tracker events, and all demo positions are synthetic and labelled.
+
 ## 5. Known limitations relevant to a demo
 
 * No live telematics, weighbridge or TPMS integration is configured: speed, axle loads and tyre
