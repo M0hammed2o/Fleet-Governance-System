@@ -255,6 +255,9 @@ test.describe.serial("customer onboarding journey — a fresh tenant's full V1 l
 
     // --- Step 9: /dashboard renders sensibly for a fresh, low-activity tenant ---
     await test.step("dashboard renders for a fresh tenant", async () => {
+      // The management summary these assertions cover moved to /dashboard/operations
+      // when /dashboard became the v0.3 Fleet Overview (2026-11-01).
+      await adminPage.goto("/dashboard/operations");
       await expect(adminPage.getByRole("heading", { name: `Journey Fleet Logistics ${suffix}` })).toBeVisible();
       // Tracker configuration hasn't happened yet at this point in the
       // journey (that's step 8, in the next test block) — the dashboard

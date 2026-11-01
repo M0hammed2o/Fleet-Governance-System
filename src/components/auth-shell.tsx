@@ -28,7 +28,7 @@ export function AuthShell({ heading, subheading, children, footer }: AuthShellPr
       <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-2 lg:gap-16">
         <section className="max-w-md lg:max-w-none">
           <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-3">Fleet governance</p>
-          <h1 className="mt-2 text-[26px] font-semibold tracking-tight text-ink sm:text-[30px]">Genbridge Fleet Governance</h1>
+          <h1 className="mt-2 text-[26px] font-semibold tracking-tight text-ink sm:text-[30px]">Fleet Governance <span className="text-[#B83A00]">by GenBridge</span></h1>
           <p className="mt-3 text-[13px] leading-6 text-ink-2">
             Controlled vehicle movements, gate inspections and evidence, kept separate for every company on the platform.
           </p>

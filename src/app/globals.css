@@ -1,12 +1,14 @@
 @import "tailwindcss";
 
-/* GenBridge Fleet Governance — approved design tokens.
+/* Fleet Governance by GenBridge — design tokens.
+ * 2026-11-01: brand/accent/canvas/font re-pointed to the approved v0.3 palette
+ * (orange, white, light grey, black; Inter) so every module adopts it.
  * Source: reference/GenBridge_Fleet_V1_Claude_Handoff_v2/.../tokens.css (verbatim values).
  * Light mode is primary; dark counterparts are reserved but not yet defined by design.
  */
 :root {
   /* Surface */
-  --gb-canvas: #F4F5F4;
+  --gb-canvas: #ECEDF0; /* v0.3 --fg-bg */
   --gb-panel: #FFFFFF;
   --gb-sunken: #FAFAF9;
   --gb-raised: #EFF1F1;
@@ -26,17 +28,17 @@
   --gb-ink-inv-3: #868C91;
 
   /* Brand & accent */
-  --gb-brand: #0E4A4F;
-  --gb-brand-hi: #14636A;
-  --gb-brand-line: #17747A;
-  --gb-accent: #0F7178;
-  --gb-accent-hover: #0B5B61;
-  --gb-accent-tint: #E4F0F1;
-  --gb-accent-tint-line: #B6D4D6;
-  --gb-accent-on-tint: #0B4F55;
-  --gb-accent-bright: #35A0A6;
-  --gb-accent-mid: #4E8A8E;
-  --gb-row-selected: #F1F7F7;
+  --gb-brand: #121316; /* v0.3 ink */
+  --gb-brand-hi: #1E2024;
+  --gb-brand-line: #FF5B14;
+  --gb-accent: #B83A00; /* v0.3 --fg-orange-700: AA as text and under white text */
+  --gb-accent-hover: #963000;
+  --gb-accent-tint: #FFF3EC;
+  --gb-accent-tint-line: #FFE3D4;
+  --gb-accent-on-tint: #B83A00;
+  --gb-accent-bright: #FF5B14;
+  --gb-accent-mid: #E64A05;
+  --gb-row-selected: #FFF3EC;
 
   /* Line */
   --gb-line: #E3E5E5;
@@ -113,7 +115,7 @@
   --gb-focus-inset: rgba(15, 113, 120, .22);
 
   /* Type */
-  --gb-font-sans: var(--font-archivo), Archivo, Helvetica, Arial, sans-serif;
+  --gb-font-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, 'Segoe UI', Arial, sans-serif;
   --gb-font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
 }
 

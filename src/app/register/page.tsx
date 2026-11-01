@@ -8,7 +8,7 @@ export default function RegisterPage() {
     <main className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950 px-4 py-10 sm:py-16">
       <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
         <section className="pt-6 text-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-300">Genbridge Fleet Governance</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-300">Fleet Governance by GenBridge</p>
           <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Build a customer-ready fleet demo in minutes.</h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-slate-300">Create an isolated workspace, map your fleet composition, add synthetic drivers and staff, and launch an explainable governance dashboard.</p>
           <ul className="mt-8 space-y-3 text-sm text-slate-200">

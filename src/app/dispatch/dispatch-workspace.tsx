@@ -104,6 +104,10 @@ export function DispatchWorkspace() {
     deliveryOrCollectionReference: "",
     senderName: "",
     recipientName: "",
+    approvedCargoSummary: "",
+    sealOrContainerReference: "",
+    expectedDepartureAt: "",
+    expectedReturnAt: "",
   });
   const [creating, setCreating] = useState(false);
 
@@ -168,6 +172,11 @@ export function DispatchWorkspace() {
           deliveryOrCollectionReference: form.deliveryOrCollectionReference || undefined,
           senderName: form.senderName || undefined,
           recipientName: form.recipientName || undefined,
+          approvedCargoSummary: form.approvedCargoSummary || undefined,
+          sealOrContainerReference: form.sealOrContainerReference || undefined,
+          // datetime-local is the dispatcher's local time; send an absolute instant.
+          expectedDepartureAt: form.expectedDepartureAt ? new Date(form.expectedDepartureAt).toISOString() : undefined,
+          expectedReturnAt: form.expectedReturnAt ? new Date(form.expectedReturnAt).toISOString() : undefined,
         }),
       });
       const data = await res.json();
@@ -175,7 +184,7 @@ export function DispatchWorkspace() {
         setError(data.error ?? "Failed to create movement");
         return;
       }
-      setForm((f) => ({ ...f, destination: "", deliveryOrCollectionReference: "", senderName: "", recipientName: "" }));
+      setForm((f) => ({ ...f, destination: "", deliveryOrCollectionReference: "", senderName: "", recipientName: "", approvedCargoSummary: "", sealOrContainerReference: "", expectedDepartureAt: "", expectedReturnAt: "" }));
       await load();
     } finally {
       setCreating(false);
@@ -246,6 +255,25 @@ export function DispatchWorkspace() {
               onChange={(e) => setForm((f) => ({ ...f, recipientName: e.target.value }))}
               placeholder="Recipient name"
             />
+            <Input
+              aria-label="Approved cargo"
+              value={form.approvedCargoSummary}
+              onChange={(e) => setForm((f) => ({ ...f, approvedCargoSummary: e.target.value }))}
+              placeholder="Approved cargo (e.g. 18 pallets, packaged foods)"
+            />
+            <Input
+              aria-label="Seal or container reference"
+              value={form.sealOrContainerReference}
+              onChange={(e) => setForm((f) => ({ ...f, sealOrContainerReference: e.target.value }))}
+              placeholder="Seal / container reference"
+              mono
+            />
+            <label className="flex flex-col text-[11.5px] font-semibold text-ink-2">Planned departure
+              <Input type="datetime-local" aria-label="Planned departure" value={form.expectedDepartureAt} onChange={(e) => setForm((f) => ({ ...f, expectedDepartureAt: e.target.value }))} />
+            </label>
+            <label className="flex flex-col text-[11.5px] font-semibold text-ink-2">Expected return
+              <Input type="datetime-local" aria-label="Expected return" value={form.expectedReturnAt} onChange={(e) => setForm((f) => ({ ...f, expectedReturnAt: e.target.value }))} />
+            </label>
             <Button
               type="submit"
               disabled={creating || !form.siteId || !form.vehicleId || !form.driverId}

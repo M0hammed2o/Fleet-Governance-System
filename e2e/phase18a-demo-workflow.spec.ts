@@ -24,7 +24,7 @@ test("Phase 18A self-service registration creates and resumes an isolated onboar
 test("Phase 18A seeded dashboard, onboarding and drill-down remain demonstration ready", async ({ browser }) => {
   const { context, page } = await loginPilotContext(browser, ADMIN);
   for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
-    await page.setViewportSize(viewport); await page.goto("/dashboard");
+    await page.setViewportSize(viewport); await page.goto("/dashboard/operations"); // management summary moved here; /dashboard is the v0.3 Fleet Overview
     await expect(page.getByRole("heading", { name: "Genbridge Synthetic Fleet Pilot" })).toBeVisible();
     await expect(page.getByText("Controlled synthetic demonstration.")).toBeVisible();
     await expect(page.locator("p:visible, span:visible").filter({ hasText: /Good standing|Review required|Serious attention required/ }).first()).toBeVisible();

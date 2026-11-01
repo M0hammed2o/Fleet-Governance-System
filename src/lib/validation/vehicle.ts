@@ -8,6 +8,7 @@ const isoDateToDate = z
   .refine((d) => !Number.isNaN(d.getTime()), "Invalid date");
 
 export const vehicleCategorySchema = z.enum(["PASSENGER", "LIGHT_COMMERCIAL", "TRUCK", "TRUCK_DUAL_REAR_WHEEL", "TRAILER", "BAKKIE_PICKUP", "VAN", "SALES_REPRESENTATIVE", "PLANT_EQUIPMENT", "OTHER", "CUSTOM"]);
+export const vehicleBodyTypeSchema = z.enum(["ARTICULATED_TRUCK", "BOX_TRUCK", "TANKER", "SINGLE_CAB_BAKKIE", "DOUBLE_CAB_BAKKIE", "PANEL_VAN", "MINIBUS", "SEDAN", "SUV"]);
 export const vehicleOwnershipSchema = z.enum(["OWNED", "LEASED", "CONTRACTOR", "THIRD_PARTY"]);
 export const fuelTypeSchema = z.enum(["PETROL", "DIESEL", "ELECTRIC", "HYBRID", "OTHER"]);
 export const vehicleOperationalStatusSchema = z.enum(["OPERATIONAL", "WORKSHOP_LOCKOUT", "SECURITY_LOCKOUT", "DECOMMISSIONED"]);
@@ -22,6 +23,8 @@ const vehicleFieldsSchema = z.object({
   year: z.coerce.number().int().min(1950).max(2100).optional(),
   colour: z.string().trim().max(50).optional(),
   category: vehicleCategorySchema.optional(),
+  // "" clears an explicit body type back to "derive from category".
+  bodyType: vehicleBodyTypeSchema.optional().or(z.literal("")),
   ownership: vehicleOwnershipSchema.optional(),
   fuelType: fuelTypeSchema.optional(),
   tankCapacityLitres: z.coerce.number().positive().optional(),

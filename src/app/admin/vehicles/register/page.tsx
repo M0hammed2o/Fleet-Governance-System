@@ -78,7 +78,8 @@ export default function VehiclesPage() {
   return (
     <main className="min-h-screen bg-canvas p-8">
       <div className="mx-auto max-w-3xl space-y-6">
-        <h1 className="text-[30px] font-semibold text-ink">Vehicles</h1>
+        <h1 className="text-[30px] font-semibold text-ink">Vehicle register</h1>
+        <p className="text-[13px] text-ink-2">Add vehicles and search the full register. The <Link href="/admin/vehicles" className="font-semibold text-accent hover:underline">fleet view</Link> shows live status, drivers and compliance.</p>
 
         <Card>
           <h2 className="mb-4 text-[15px] font-semibold text-ink">Add a vehicle</h2>

@@ -1077,6 +1077,18 @@ enum VehicleCategory {
   CUSTOM
 }
 
+enum VehicleBodyType {
+  ARTICULATED_TRUCK
+  BOX_TRUCK
+  TANKER
+  SINGLE_CAB_BAKKIE
+  DOUBLE_CAB_BAKKIE
+  PANEL_VAN
+  MINIBUS
+  SEDAN
+  SUV
+}
+
 enum VehicleOwnership {
   OWNED
   LEASED
@@ -1121,6 +1133,10 @@ model Vehicle {
   colour String?
 
   category  VehicleCategory  @default(CUSTOM)
+  // Visual body type for the fleet UI (which render, hotspots and checks a
+  // vehicle gets). Independent of `category`, which drives governance rules
+  // and inspection templates. Null = derived from category at display time.
+  bodyType  VehicleBodyType?
   ownership VehicleOwnership @default(OWNED)
   fuelType  FuelType?
 

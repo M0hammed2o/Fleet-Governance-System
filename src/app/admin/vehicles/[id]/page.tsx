@@ -10,7 +10,7 @@ import { Button, Card, Input, Select, StatusBadge, Tabs, TabPanel } from "@/comp
 
 interface Vehicle {
   id: string; registrationNumber: string; fleetNumber: string | null; vin: string | null; engineNumber: string | null;
-  make: string | null; model: string | null; year: number | null; colour: string | null; category: string; ownership: string;
+  make: string | null; model: string | null; year: number | null; colour: string | null; category: string; bodyType: string | null; ownership: string;
   fuelType: string | null; tankCapacityLitres: number | null; fuelConsumptionLper100km: number | null; carryingCapacityTonnes: number | null; department: string | null;
   odometerReading: number | null; fuelLevelPercent: number | null; serviceIntervalKm: number | null; nextServiceOdometer: number | null;
   nextServiceDate: string | null; imageMediaAssetId: string | null; gpsStatus: string; licenceDiscExpiry: string | null;
@@ -25,7 +25,8 @@ interface GateActivity { id: string; status: string; direction: string; decision
 interface TelematicsEvent { id: string; source: string; recordedAt: string; freshness: string; isSynthetic: boolean; speedKmh: number | null; odometerKm: number | null; confidenceLimitations: string | null }
 interface TrackerDataSummary { kind: string; label: string; warning: string }
 const STATUS_OPTIONS = ["OPERATIONAL", "WORKSHOP_LOCKOUT", "SECURITY_LOCKOUT", "DECOMMISSIONED"] as const;
-const VEHICLE_CATEGORIES = ["TRUCK", "BAKKIE_PICKUP", "VAN", "PASSENGER", "SALES_REPRESENTATIVE", "TRAILER", "PLANT_EQUIPMENT", "LIGHT_COMMERCIAL", "OTHER", "CUSTOM"];
+const VEHICLE_CATEGORIES = ["TRUCK", "TRUCK_DUAL_REAR_WHEEL", "BAKKIE_PICKUP", "VAN", "PASSENGER", "SALES_REPRESENTATIVE", "TRAILER", "PLANT_EQUIPMENT", "LIGHT_COMMERCIAL", "OTHER", "CUSTOM"];
+const BODY_TYPES: Array<[string, string]> = [["", "Derive from category"], ["ARTICULATED_TRUCK", "Articulated truck"], ["BOX_TRUCK", "Box truck"], ["TANKER", "Tanker"], ["SINGLE_CAB_BAKKIE", "Single-cab bakkie"], ["DOUBLE_CAB_BAKKIE", "Double-cab bakkie"], ["PANEL_VAN", "Panel van"], ["MINIBUS", "Minibus"], ["SEDAN", "Sedan"], ["SUV", "SUV"]];
 const TAB_KEYS = ["overview", "assignment", "documents", "movements", "tracker", "tyres", "history"] as const;
 type TabKey = (typeof TAB_KEYS)[number];
 
@@ -80,7 +81,7 @@ function VehicleDetailContent({ params }: { params: Promise<{ id: string }> }) {
     const optional = (name: string) => form.get(name) || undefined;
     const response = await fetch(`/api/vehicles/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       registrationNumber: form.get("registrationNumber"), fleetNumber: optional("fleetNumber"), vin: form.get("vin") || "", engineNumber: optional("engineNumber"), make: optional("make"), model: optional("model"), year: optional("year"), colour: optional("colour"),
-      category: form.get("category"), ownership: form.get("ownership"), department: optional("department"), carryingCapacityTonnes: optional("carryingCapacityTonnes"), fuelType: optional("fuelType"), tankCapacityLitres: optional("tankCapacityLitres"), fuelConsumptionLper100km: optional("fuelConsumptionLper100km"), odometerReading: optional("odometerReading"),
+      category: form.get("category"), bodyType: form.get("bodyType") ?? undefined, ownership: form.get("ownership"), department: optional("department"), carryingCapacityTonnes: optional("carryingCapacityTonnes"), fuelType: optional("fuelType"), tankCapacityLitres: optional("tankCapacityLitres"), fuelConsumptionLper100km: optional("fuelConsumptionLper100km"), odometerReading: optional("odometerReading"),
       serviceIntervalKm: optional("serviceIntervalKm"), nextServiceOdometer: optional("nextServiceOdometer"), nextServiceDate: optional("nextServiceDate"), licenceDiscExpiry: optional("licenceDiscExpiry"), roadworthyExpiry: optional("roadworthyExpiry"), insuranceExpiry: optional("insuranceExpiry"),
     }) });
     const data = await response.json(); if (!response.ok) setError(data.error ?? "Vehicle details could not be saved"); else await load();
@@ -165,6 +166,7 @@ function VehicleDetailContent({ params }: { params: Promise<{ id: string }> }) {
                   <FormField label="Year"><Input name="year" type="number" defaultValue={vehicle.year ?? ""} /></FormField>
                   <FormField label="Colour"><Input name="colour" defaultValue={vehicle.colour ?? ""} /></FormField>
                   <FormField label="Category"><Select name="category" defaultValue={vehicle.category}>{VEHICLE_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</Select></FormField>
+                  <FormField label="Body type (fleet visual)"><Select name="bodyType" defaultValue={vehicle.bodyType ?? ""}>{BODY_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></FormField>
                   <FormField label="Truck capacity (tonnes)"><Input name="carryingCapacityTonnes" type="number" step="0.1" defaultValue={vehicle.carryingCapacityTonnes ?? ""} /></FormField>
                   <FormField label="Department"><Input name="department" defaultValue={vehicle.department ?? ""} /></FormField>
                   <FormField label="Ownership"><Select name="ownership" defaultValue={vehicle.ownership}><option>OWNED</option><option>LEASED</option><option>CONTRACTOR</option><option>THIRD_PARTY</option></Select></FormField>

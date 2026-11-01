@@ -1,9 +1,10 @@
 import { getSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/authorize";
 import type { PermissionAction, PermissionResource } from "@/lib/auth/permissions";
-import { NavShell } from "@/components/nav-shell";
+import { prisma } from "@/lib/db/prisma";
+import { AppHeader, type HeaderGroup, type HeaderLink } from "@/components/app-header";
 
-type NavLink = { label: string; href: string; permission?: [PermissionResource, PermissionAction] };
+type NavLink = { label: string; href: string; icon?: string; permission?: [PermissionResource, PermissionAction] };
 type NavGroup = { label: string; items: NavLink[] };
 type NavEntry = NavLink | NavGroup;
 
@@ -25,12 +26,25 @@ function isGroup(entry: NavEntry): entry is NavGroup {
  * usability improvement, never the access-control boundary: a user who
  * navigates to a hidden route directly is still denied by the route itself).
  */
+/**
+ * The approved v0.3 header shows the core operational modules as top-level
+ * pills; everything else stays reachable, grouped as before, under "More".
+ */
+const PRIMARY_NAV: NavLink[] = [
+  { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
+  { label: "Vehicles", href: "/admin/vehicles", icon: "truck", permission: ["vehicle", "VIEW"] },
+  { label: "Dispatch", href: "/dispatch", icon: "dispatch", permission: ["movement", "VIEW"] },
+  { label: "Gate Security", href: "/gate", icon: "gate", permission: ["gateEvent", "VIEW"] },
+  { label: "Inspections", href: "/gate/events", icon: "inspect", permission: ["gateEvent", "VIEW"] },
+  { label: "Audit Trail", href: "/audit", icon: "audit", permission: ["auditLog", "VIEW"] },
+];
+
 const NAV_STRUCTURE: NavEntry[] = [
-  { label: "Dashboard", href: "/dashboard" },
   {
     label: "Fleet",
     items: [
-      { label: "Vehicles", href: "/admin/vehicles", permission: ["vehicle", "VIEW"] },
+      { label: "Vehicle register", href: "/admin/vehicles/register", permission: ["vehicle", "VIEW"] },
+      { label: "Operations summary", href: "/dashboard/operations" },
       { label: "Inspection schedules", href: "/admin/inspection-templates", permission: ["inspectionTemplate", "VIEW"] },
       { label: "Tyre layouts", href: "/admin/tyre-configs", permission: ["tyrePositionConfig", "VIEW"] },
       { label: "Vehicle-use policies", href: "/admin/vehicle-use-policies", permission: ["vehicleUsePolicy", "VIEW"] },
@@ -40,15 +54,13 @@ const NAV_STRUCTURE: NavEntry[] = [
   {
     label: "Dispatch",
     items: [
-      { label: "Movements", href: "/dispatch", permission: ["movement", "VIEW"] },
       { label: "Driver–vehicle assignments", href: "/admin/assignments", permission: ["driver", "VIEW"] },
     ],
   },
   {
     label: "Gate operations",
     items: [
-      { label: "Find approved movement", href: "/gate", permission: ["gateEvent", "VIEW"] },
-      { label: "Gate events", href: "/gate/events", permission: ["gateEvent", "VIEW"] },
+      { label: "Security dashboard", href: "/admin/security-dashboard", permission: ["gateEvent", "VIEW"] },
     ],
   },
   {
@@ -77,7 +89,6 @@ const NAV_STRUCTURE: NavEntry[] = [
       { label: "Executive analytics", href: "/analytics", permission: ["governanceAnalytics", "VIEW"] },
       { label: "Indicators", href: "/analytics/indicators", permission: ["analyticsIndicator", "VIEW"] },
       { label: "Analytics rules", href: "/analytics/rules", permission: ["analyticsRule", "VIEW"] },
-      { label: "Security dashboard", href: "/admin/security-dashboard", permission: ["gateEvent", "VIEW"] },
     ],
   },
   { label: "Notifications", href: "/notifications" },
@@ -113,19 +124,26 @@ export async function AppNavigation() {
   const session = await getSession();
   if (!session) return null;
 
-  const allLinks = NAV_STRUCTURE.flatMap((entry) => (isGroup(entry) ? entry.items : [entry]));
+  const allLinks = [...PRIMARY_NAV, ...NAV_STRUCTURE.flatMap((entry) => (isGroup(entry) ? entry.items : [entry]))];
   const permissionChecks = await Promise.all(
     allLinks.map((link) => (link.permission ? hasPermission(session, link.permission[0], link.permission[1]) : Promise.resolve(true))),
   );
   const allowedByHref = new Map(allLinks.map((link, i) => [link.href, permissionChecks[i]]));
+  const strip = ({ label, href, icon }: NavLink): HeaderLink => ({ label, href, icon });
 
-  const visibleGroups = NAV_STRUCTURE.map((entry) => {
-    if (!isGroup(entry)) {
-      return allowedByHref.get(entry.href) ? entry : null;
-    }
-    const items = entry.items.filter((item) => allowedByHref.get(item.href));
-    return items.length > 0 ? { ...entry, items } : null;
-  }).filter((entry): entry is NavEntry => entry !== null);
+  const primary = PRIMARY_NAV.filter((link) => allowedByHref.get(link.href)).map(strip);
+  // Ungrouped entries ("Drivers", "Exceptions", ...) become single-item groups in the More menu.
+  const more: HeaderGroup[] = NAV_STRUCTURE.map((entry) => {
+    const items = (isGroup(entry) ? entry.items : [entry]).filter((item) => allowedByHref.get(item.href)).map(strip);
+    return { label: entry.label, items };
+  }).filter((group) => group.items.length > 0);
 
-  return <NavShell entries={visibleGroups} roleName={session.roleName} />;
+  const [user, tenant] = await Promise.all([
+    prisma.user.findFirst({ where: { id: session.userId, tenantId: session.tenantId }, select: { name: true } }),
+    prisma.tenant.findUnique({ where: { id: session.tenantId }, select: { name: true } }),
+  ]);
+  const name = user?.name ?? "User";
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("");
+
+  return <AppHeader primary={primary} more={more} user={{ name, role: session.roleName, initials }} tenantName={tenant?.name ?? ""} />;
 }
