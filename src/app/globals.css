@@ -215,6 +215,16 @@
   --spacing-xl: var(--gb-space-xl);
   --spacing-2xl: var(--gb-space-2xl);
 
+  /* Tailwind resolves max-w-* from --max-width before --spacing, so without these the spacing
+     tokens above turn max-w-md into max-width: 12px (it collapsed the sign-in card). Values are
+     Tailwind's default container widths. */
+  --max-width-xs: 20rem;
+  --max-width-sm: 24rem;
+  --max-width-md: 28rem;
+  --max-width-lg: 32rem;
+  --max-width-xl: 36rem;
+  --max-width-2xl: 42rem;
+
   --size-sm: var(--gb-h-sm);
   --size-md: var(--gb-h-md);
   --size-input: var(--gb-h-input);
