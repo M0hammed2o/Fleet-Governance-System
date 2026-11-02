@@ -86,6 +86,7 @@ All dashboard and report figures are computed from the stored records (`src/lib/
 * **Expected** = the vehicle's rated L/100 km. A vehicle is flagged when its 30-day estimate is more than 15 % above expected (≥ 200 km).
 * **Simulated rands** = estimated litres × fictional monthly South African pump prices (diesel ≈ R20–21.50, petrol ≈ R21–22 per litre). Not official prices, not actual spending.
 * **High-consumption example**: a separate demo assumption raises GLF-001's estimate by 27 % for the last 45 days (labelled on screen). The recorded trips and gate readings are unchanged.
+* **Current month**: a month with no completed (returned) trips yet shows "No completed trips this month yet" instead of zeros.
 * **Who sees rands**: roles holding `invoice:VIEW` — Company Administrator, Accountant / Finance, Internal Investigator / Auditor, Executive Read-Only Viewer. Other roles with `vehicle:VIEW` (dispatch, gate, supervisor, fleet manager) get litres and consumption only; the rand fields are removed by the server, not hidden in the browser.
 
 ## Licence and PrDP examples
@@ -103,9 +104,9 @@ All dashboard and report figures are computed from the stored records (`src/lib/
 | GLF-041 SUV (parked) | roadworthy expired 6 days ago, licence disc expired 3 days ago; no trips since it was parked |
 
 Days are relative to the time of the last reset. The 2026-11-02 changes were applied in place to the existing tenant
-(14 rows, tenant-guarded; originals saved for rollback). The seed contains the same changes, written so its random
-sequence is unchanged; a reset should therefore reproduce them (not yet exercised by a reset — the reset's integrity
-checks would report any contradiction).
+(14 rows, tenant-guarded; originals saved for rollback). The seed contains the same changes. Rehearsed 2026-11-02 on
+an isolated copy of the database (separate container, port 55495): `start-demo.ps1 -ResetDemo` completed in 332 s,
+integrity checks all passed, and the licence/PrDP states, fuel examples and Fleet Map scenarios above were reproduced.
 
 ## Integrity rules (checked from the database after every seed)
 

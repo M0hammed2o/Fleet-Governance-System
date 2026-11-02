@@ -520,7 +520,7 @@ export function mountFleetUI(root: HTMLElement, opts: MountOptions): () => void 
         <section class="fg-card" aria-label="Estimated fuel per month">
           <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("fuel", 16)}</span>Estimated fuel per month</h3><span class="fg-small fg-muted">estimated${cost ? " · simulated prices" : ""}</span></div>
           <div class="fg-mini-wrap"><table class="fg-mini-table"><thead><tr><th>Month</th><th>Litres</th><th>Km</th>${cost ? "<th>Est. spend</th><th>Per km</th>" : ""}</tr></thead><tbody>
-            ${F.months.slice().reverse().map((m) => `<tr><td>${esc(m.label)}</td><td class="num">${nf(m.litres)}</td><td class="num">${nf(m.km)}</td>${cost ? `<td class="num">${zar(m.costZar)}</td><td class="num">${zar(m.costPerKm, 2)}</td>` : ""}</tr>`).join("")}
+            ${F.months.slice().reverse().map((m) => !m.litres && !m.km ? `<tr><td>${esc(m.label)}</td><td colspan="${cost ? 4 : 2}" class="fg-muted">No completed trips this month yet</td></tr>` : `<tr><td>${esc(m.label)}</td><td class="num">${nf(m.litres)}</td><td class="num">${nf(m.km)}</td>${cost ? `<td class="num">${zar(m.costZar)}</td><td class="num">${zar(m.costPerKm, 2)}</td>` : ""}</tr>`).join("")}
           </tbody></table></div>
           <p class="fg-small fg-muted">${esc(F.definitions.litres)}${cost ? ` ${esc(F.definitions.cost ?? "")}` : ""}</p>
         </section>
