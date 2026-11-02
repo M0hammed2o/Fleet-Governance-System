@@ -77,19 +77,50 @@ All dashboard and report figures are computed from the stored records (`src/lib/
 * **Compliance score** — per vehicle, average of its checks (passed = 1, attention/not recorded = ½, failed = 0).
 * **Monthly management report** — `GET /api/fleet-governance/trends?format=csv` (same numbers as the dashboard, with these definitions appended).
 
+## Fuel overview — Estimated / Simulated (dashboard, this tenant only)
+
+`GET /api/fleet-governance/fuel` (`src/lib/repositories/fleet-fuel-estimate-repository.ts`, assumptions in
+`src/lib/fleet-demo/demo-fuel-assumptions.ts`). Produced only for this demonstration tenant; nothing is stored.
+
+* **Estimated litres** per completed trip = (departure − return fuel-gauge % recorded at the gates) × tank capacity; by month of the return gate event.
+* **Expected** = the vehicle's rated L/100 km. A vehicle is flagged when its 30-day estimate is more than 15 % above expected (≥ 200 km).
+* **Simulated rands** = estimated litres × fictional monthly South African pump prices (diesel ≈ R20–21.50, petrol ≈ R21–22 per litre). Not official prices, not actual spending.
+* **High-consumption example**: a separate demo assumption raises GLF-001's estimate by 27 % for the last 45 days (labelled on screen). The recorded trips and gate readings are unchanged.
+* **Who sees rands**: roles holding `invoice:VIEW` — Company Administrator, Accountant / Finance, Internal Investigator / Auditor, Executive Read-Only Viewer. Other roles with `vehicle:VIEW` (dispatch, gate, supervisor, fleet manager) get litres and consumption only; the rand fields are removed by the server, not hidden in the browser.
+
+## Licence and PrDP examples
+
+| Record | State |
+|---|---|
+| GLF-D001 Sipho Ndlovu (drives GLF-001) | code EC, PrDP expires in 16 days |
+| GLF-D013 Ruan Pretorius | PrDP expired 48 days ago (status EXPIRED); has not driven since April |
+| GLF-D004 Thandi Mokoena | PrDP expires in 18 days |
+| GLF-D024 Nhlanhla Cele | driver's licence expired 9 days ago; vehicle unassigned |
+| GLF-D008 Nomvula Khumalo | driver's licence expires in 21 days |
+| Articulated-truck drivers and relief drivers | code EC (box/tanker drivers C1 or EC; light vehicles B) |
+| GLF-022 Ford Ranger double cab | licence disc expires in 10 days |
+| GLF-009, GLF-027 | licence discs expire in 12 and 25 days |
+| GLF-041 SUV (parked) | roadworthy expired 6 days ago, licence disc expired 3 days ago; no trips since it was parked |
+
+Days are relative to the time of the last reset. The 2026-11-02 changes were applied in place to the existing tenant
+(14 rows, tenant-guarded; originals saved for rollback). The seed contains the same changes, written so its random
+sequence is unchanged; a reset should therefore reproduce them (not yet exercised by a reset — the reset's integrity
+checks would report any contradiction).
+
 ## Integrity rules (checked from the database after every seed)
 
 No overlapping trips per vehicle; no driver on two trips at once; no overlapping driver assignments; every completed
 trip has exactly one cleared departure and one cleared return; return after departure; positive distance and
 odometer never decreasing between consecutive trips; fuel never rises during a trip; full checklist on every completed
 gate event; no self-approved trips or self-resolved exceptions; no gate event in the future; no non-synthetic positions;
-no trips after a recorded licence/roadworthy expiry (those vehicles are parked).
+no trips after a recorded licence/roadworthy expiry (those vehicles are parked); no trip departing after the
+vehicle's licence-disc or roadworthy expiry, or after the driver's licence or PrDP expiry (both checks added 2026-11-02).
 
 ## Not modelled (reported, not invented)
 
 | Requested | Status |
 |---|---|
-| Fuel transactions / fuel cost | No fuel-transaction model. Fuel appears only as gate fuel-level readings. |
+| Fuel transactions / fuel cost | No fuel-transaction model. The dashboard **Fuel overview** is an *estimate* (see below), not purchases. |
 | Maintenance cost / operating cost trends | No cost fields. Workshop visits are trips + service records (document metadata, no amounts). No cost card is shown. |
 | Cargo manifests | No manifest model. Cargo is the trip's approved-cargo text (with a fictional manifest number), delivery/PO references and seal. |
 | Customer invoices | The Invoice model is GenBridge's subscription billing to the tenant, not the tenant's invoices to its customers; not seeded. |

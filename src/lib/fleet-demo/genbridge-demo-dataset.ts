@@ -518,18 +518,26 @@ export async function seedGenBridgeDemo(prisma: PrismaClient, now = new Date(), 
   const relief = drivers.slice(42).map((d) => d.id);
   const heavyDriver = new Set(assigned.filter((v) => heavy(v.type)).map((v) => primaryOf.get(v.id)!));
   relief.forEach((d) => heavyDriver.add(d)); // relief drivers hold heavy licences
+  // Articulated combinations need code EC; relief drivers cover the articulated fleet too.
+  const ecDriver = new Set([...assigned.filter((v) => v.type === "articulated").map((v) => primaryOf.get(v.id)!), ...relief]);
+  // PrDP demo states (days from now). Driver 1 (GLF-001, Scenario A) renews soon; driver 13 has not
+  // driven since April (no vehicle), so an expired permit contradicts no trip.
+  const PDP_DAYS: Record<number, number> = { 0: 16, 12: -48 };
 
   for (let i = 0; i < drivers.length; i++) {
     const d = drivers[i];
     const isHeavy = heavyDriver.has(d.id);
     const expiryDays = i === 7 ? 21 : i === 23 ? -9 : 300 + Math.floor(rnd() * 900);
+    // Evaluated exactly as before (rnd() only when it was called before) so the history is unchanged.
+    const pdpDefault = isHeavy ? (i === 3 ? 18 : 200 + Math.floor(rnd() * 500)) : null;
+    const pdpExpiryDays = isHeavy ? (PDP_DAYS[i] ?? pdpDefault) : null;
     await prisma.driver.create({
       data: {
         id: d.id, tenantId: GB_DEMO.tenantId, name: d.name, employeeNumber: `GLF-D${String(i + 1).padStart(3, "0")}`, contactPhone: `+27 00 000 ${String(2000 + i)}`,
         department: isHeavy ? "Long haul / distribution" : i % 3 === 0 ? "Sales" : "Field services", status: "ACTIVE",
-        licenceNumber: `SIM-LIC-${String(i + 1).padStart(5, "0")}`, licenceClass: isHeavy ? (i % 2 ? "EC" : "C1") : "B", licenceIssueDate: new Date(NOW - (1500 + i * 30) * DAY),
-        licenceExpiry: new Date(NOW + expiryDays * DAY), pdpStatus: isHeavy ? "VALID" : "NOT_REQUIRED", pdpNumber: isHeavy ? `SIM-PDP-${i + 1}` : null,
-        pdpExpiry: isHeavy ? new Date(NOW + (i === 3 ? 18 : 200 + Math.floor(rnd() * 500)) * DAY) : null, authorisedVehicleClasses: [isHeavy ? "TRUCK" : "LIGHT_COMMERCIAL"],
+        licenceNumber: `SIM-LIC-${String(i + 1).padStart(5, "0")}`, licenceClass: ecDriver.has(d.id) ? "EC" : isHeavy ? (i % 2 ? "EC" : "C1") : "B", licenceIssueDate: new Date(NOW - (1500 + i * 30) * DAY),
+        licenceExpiry: new Date(NOW + expiryDays * DAY), pdpStatus: isHeavy ? (pdpExpiryDays! < 0 ? "EXPIRED" : "VALID") : "NOT_REQUIRED", pdpNumber: isHeavy ? `SIM-PDP-${i + 1}` : null,
+        pdpExpiry: pdpExpiryDays != null ? new Date(NOW + pdpExpiryDays * DAY) : null, authorisedVehicleClasses: [isHeavy ? "TRUCK" : "LIGHT_COMMERCIAL"],
         notes: "SIMULATED DEMO RECORD: fictional person.", createdAt: new Date(START - 5 * DAY),
       },
     });
@@ -748,7 +756,8 @@ export async function seedGenBridgeDemo(prisma: PrismaClient, now = new Date(), 
   /* vehicles + compliance docs */
   log("Writing vehicles, assignments and compliance records…");
   const expiryPlan = (v: VehicleSpec) => ({
-    disc: v.idx === 9 ? 12 : v.idx === 27 ? 25 : 60 + ((v.idx * 37) % 300),
+    // 22 = Example C double cab (renewal due); 41 = parked SUV, disc lapsed after it was parked.
+    disc: v.idx === 9 ? 12 : v.idx === 22 ? 10 : v.idx === 27 ? 25 : v.idx === 41 ? -3 : 60 + ((v.idx * 37) % 300),
     roadworthy: v.idx === 41 ? -6 : v.idx === 14 ? 20 : 90 + ((v.idx * 53) % 260),
     insurance: v.idx === 33 ? 15 : 120 + ((v.idx * 29) % 240),
   });
@@ -842,7 +851,9 @@ export async function verifyGenBridgeDemo(prisma: PrismaClient): Promise<{ probl
   await one("self-resolved exceptions", `select count(*) n from exceptions e where e."tenantId"=$1 and e."resolvedByUserId" = e."raisedByUserId"`);
   await one("self-approved trips", `select count(*) n from movement_authorisations m where m."tenantId"=$1 and m."approverUserId" = m."requesterUserId"`);
   await one("timestamps in the future (except planned trips)", `select count(*) n from gate_events g where g."tenantId"=$1 and g."startedAt" > now()`);
-  await one("non-synthetic positions", `select count(*) n from telematics_events t where t."tenantId"=$1 and t."isSynthetic" = false`);
+  await one("trips after the driver's licence or PrDP expiry", `select count(*) n from movement_authorisations m join drivers d on d.id=m."driverId" join gate_events g on g."movementAuthorisationId"=m.id and g.direction='EXIT' and g.decision='CLEARED' where m."tenantId"=$1 and (g."startedAt" > d."licenceExpiry" or g."startedAt" > d."pdpExpiry")`);
+  await one("trips after the vehicle's licence disc or roadworthy expiry", `select count(*) n from movement_authorisations m join vehicles v on v.id=m."vehicleId" join gate_events g on g."movementAuthorisationId"=m.id and g.direction='EXIT' and g.decision='CLEARED' where m."tenantId"=$1 and (g."startedAt" > v."licenceDiscExpiry" or g."startedAt" > v."roadworthyExpiry")`);
+  await one("non-synthetic positions",`select count(*) n from telematics_events t where t."tenantId"=$1 and t."isSynthetic" = false`);
   const counts: Record<string, number> = {};
   for (const [k, sql] of Object.entries({
     vehicles: `select count(*) n from vehicles where "tenantId"=$1`, drivers: `select count(*) n from drivers where "tenantId"=$1`, users: `select count(*) n from users where "tenantId"=$1`,

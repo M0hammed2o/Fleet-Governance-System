@@ -68,6 +68,8 @@ export function DriverDetailClient({ id }: { id: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [driver, setDriver] = useState<Driver | null>(null);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => { queueMicrotask(() => setNow(Date.now())); }, []);
   const [documents, setDocuments] = useState<ComplianceDocument[]>([]);
   const [fallbacks, setFallbacks] = useState<ManualFallback[]>([]);
   const [loading, setLoading] = useState(true);
@@ -300,13 +302,19 @@ export function DriverDetailClient({ id }: { id: string }) {
                 <dt className="text-ink-3">Licence</dt>
                 <dd className="font-mono text-ink">{driver.licenceNumber ?? "—"} {driver.licenceClass ?? ""}</dd>
                 <dt className="text-ink-3">Licence expiry</dt>
-                <dd className="text-ink">{driver.licenceExpiry ? new Date(driver.licenceExpiry).toLocaleDateString() : "—"}</dd>
+                <dd className="text-ink">{driver.licenceExpiry ? new Date(driver.licenceExpiry).toLocaleDateString() : "—"} <ExpiryWarning iso={driver.licenceExpiry} what="Licence" now={now} /></dd>
                 <dt className="text-ink-3">Licence issue</dt>
                 <dd className="text-ink">{driver.licenceIssueDate ? new Date(driver.licenceIssueDate).toLocaleDateString() : "—"}</dd>
                 <dt className="text-ink-3">PDP</dt>
                 <dd className="font-mono text-ink">{driver.pdpNumber ?? "—"}</dd>
                 <dt className="text-ink-3">Permit status</dt>
                 <dd className="text-ink">{driver.pdpStatus.replaceAll("_", " ")}</dd>
+                {driver.pdpStatus !== "NOT_REQUIRED" && (
+                  <>
+                    <dt className="text-ink-3">PrDP expiry</dt>
+                    <dd className="text-ink">{driver.pdpExpiry ? new Date(driver.pdpExpiry).toLocaleDateString() : "—"} <ExpiryWarning iso={driver.pdpExpiry} what="PrDP" now={now} /></dd>
+                  </>
+                )}
                 <dt className="text-ink-3">Contact</dt>
                 <dd className="text-ink">{driver.contactPhone ?? driver.contactEmail ?? "—"}</dd>
                 <dt className="text-ink-3">Department</dt>
@@ -565,5 +573,18 @@ export function DriverDetailClient({ id }: { id: string }) {
         </TabPanel>
       </div>
     </main>
+  );
+}
+
+/** Renewal warning beside a licence/PrDP expiry: expired, or within 30 days (the default reminder window). */
+function ExpiryWarning({ iso, what, now }: { iso: string | null; what: string; now: number | null }) {
+  if (!iso || now === null) return null;
+  const days = Math.ceil((new Date(iso).getTime() - now) / 86_400_000);
+  if (days > 30) return null;
+  const expired = days < 0;
+  return (
+    <span className={`ml-1 rounded-badge border px-[7px] py-[3px] text-[11px] font-semibold ${expired ? "border-crit-line bg-crit-tint text-crit-dark" : "border-warn-line bg-warn-tint text-warn-dark"}`}>
+      {expired ? `${what} expired — renewal required` : `${what} expires in ${days} day${days === 1 ? "" : "s"} — renew`}
+    </span>
   );
 }

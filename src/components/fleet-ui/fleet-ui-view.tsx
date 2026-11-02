@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FleetPerformanceView } from "@/lib/repositories/fleet-overview-repository";
-import { mountFleetUI, type FleetOverviewData, type FleetTrendsData } from "./fleet-engine";
+import { mountFleetUI, type FleetFuelData, type FleetOverviewData, type FleetTrendsData } from "./fleet-engine";
 import "./fleet-ui.css";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -20,15 +20,16 @@ export function FleetUIView({ route }: { route: "dashboard" | "vehicles" }) {
   const params = useSearchParams();
   const selectedId = params.get("vehicle");
   const query = params.get("q") ?? "";
-  const [state, setState] = useState<{ data: FleetOverviewData; perf: FleetPerformanceView; trends: FleetTrendsData | null } | null>(null);
+  const [state, setState] = useState<{ data: FleetOverviewData; perf: FleetPerformanceView; trends: FleetTrendsData | null; fuel: FleetFuelData | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    // Trends are optional: if they fail, the dashboard still renders without that section.
+    // Trends and the fuel estimate are optional: if they fail, the dashboard still renders without them.
     const trends = route === "dashboard" ? getJson<FleetTrendsData>("/api/fleet-governance/trends").catch(() => null) : Promise.resolve(null);
-    Promise.all([getJson<FleetOverviewData>("/api/fleet-governance/overview"), getJson<FleetPerformanceView>("/api/fleet-governance/performance?range=7d"), trends])
-      .then(([data, perf, t]) => !cancelled && setState({ data, perf, trends: t }))
+    const fuel = route === "dashboard" ? getJson<{ fuel: FleetFuelData | null }>("/api/fleet-governance/fuel").then((r) => r.fuel).catch(() => null) : Promise.resolve(null);
+    Promise.all([getJson<FleetOverviewData>("/api/fleet-governance/overview"), getJson<FleetPerformanceView>("/api/fleet-governance/performance?range=7d"), trends, fuel])
+      .then(([data, perf, t, f]) => !cancelled && setState({ data, perf, trends: t, fuel: f }))
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : "Could not load fleet data"));
     return () => {
       cancelled = true;
@@ -42,6 +43,7 @@ export function FleetUIView({ route }: { route: "dashboard" | "vehicles" }) {
       data: state.data,
       perf: state.perf,
       trends: state.trends,
+      fuel: state.fuel,
       selectedId,
       initialQuery: query,
       navigate: (href) => router.push(href),

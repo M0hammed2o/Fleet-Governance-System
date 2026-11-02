@@ -48,11 +48,28 @@ export interface FleetTrendsData {
   definitions: Record<string, string>;
 }
 
+/** Estimated / simulated fuel overview (demo tenant only). Cost fields are absent for non-financial roles. */
+export interface FleetFuelData {
+  estimated: true;
+  includesCost: boolean;
+  last30: { litres: number; km: number; costZar?: number; costPerKm?: number | null };
+  months: Array<{ month: string; label: string; litres: number; km: number; costZar?: number; costPerKm?: number | null }>;
+  groups: Array<{ key: string; label: string; vehicles: number; km30: number; litres30: number; expectedLper100: number | null; estimatedLper100: number | null; costZar30?: number; costPerKm?: number | null }>;
+  topConsumers: FleetFuelVehicle[];
+  flagged: FleetFuelVehicle[];
+  examples: Array<FleetFuelVehicle & { label: string }>;
+  scenario: { code: string; note: string };
+  prices?: Array<{ month: string; label: string; diesel: number; petrol: number }>;
+  definitions: Record<string, string>;
+}
+interface FleetFuelVehicle { id: string; code: string; model: string; litres30: number; km30: number; estimatedLper100: number | null; expectedLper100: number | null; variancePct: number | null; flagged: boolean; simulatedScenario: boolean; costZar30?: number; costPerKm?: number | null }
+
 export interface MountOptions {
   route: "dashboard" | "vehicles";
   data: FleetOverviewData;
   perf: FleetPerformanceView;
   trends?: FleetTrendsData | null;
+  fuel?: FleetFuelData | null;
   selectedId?: string | null;
   initialQuery?: string;
   navigate: (href: string) => void;
@@ -483,7 +500,51 @@ export function mountFleetUI(root: HTMLElement, opts: MountOptions): () => void 
         <div class="fg-dash-side">${driverCard(v)}${loadCard(v)}</div>
       </div>
       <div class="fg-dash-bottom">${alertsCard()}${perfCard()}${gateCard()}</div>
-      ${performanceSection()}`;
+      ${performanceSection()}
+      ${fuelSection()}`;
+  }
+
+  /* ---------------- fuel overview (estimated / simulated, demo tenant) ---------------- */
+  function fuelSection() {
+    const F = opts.fuel;
+    if (!F) return "";
+    const cost = F.includesCost;
+    const zar = (n: number | null | undefined, d = 0) => (n == null ? "—" : `R ${nf(n, d)}`);
+    const l100 = (n: number | null) => (n == null ? "—" : nf(n, 1));
+    const ESTIMATED = `<span class="fg-demo-tag" title="Calculated from recorded gate fuel readings and fictional prices — not actual spending">Estimated / Simulated</span>`;
+    const vrow = (r: FleetFuelVehicle) => `<li><button class="fg-link" data-action="select-vehicle" data-id="${r.id}">${esc(r.code)}</button> <span class="fg-muted">${esc(r.model)}</span><span class="rs">${nf(r.litres30)} L · ${l100(r.estimatedLper100)} vs ${l100(r.expectedLper100)} L/100 km${cost ? ` · ${zar(r.costZar30)}` : ""}</span></li>`;
+    return `<section id="fuel" class="fg-perf" aria-label="Fuel overview, estimated and simulated">
+      <div class="fg-row-between fg-perf-head"><div><h2 class="fg-perf-title">Fuel overview ${ESTIMATED}</h2>
+        <p class="fg-sub">Last 30 days: ${nf(F.last30.litres)} L estimated over ${nf(F.last30.km)} km${cost ? ` · ${zar(F.last30.costZar)} estimated spend · ${zar(F.last30.costPerKm, 2)} per km` : ""} · not actual fuel purchases</p></div></div>
+      <div class="fg-perf-grid">
+        <section class="fg-card" aria-label="Estimated fuel per month">
+          <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("fuel", 16)}</span>Estimated fuel per month</h3><span class="fg-small fg-muted">estimated${cost ? " · simulated prices" : ""}</span></div>
+          <div class="fg-mini-wrap"><table class="fg-mini-table"><thead><tr><th>Month</th><th>Litres</th><th>Km</th>${cost ? "<th>Est. spend</th><th>Per km</th>" : ""}</tr></thead><tbody>
+            ${F.months.slice().reverse().map((m) => `<tr><td>${esc(m.label)}</td><td class="num">${nf(m.litres)}</td><td class="num">${nf(m.km)}</td>${cost ? `<td class="num">${zar(m.costZar)}</td><td class="num">${zar(m.costPerKm, 2)}</td>` : ""}</tr>`).join("")}
+          </tbody></table></div>
+          <p class="fg-small fg-muted">${esc(F.definitions.litres)}${cost ? ` ${esc(F.definitions.cost ?? "")}` : ""}</p>
+        </section>
+        <section class="fg-card" aria-label="Expected and estimated consumption by vehicle group">
+          <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("layers", 16)}</span>Consumption by vehicle group</h3><span class="fg-small fg-muted">last 30 days</span></div>
+          <div class="fg-mini-wrap"><table class="fg-mini-table"><thead><tr><th>Group</th><th>Vehicles</th><th>Expected L/100 km</th><th>Estimated L/100 km</th>${cost ? "<th>Est. per km</th>" : ""}</tr></thead><tbody>
+            ${F.groups.map((g) => `<tr><td>${esc(g.label)}</td><td class="num">${g.vehicles}</td><td class="num">${l100(g.expectedLper100)}</td><td class="num">${l100(g.estimatedLper100)}</td>${cost ? `<td class="num">${zar(g.costPerKm, 2)}</td>` : ""}</tr>`).join("")}
+          </tbody></table></div>
+          <p class="fg-small fg-muted">${esc(F.definitions.expected)}</p>
+          ${F.examples.length ? `<div class="fg-attn"><div class="fg-attn-h">${I("pin", 14)}Demonstration examples · last 30 days</div><ul>${F.examples.map((r) => `<li><span class="fg-muted">${esc(r.label)}</span> <button class="fg-link" data-action="select-vehicle" data-id="${r.id}">${esc(r.code)}</button><span class="rs">${nf(r.km30)} km · ${nf(r.litres30)} L · ${l100(r.estimatedLper100)} L/100 km${cost ? ` · ${zar(r.costZar30)}` : ""}</span></li>`).join("")}</ul></div>` : ""}
+        </section>
+        <section class="fg-card" aria-label="Highest estimated fuel use">
+          <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("road", 16)}</span>Highest estimated fuel use</h3><span class="fg-small fg-muted">last 30 days</span></div>
+          <div class="fg-attn"><ul>${F.topConsumers.map(vrow).join("")}</ul></div>
+        </section>
+        <section class="fg-card" aria-label="Unusual consumption">
+          <div class="fg-card-head"><h3 class="fg-card-title"><span class="ico">${I("alert", 16)}</span>Unusual consumption</h3></div>
+          <div class="fg-attn"><div class="fg-attn-h">${I("fuel", 14)}More than 15% above expected<span class="ct num">${F.flagged.length}</span></div>
+            ${F.flagged.length ? `<ul>${F.flagged.map((r) => `<li><button class="fg-link" data-action="select-vehicle" data-id="${r.id}">${esc(r.code)}</button> <span class="fg-muted">${esc(r.model)}</span><span class="rs">+${r.variancePct}% · ${l100(r.estimatedLper100)} vs ${l100(r.expectedLper100)} L/100 km</span></li>`).join("")}</ul>` : `<p class="fg-small fg-muted">No vehicle is more than 15% above its expected consumption.</p>`}</div>
+          ${F.flagged.some((r) => r.simulatedScenario) ? `<p class="fg-small fg-muted">${esc(F.scenario.note)}</p>` : ""}
+          ${cost && F.prices ? `<div class="fg-attn"><div class="fg-attn-h">${I("fuel", 14)}Simulated fuel prices (fictional, R/litre)</div><ul>${F.prices.map((p) => `<li>${esc(p.label)}<span class="rs">diesel R ${nf(p.diesel, 2)} · petrol R ${nf(p.petrol, 2)}</span></li>`).join("")}</ul></div>` : ""}
+        </section>
+      </div>
+    </section>`;
   }
 
   /* ---------------- twelve-month performance (integration) ---------------- */

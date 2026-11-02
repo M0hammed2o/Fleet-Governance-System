@@ -35,18 +35,23 @@ UI says so ("Demonstration tenant" tag, "Simulation mode" banner on the map). Ac
 | **A — Logistics** | Fleet Map → GLF-001 | Approved transfer with cargo manifest text + seal, cleared departure gate, simulated position on the N3, Trip history → an earlier completed Durban→JHB leg → playback to arrival; Audit Trail for that trip reference. |
 | **B — Sales rep** | Fleet Map → GLF-034 | Today's client-visit route (Westville, Pinetown, Umhlanga, Ballito); Trip history for the last 14–30 days shows daily visits and total km; dashboard "Highest utilisation". There is no CRM integration — visits are trips. |
 | **C — Service team** | Fleet Map → GLF-022 | Pietermaritzburg call-out in progress, assigned driver, inspections; vehicle record → service records (workshop visits) and documents. Costs are not modelled (no cost fields) — say so if asked. |
+| **Fuel + licences: Example A — Truck** | Dashboard → **Fuel overview** → *Unusual consumption* → **GLF-001**; then More → Drivers → **Sipho Ndlovu** | GLF-001 (Volvo FH 440 articulated) flagged at ~48 vs 38 L/100 km (+27 %). Say: this is a labelled simulated scenario (demo assumption), the kind of variance that prompts a check for fuel loss, idling or a fault. Sipho holds code **EC**, PrDP **expires in 16 days** (amber "renew" warning on his profile; also under Documents → Expiring soon). |
+| **Fuel + licences: Example B — Sales rep** | Fuel overview → *Demonstration examples* → **GLF-034**; driver **Gareth Pillay** | ~1 700 km in 30 days, ~120 L, estimated spend in rands (financial roles only), 7.0 L/100 km; Gareth's code B licence is valid to 2028 (no warning). |
+| **Fuel + licences: Example C — Company vehicle** | Dashboard rail → **GLF-022** (Ford Ranger double cab) | Licence disc check **amber: expires 12 Nov** ("Renew before expiry"); inspected today at the gate; vehicle record → Documents shows the VEHICLE LICENCE with its expiry. |
+| **Compliance overview** | More → Documents → **Expiring soon** | Expired: Ruan Pretorius' PrDP (stood down, no trips since April), Nhlanhla Cele's licence, GLF-041's roadworthy and licence disc (vehicle parked). Expiring within 30 days: GLF-009 / GLF-022 / GLF-027 discs, GLF-014 roadworthy, GLF-033 insurance, Sipho's and Thandi's PrDPs, Nomvula's licence (12 items in total). Reminder schedule: More → Document rules (30/14/7/1/0 days). |
 | **D — Manager review** | Dashboard → Twelve-month performance | Fleet review: maintenance due (incl. 2 vehicles in workshop lockout), overdue inspections (parked vehicles, one with an expired roadworthy, one unassigned after its driver's licence expired), documents expiring, highest-utilisation vehicles; workshop downtime by month. |
 
 ## Pre-flight (5 minutes before)
 
-- [ ] admin@ dashboard shows "Demonstration tenant", 45 vehicles, and the Twelve-month section.
+- [ ] admin@ dashboard shows "Demonstration tenant", 45 vehicles, the Twelve-month section and the **Fuel overview (Estimated / Simulated)** with GLF-001 under *Unusual consumption*.
 - [ ] Fleet Map shows map tiles (or switch to Offline basemap deliberately) and the Simulation-mode banner.
 - [ ] GLF-023 shows **Idle** (if not, it was used in a rehearsal: re-run `npm run genbridge-demo:reset`, ~4 min).
 
 ## Answer honestly if asked
 
 - Live GPS / road routing: not connected; the map is in simulation mode with illustrative paths.
-- Fuel, maintenance and operating costs: not modelled in this version.
+- Fuel: the dashboard's Fuel overview is **Estimated / Simulated** — litres from the fuel-gauge readings recorded at the gates × tank size, rands from fictional South African prices. It is not actual fuel purchases; there are no fuel-card or receipt imports yet. Rand figures are shown only to administrator, accountant, auditor and executive roles; operational roles see litres and consumption only.
+- Maintenance and operating costs: not modelled in this version.
 - Facial recognition: no live provider; the gate uses a labelled dev-only mock in this local environment and fails closed in production.
 - Platform billing actions (void/reissue/manual payment) have a known defect (REMAINING_WORK H1) — not part of this demo.
 - After the live trip, GLF-023's odometer on its vehicle card does not update from the gate readings (existing behaviour; the trip's reconciliation has the correct km).

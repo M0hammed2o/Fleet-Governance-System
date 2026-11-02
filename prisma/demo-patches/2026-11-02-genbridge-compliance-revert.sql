@@ -1,0 +1,15 @@
+begin;
+update drivers set "licenceClass"='C1', "pdpStatus"='VALID', "pdpExpiry"='2027-08-06 11:55:48.261' where id='gbd-driver-003' and "tenantId"='demo-genbridge-lfs-v1';
+update drivers set "licenceClass"='C1', "pdpStatus"='VALID', "pdpExpiry"='2028-07-19 11:55:48.261' where id='gbd-driver-005' and "tenantId"='demo-genbridge-lfs-v1';
+update drivers set "licenceClass"='C1', "pdpStatus"='VALID', "pdpExpiry"='2027-05-26 11:55:48.261' where id='gbd-driver-007' and "tenantId"='demo-genbridge-lfs-v1';
+update drivers set "licenceClass"='C1', "pdpStatus"='VALID', "pdpExpiry"='2028-04-21 11:55:48.261' where id='gbd-driver-043' and "tenantId"='demo-genbridge-lfs-v1';
+update drivers set "licenceClass"='C1', "pdpStatus"='VALID', "pdpExpiry"='2027-09-10 11:55:48.261' where id='gbd-driver-045' and "tenantId"='demo-genbridge-lfs-v1';
+update drivers set "licenceClass"='C1', "pdpStatus"='VALID', "pdpExpiry"='2027-11-28 11:55:48.261' where id='gbd-driver-001' and "tenantId"='demo-genbridge-lfs-v1';
+update drivers set "licenceClass"='C1', "pdpStatus"='VALID', "pdpExpiry"='2027-08-12 11:55:48.261' where id='gbd-driver-013' and "tenantId"='demo-genbridge-lfs-v1';
+update vehicles set "licenceDiscExpiry"='2027-08-03 11:55:48.261' where id='gbd-vehicle-022' and "tenantId"='demo-genbridge-lfs-v1';
+update vehicles set "licenceDiscExpiry"='2027-01-18 11:55:48.261' where id='gbd-vehicle-041' and "tenantId"='demo-genbridge-lfs-v1';
+update compliance_documents set "expiryDate"='2027-08-03 11:55:48.261', "issueDate"='2026-08-03 11:55:48.261', "verifiedAt"='2026-08-08 11:55:48.261' where id='gbd-doc-GLF-022-VEHICLE_LICENCE' and "tenantId"='demo-genbridge-lfs-v1';
+update compliance_documents set "expiryDate"='2027-01-18 11:55:48.261', "issueDate"='2026-01-18 11:55:48.261', "verifiedAt"='2026-01-23 11:55:48.261' where id='gbd-doc-GLF-041-VEHICLE_LICENCE' and "tenantId"='demo-genbridge-lfs-v1';
+update compliance_documents set "expiryDate"='2027-08-12 11:55:48.261', "issueDate"='2025-08-12 11:55:48.261', "verifiedAt"='2025-11-02 11:55:48.261' where id='gbd-doc-gbd-driver-013-pdp' and "tenantId"='demo-genbridge-lfs-v1';
+update compliance_documents set "expiryDate"='2027-11-28 11:55:48.261', "issueDate"='2025-11-28 11:55:48.261', "verifiedAt"='2025-11-02 11:55:48.261' where id='gbd-doc-gbd-driver-001-pdp' and "tenantId"='demo-genbridge-lfs-v1';
+commit;
