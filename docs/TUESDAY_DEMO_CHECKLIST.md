@@ -23,8 +23,8 @@ UI says so ("Demonstration tenant" tag, "Simulation mode" banner on the map). Ac
 | 4 | **Driver** | admin@ | Click the driver name → profile (licence, PrDP, documents, assignment history). |
 | 5 | **Dispatch** `/dispatch` | `dispatch1@` | New trip: site *Durban: Bayhead Depot*, vehicle **GLF-023** (double cab, kept idle for this), its driver, destination, planned departure now, expected return +3 h → open it → **Submit**. |
 | 6 | Approve | `supervisor1@` | Open the trip → **Approve** (the dispatcher cannot approve their own request). |
-| 7 | **Gate + inspection** `/gate` | `gate.dbn@` (window B) | Search `GLF-023` → pick the APPROVED trip → Gate *Bayhead Main Gate*, direction defaults to **Exit** → Start → open "Dev-only: simulate with the mock provider" → **Run mock verification** (no live facial provider; say so) → **Begin guided vehicle inspection** → record each item (odometer + fuel readings; seal → **N/A**) → **Clear vehicle** → **Complete gate event**. |
-| 8 | **Trip status** | admin@ | Dashboard/Vehicles: GLF-023 **On route**, checkpoint "Gate out" with the real time. Optional return: same search → "ON TRIP — RETURN LEG" → Entry → checks → clear → complete → **Completed**. |
+| 7 | **Gate + inspection** `/gate` | `gate.dbn@` (window B) | Search `GLF-023` → pick the APPROVED trip → Gate *Bayhead Main Gate*, direction defaults to **Exit** → Start → open "Simulated identity check" → **Run simulated verification** (no live facial provider; say so) → **Begin guided vehicle inspection** → record each item (odometer + fuel readings; seal → **N/A**) → **Clear vehicle** → **Complete gate event**. |
+| 8 | **Trip status** | admin@ | Dashboard/Vehicles: GLF-023 **On route**, checkpoint "Gate out" with the real time. Optional return: same search → "On trip, return leg" → Entry → checks → clear → complete → **Completed**. |
 | 9 | **Audit Trail** `/audit` | admin@ or `auditor@` | Filter Record type = MovementAuthorisation / GateEvent: each step with who/when. Search "SIMULATED" to show the seeded history is labelled. `auditor@` can **Export CSV** (admin cannot — role permission). |
 | 10 | **Reports** | admin@ | Dashboard → **Monthly report (CSV)**; More → Reports → Executive analytics / Governance summary (PDF/CSV). |
 
@@ -45,14 +45,14 @@ UI says so ("Demonstration tenant" tag, "Simulation mode" banner on the map). Ac
 
 - [ ] admin@ dashboard shows "Demonstration tenant", 45 vehicles, the Twelve-month section and the **Fuel overview (Estimated / Simulated)** with GLF-001 under *Unusual consumption*.
 - [ ] Fleet Map shows map tiles (or switch to Offline basemap deliberately) and the Simulation-mode banner.
-- [ ] GLF-023 shows **Idle** (if not, it was used in a rehearsal: re-run `npm run genbridge-demo:reset`, ~4 min).
+- [ ] GLF-023 shows **Idle** (if not, it was used in a rehearsal: re-run `npm run client-demo:reset -- genbridge`, ~4 min).
 
 ## Answer honestly if asked
 
 - Live GPS / road routing: not connected; the map is in simulation mode with illustrative paths.
 - Fuel: the dashboard's Fuel overview is **Estimated / Simulated** — litres from the fuel-gauge readings recorded at the gates × tank size, rands from fictional South African prices. It is not actual fuel purchases; there are no fuel-card or receipt imports yet. Rand figures are shown only to administrator, accountant, auditor and executive roles; operational roles see litres and consumption only.
 - Maintenance and operating costs: not modelled in this version.
-- Facial recognition: no live provider; the gate uses a labelled dev-only mock in this local environment and fails closed in production.
+- Facial recognition: no live provider; the gate uses a labelled simulated check and fails closed in production.
 - Platform billing actions (void/reissue/manual payment) have a known defect (REMAINING_WORK H1) — not part of this demo.
 - After the live trip, GLF-023's odometer on its vehicle card does not update from the gate readings (existing behaviour; the trip's reconciliation has the correct km).
 

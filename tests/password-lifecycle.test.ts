@@ -60,7 +60,7 @@ describe("temporary credentials (R-24)", () => {
     const tenant = await createTenant();
     const temporary = generateTemporaryPassword();
     const { user } = await makeUser(tenant.id, { password: temporary, mustChange: true });
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, omit: { passwordHash: false } });
     expect(row.passwordHash).not.toBe(temporary);
     expect(row.passwordHash).toMatch(/^\$2[aby]\$/);
     expect(await verifyPassword(temporary, row.passwordHash!)).toBe(true);
@@ -99,7 +99,7 @@ describe("self-service password change", () => {
     const result = await changeOwnPassword({ session, currentPassword: STRONG, newPassword: STRONGER });
     expect(result.completedForcedChange).toBe(true);
 
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, omit: { passwordHash: false } });
     expect(row.mustChangePassword).toBe(false);
     expect(row.passwordChangedAt).not.toBeNull();
     expect(await verifyPassword(STRONGER, row.passwordHash!)).toBe(true);
@@ -126,7 +126,7 @@ describe("self-service password change", () => {
     await expect(changeOwnPassword({ session, currentPassword: STRONG, newPassword: "alllowercase9" })).rejects.toBeInstanceOf(PasswordPolicyError);
     await expect(changeOwnPassword({ session, currentPassword: STRONG, newPassword: STRONG })).rejects.toBeInstanceOf(SameAsCurrentPasswordError);
 
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, omit: { passwordHash: false } });
     expect(await verifyPassword(STRONG, row.passwordHash!)).toBe(true);
   });
 
@@ -161,7 +161,7 @@ describe("self-service password change", () => {
     // ATTACK 9: a session claiming tenant A but carrying tenant B's user id resolves to nothing.
     const forged: AuthenticatedSession = { ...attacker.session, userId: victim.user.id };
     await expect(changeOwnPassword({ session: forged, currentPassword: STRONG, newPassword: STRONGER })).rejects.toBeInstanceOf(PasswordUserNotFoundError);
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: victim.user.id } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: victim.user.id }, omit: { passwordHash: false } });
     expect(await verifyPassword(STRONG, row.passwordHash!)).toBe(true);
   });
 });
@@ -176,7 +176,7 @@ describe("administrator reset", () => {
     const { temporaryPassword } = await adminResetUserPassword({ session: admin.session, targetUserId: target.user.id, reason: "Lost device" });
     expect(temporaryPassword).toHaveLength(20);
 
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: target.user.id } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: target.user.id }, omit: { passwordHash: false } });
     expect(row.mustChangePassword).toBe(true);
     expect(await verifyPassword(temporaryPassword, row.passwordHash!)).toBe(true);
     expect(await verifyPassword(STRONG, row.passwordHash!)).toBe(false);
@@ -202,7 +202,7 @@ describe("administrator reset", () => {
     await expect(adminResetUserPassword({ session: admin.session, targetUserId: foreignTarget.user.id, reason: "x" })).rejects.toBeInstanceOf(PasswordUserNotFoundError);
     await expect(adminResetUserPassword({ session: admin.session, targetUserId: sameTenantTarget.user.id, reason: "   " })).rejects.toBeInstanceOf(PasswordPolicyError);
 
-    const untouched = await prisma.user.findUniqueOrThrow({ where: { id: foreignTarget.user.id } });
+    const untouched = await prisma.user.findUniqueOrThrow({ where: { id: foreignTarget.user.id }, omit: { passwordHash: false } });
     expect(await verifyPassword(STRONG, untouched.passwordHash!)).toBe(true);
     expect(untouched.mustChangePassword).toBe(false);
   });
@@ -224,7 +224,7 @@ describe("administrator reset", () => {
     expect(afterReset.session.mustChangePassword).toBe(true);
 
     await changeOwnPassword({ session: afterReset.session, currentPassword: temporaryPassword, newPassword: STRONGER });
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: target.user.id } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: target.user.id }, omit: { passwordHash: false } });
     // ATTACK 8: replaying the temporary credential after the change must fail.
     expect(await verifyPassword(temporaryPassword, row.passwordHash!)).toBe(false);
     expect(await verifyPassword(STRONGER, row.passwordHash!)).toBe(true);
@@ -248,7 +248,7 @@ describe("concurrency (R-24)", () => {
     const loser = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
     expect(loser?.reason).toBeInstanceOf(PasswordChangeConflictError);
 
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, omit: { passwordHash: false } });
     const matches = await Promise.all([STRONGER, "Third-Choice-3"].map((candidate) => verifyPassword(candidate, row.passwordHash!)));
     expect(matches.filter(Boolean)).toHaveLength(1);
     expect(await verifyPassword(STRONG, row.passwordHash!)).toBe(false);
@@ -266,7 +266,7 @@ describe("concurrency (R-24)", () => {
     // ATTACK 7: the losing reset must not leave a second credential that also works.
     const winners = results.filter((r): r is PromiseFulfilledResult<{ temporaryPassword: string; sessionsRevoked: boolean }> => r.status === "fulfilled");
     expect(winners).toHaveLength(1);
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: target.user.id } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: target.user.id }, omit: { passwordHash: false } });
     expect(await verifyPassword(winners[0].value.temporaryPassword, row.passwordHash!)).toBe(true);
     expect(row.mustChangePassword).toBe(true);
   });

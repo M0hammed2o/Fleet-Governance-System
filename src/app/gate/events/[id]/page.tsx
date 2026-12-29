@@ -7,6 +7,7 @@ import type { CapturedVideoMetadata } from "@/lib/media/video-capture-policy";
 import { GateFacialVerification } from "@/components/gate-facial-verification";
 import { humanizeStatus } from "@/lib/format/status-labels";
 import { Button, Card, Input, Select, BinaryChoice } from "@/components/ui";
+import { EvidenceLink } from "@/components/evidence-link";
 
 interface InspectionItem {
   id: string;
@@ -33,6 +34,9 @@ interface InspectionResult {
   readingUnit: string | null;
   comment: string | null;
   evidenceMediaAssetId: string | null;
+  recordedAt: string;
+  inspectionItem: { label: string; section: string; sortOrder: number };
+  recordedBy: { name: string };
 }
 
 interface ExceptionRow {
@@ -42,7 +46,9 @@ interface ExceptionRow {
   requiresSupervisorApproval: boolean;
   outcomeAction: string | null;
   resolvedAt: string | null;
+  resolutionNotes: string | null;
   raisedBy: { name: string };
+  resolvedBy: { name: string } | null;
 }
 
 interface GateEventDetail {
@@ -87,6 +93,45 @@ const OUTCOME_ACTIONS = [
   "DENIED",
   "CLEARED_WITH_OBSERVATION",
 ];
+
+/** What was recorded at the gate, kept readable after the event is closed. */
+function InspectionRecord({ event }: { event: GateEventDetail }) {
+  const results = [...event.inspectionResults].sort((a, b) => a.inspectionItem.sortOrder - b.inspectionItem.sortOrder);
+  return (
+    <Card>
+      <h2 className="text-[15px] font-semibold text-ink">Inspection record</h2>
+      <p className="mb-3 text-[12px] text-ink-3">
+        {event.identityVerificationResult ? `Identity: ${humanizeStatus(event.identityVerificationResult)}. ` : ""}
+        {event.decision ? `Decision: ${humanizeStatus(event.decision)}${event.decisionReason ? ` (${event.decisionReason})` : ""}.` : "No decision yet."}
+      </p>
+      <ul className="divide-y divide-line-soft">
+        {results.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium text-ink">{r.inspectionItem.label}{r.readingValue ? `: ${r.readingValue} ${r.readingUnit ?? ""}` : ""}</p>
+              {r.comment && <p className="text-[12px] text-ink-2">{r.comment}</p>}
+              <p className="text-[11.5px] text-ink-3">{r.recordedBy.name}, {new Date(r.recordedAt).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}</p>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <span className={`text-[12px] font-semibold ${r.outcome === "PASS" ? "text-ok-dark" : r.outcome === "FAIL" ? "text-crit-dark" : "text-ink-3"}`}>{humanizeStatus(r.outcome)}</span>
+              {r.evidenceMediaAssetId && <EvidenceLink mediaAssetId={r.evidenceMediaAssetId} />}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {event.exceptions.length > 0 && (
+        <div className="mt-3 border-t border-line-soft pt-3">
+          <h3 className="mb-1 text-[13px] font-semibold text-ink">Exceptions</h3>
+          {event.exceptions.map((e) => (
+            <p key={e.id} className="text-[12.5px] text-ink-2">
+              {e.description} · {humanizeStatus(e.severity)} · {e.resolvedAt ? `resolved by ${e.resolvedBy?.name ?? "a supervisor"}${e.resolutionNotes ? `: ${e.resolutionNotes}` : ""}` : "open"}
+            </p>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export default function GateEventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -255,7 +300,7 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
             <GateFacialVerification gateEventId={id} onVerified={() => load()} />
 
             <details className="border-t border-line-soft pt-3 text-[11.5px] text-ink-3">
-              <summary className="cursor-pointer select-none">Dev-only: simulate with the mock provider</summary>
+              <summary className="cursor-pointer select-none">Simulated identity check (no facial provider connected)</summary>
               <div className="mt-2 space-y-2">
                 <Input
                   value={capturedImageRef}
@@ -268,7 +313,7 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
                   disabled={busy}
                   onClick={() => call(`/api/gate/gate-events/${id}/identity/verify`, { capturedImageRef: capturedImageRef || "capture-ref" })}
                 >
-                  Run mock verification
+                  Run simulated verification
                 </Button>
               </div>
             </details>
@@ -566,7 +611,7 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
                 onChange={(e) => setOutcomeAction(e.target.value)}
               >
                 {OUTCOME_ACTIONS.map((a) => (
-                  <option key={a} value={a}>{a.replaceAll("_", " ")}</option>
+                  <option key={a} value={a}>{humanizeStatus(a)}</option>
                 ))}
               </Select>
               <Input
@@ -586,7 +631,7 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
           <div className="overflow-hidden rounded-panel">
             <div className={`p-lg text-center text-white ${event.decision === "CLEARED" ? "bg-ok-strong" : "bg-crit-strong"}`}>
               <p className="text-[24px] font-bold uppercase tracking-wide">
-                {event.decision === "CLEARED" ? "Cleared for departure" : "Departure blocked"}
+                {event.direction === "ENTRY" ? (event.decision === "CLEARED" ? "Cleared for entry" : "Entry blocked") : event.decision === "CLEARED" ? "Cleared for departure" : "Departure blocked"}
               </p>
               {event.decisionReason && <p className="mt-1 text-[13px] text-white/90">{event.decisionReason}</p>}
             </div>
@@ -604,6 +649,8 @@ export default function GateEventPage({ params }: { params: Promise<{ id: string
             <Link href="/gate" className="mt-3 inline-block text-[13px] text-ink-3 underline">Back to lookup</Link>
           </Card>
         )}
+
+        {event.status !== "VEHICLE_CHECKS_IN_PROGRESS" && event.inspectionResults.length > 0 && <InspectionRecord event={event} />}
 
         {!["COMPLETED", "CANCELLED"].includes(event.status) && (
           <Button variant="tertiary" className="w-full" disabled={busy} onClick={() => call(`/api/gate/gate-events/${id}/cancel`, { reason: "Cancelled by officer" })}>

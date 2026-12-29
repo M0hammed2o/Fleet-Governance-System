@@ -1,11 +1,10 @@
-import crypto from "node:crypto";
-import fs from "node:fs/promises";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import sharp from "sharp";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, Prisma } from "../../generated/prisma/client";
-import { assertPilotDatabaseSafety } from "../pilot/pilot-safety";
+import { assertDemoDatabaseTarget, createDemoRoles, deleteDemoAuditLogs } from "./demo-target";
+import { planDemoMediaRemoval, storeDemoMedia } from "./demo-media";
 import { CORRIDORS, PLACES, corridorPath, haversineKm, headingDeg, pointAlong, type LatLng, type PlaceKey } from "./demo-geo";
 
 /**
@@ -18,10 +17,10 @@ import { CORRIDORS, PLACES, corridorPath, haversineKm, headingDeg, pointAlong, t
  *   "SIMULATED" in their reason, and telematics points are isSynthetic.
  * - Deterministic: a fixed-seed PRNG and stable ids, so a re-run reproduces
  *   the same tenant (anchored to the day it is run, so history ends "now").
- * - Safety: loopback databases only, never production, and reset deletes
- *   exactly this tenant after checking its fixed identity. Nothing else in
- *   the database is read for writing or changed (role permissions are copied
- *   from the local role-template tenant without expansion).
+ * - Safety: a loopback database, or an explicitly approved hosted demo
+ *   database (demo-target.ts), never production. Reset deletes exactly this
+ *   tenant after checking its fixed identity. Roles come from the canonical
+ *   definitions, so no demo user can do more than the real role.
  * - Integrity: one timeline per vehicle (no overlapping trips), one driver
  *   per vehicle at a time (effective-dated assignments, relief drivers only
  *   when free), monotonic odometers, fuel only falls during a trip, every
@@ -36,7 +35,6 @@ export const GB_DEMO = {
   emailDomain: "genbridge-demo.example.test",
 };
 const SIM = "SIMULATED DEMO HISTORY";
-const STORAGE_LOCAL_PATH = process.env.STORAGE_LOCAL_PATH || "./.data/media";
 const PORTRAIT_DIR = path.resolve(process.cwd(), "prisma/demo-assets/driver-portraits");
 const MIN = 60_000;
 const H = 60 * MIN;
@@ -45,7 +43,7 @@ const TOLERANCE_MIN = 30; // matches the default late-return tolerance
 
 export function createGenBridgeDemoClient(databaseUrl = process.env.DATABASE_URL): PrismaClient {
   if (!databaseUrl) throw new Error("DATABASE_URL is required.");
-  assertPilotDatabaseSafety(databaseUrl);
+  assertDemoDatabaseTarget(databaseUrl);
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
 }
 
@@ -417,24 +415,15 @@ export async function resetGenBridgeDemo(prisma: PrismaClient): Promise<boolean>
   const existing = await prisma.tenant.findUnique({ where: { slug: GB_DEMO.slug }, select: { id: true, slug: true, name: true } });
   if (!existing) return false;
   if (existing.id !== GB_DEMO.tenantId || existing.name !== GB_DEMO.name) throw new Error("Refusing reset: tenant does not match the fixed demo identity.");
-  const media = await prisma.mediaAsset.findMany({ where: { tenantId: existing.id }, select: { storageKey: true } });
+  const removeMedia = await planDemoMediaRemoval(prisma, existing.id);
   await prisma.$transaction(
     async (tx) => {
-      await tx.$executeRawUnsafe("SET LOCAL session_replication_role = replica");
-      await tx.auditLog.deleteMany({ where: { tenantId: GB_DEMO.tenantId } });
-      await tx.$executeRawUnsafe("SET LOCAL session_replication_role = origin");
+      await deleteDemoAuditLogs(tx, GB_DEMO.tenantId);
       await tx.tenant.delete({ where: { id: GB_DEMO.tenantId } });
     },
     { timeout: 600_000 },
   );
-  const root = path.resolve(process.cwd(), STORAGE_LOCAL_PATH);
-  for (const { storageKey } of media) {
-    if (!storageKey.startsWith(`${GB_DEMO.tenantId}/`)) continue;
-    const target = path.resolve(root, storageKey);
-    if (!target.startsWith(`${root}${path.sep}`)) continue;
-    await fs.unlink(target).catch(() => undefined);
-    await fs.unlink(`${target}.meta.json`).catch(() => undefined);
-  }
+  await removeMedia();
   return true;
 }
 
@@ -457,11 +446,7 @@ export async function seedGenBridgeDemo(prisma: PrismaClient, now = new Date(), 
   log("Removing the previous demo tenant (only this tenant)…");
   await resetGenBridgeDemo(prisma);
 
-  const template = await prisma.tenant.findUnique({ where: { slug: "acme-logistics" }, select: { id: true } });
-  if (!template) throw new Error("Run `npm run seed` first; the local role-template tenant is missing.");
   const roleNames = [...new Set([...STAFF.map((s) => s[1] as string), "Driver (Mobile)"])];
-  const templateRoles = await prisma.role.findMany({ where: { tenantId: template.id, name: { in: roleNames } }, include: { rolePermissions: { select: { permissionId: true } } } });
-  if (templateRoles.length !== roleNames.length) throw new Error("Local role template incomplete; refusing to invent permissions.");
 
   await prisma.tenant.create({
     data: {
@@ -471,11 +456,7 @@ export async function seedGenBridgeDemo(prisma: PrismaClient, now = new Date(), 
       demoDisclosureVersion: "genbridge-demo-v1-simulated", createdAt: new Date(START - 7 * DAY),
     },
   });
-  for (const r of templateRoles) {
-    const role = await prisma.role.create({ data: { id: gid("role", r.name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")), tenantId: GB_DEMO.tenantId, name: r.name, description: `${r.description ?? ""} (copied for the simulated demo tenant; no permission changes)`, isSystem: true } });
-    await prisma.rolePermission.createMany({ data: r.rolePermissions.map(({ permissionId }) => ({ roleId: role.id, permissionId })) });
-  }
-  const roleIds = new Map((await prisma.role.findMany({ where: { tenantId: GB_DEMO.tenantId } })).map((r) => [r.name, r.id]));
+  const roleIds = await createDemoRoles(prisma, GB_DEMO.tenantId, roleNames, (slug) => gid("role", slug));
   const [adminHash, staffHash] = await Promise.all([bcrypt.hash(adminPassword, 12), bcrypt.hash(staffPassword, 12)]);
 
   const sites = {
@@ -804,20 +785,11 @@ export async function seedGenBridgeDemo(prisma: PrismaClient, now = new Date(), 
   await insertChunks(prisma, "auditLog", ctx.rows.audits, 4000);
 
   log("Attaching illustrated driver portraits (18)…");
-  const root = path.resolve(process.cwd(), STORAGE_LOCAL_PATH);
   for (const d of drivers.filter((x) => x.portrait)) {
-    const contents = await sharp(path.join(PORTRAIT_DIR, d.portrait!)).resize(240, 240).png().toBuffer();
-    const storageKey = `${GB_DEMO.tenantId}/driver-portrait-${d.id}.png`;
-    const target = path.resolve(root, storageKey);
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, contents);
-    await fs.writeFile(`${target}.meta.json`, JSON.stringify({ contentType: "image/png" }));
-    const asset = await prisma.mediaAsset.create({
-      data: {
-        id: gid("media", d.id), tenantId: GB_DEMO.tenantId, ownerType: "DRIVER_PORTRAIT", ownerId: d.id, capturedByUserId: staff["admin"], capturedAt: now, fileName: `driver-portrait-${d.id}.png`,
-        contentType: "image/png", fileSizeBytes: contents.byteLength, storageKey, checksumSha256: crypto.createHash("sha256").update(contents).digest("hex"), idempotencyKey: `genbridge-demo:portrait:${d.id}`,
-        category: "DRIVER_PORTRAIT", uploadStatus: "READY", captureMetadata: { simulatedDemo: true, illustration: true, containsRealPerson: false },
-      },
+    const data = await sharp(path.join(PORTRAIT_DIR, d.portrait!)).resize(240, 240).png().toBuffer();
+    const asset = await storeDemoMedia(prisma, {
+      id: gid("media", d.id), tenantId: GB_DEMO.tenantId, ownerType: "DRIVER_PORTRAIT", ownerId: d.id, category: "DRIVER_PORTRAIT", capturedByUserId: staff["admin"], capturedAt: now,
+      fileName: `driver-portrait-${d.id}.png`, contentType: "image/png", data, metadata: { illustration: true },
     });
     await prisma.driver.update({ where: { id: d.id }, data: { portraitMediaAssetId: asset.id } });
   }

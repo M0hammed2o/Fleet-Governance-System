@@ -215,22 +215,22 @@ export function DispatchWorkspace() {
         <Card>
           <h2 className="mb-4 text-[15px] font-semibold text-ink">New movement request</h2>
           <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Select value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value }))}>
+            <Select aria-label="Site" value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value }))}>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>{s.label}</option>
               ))}
             </Select>
-            <Select value={form.movementType} onChange={(e) => setForm((f) => ({ ...f, movementType: e.target.value }))}>
+            <Select aria-label="Trip type" value={form.movementType} onChange={(e) => setForm((f) => ({ ...f, movementType: e.target.value }))}>
               {MOVEMENT_TYPES.map((t) => (
                 <option key={t} value={t}>{humanizeStatus(t)}</option>
               ))}
             </Select>
-            <Select value={form.vehicleId} onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}>
+            <Select aria-label="Vehicle" value={form.vehicleId} onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}>
               {vehicles.map((v) => (
                 <option key={v.id} value={v.id}>{v.label}</option>
               ))}
             </Select>
-            <Select value={form.driverId} onChange={(e) => setForm((f) => ({ ...f, driverId: e.target.value }))}>
+            <Select aria-label="Driver" value={form.driverId} onChange={(e) => setForm((f) => ({ ...f, driverId: e.target.value }))}>
               {drivers.map((d) => (
                 <option key={d.id} value={d.id}>{d.label}</option>
               ))}
@@ -289,9 +289,9 @@ export function DispatchWorkspace() {
 
         <Card>
           <div className="mb-4 flex items-center justify-between">
-            <Select className="w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <Select aria-label="Filter by status" className="w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               {STATUS_FILTERS.map((s) => (
-                <option key={s} value={s}>{s === "OVERDUE" ? "OVERDUE (late back)" : s}</option>
+                <option key={s} value={s}>{s === "OVERDUE" ? "Overdue (late back)" : humanizeStatus(s)}</option>
               ))}
             </Select>
             <span className="text-[13px] text-ink-3">{total} total</span>

@@ -47,8 +47,10 @@ const nextConfig: NextConfig = {
       `script-src ${scriptSources.join(" ")}`,
       "style-src 'self' 'unsafe-inline'",
       // Fleet Map basemap tiles (OpenStreetMap, attribution shown on the map). Images only.
-      "img-src 'self' data: blob: https://tile.openstreetmap.org",
-      "media-src 'self' blob:",
+      // Private evidence and portraits open through short-lived signed URLs on the R2 bucket's own host.
+      // Headers are fixed at build time, so the account id cannot be read from the environment here.
+      "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.r2.cloudflarestorage.com",
+      "media-src 'self' blob: https://*.r2.cloudflarestorage.com",
       "font-src 'self' data:",
       "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com",
       "worker-src 'self' blob:",

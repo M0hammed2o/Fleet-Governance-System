@@ -21,6 +21,8 @@ export async function findUserForLogin(tenantSlug: string, email: string) {
   return prisma.user.findUnique({
     where: { tenantId_email: { tenantId: tenant.id, email } },
     include: { role: true, tenant: true },
+    // Login is the one lookup that must read the hash (the client omits it by default).
+    omit: { passwordHash: false },
   });
 }
 

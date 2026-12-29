@@ -475,8 +475,8 @@ test.describe.serial("customer onboarding journey — a fresh tenant's full V1 l
 
       await page.getByRole("button", { name: "Proceed to identity check" }).click();
       await expect(page.getByRole("heading", { name: "Driver identity verification" })).toBeVisible();
-      await page.getByText("Dev-only: simulate with the mock provider").click();
-      await page.getByRole("button", { name: "Run mock verification" }).click();
+      await page.getByText("Simulated identity check (no facial provider connected)").click();
+      await page.getByRole("button", { name: "Run simulated verification" }).click();
       await page.getByRole("button", { name: "Begin guided vehicle inspection" }).click();
       await expect(page.getByText("Odometer")).toBeVisible();
 
@@ -533,8 +533,8 @@ test.describe.serial("customer onboarding journey — a fresh tenant's full V1 l
       returnGateEventId = page.url().split("/").pop()!;
 
       await page.getByRole("button", { name: "Proceed to identity check" }).click();
-      await page.getByText("Dev-only: simulate with the mock provider").click();
-      await page.getByRole("button", { name: "Run mock verification" }).click();
+      await page.getByText("Simulated identity check (no facial provider connected)").click();
+      await page.getByRole("button", { name: "Run simulated verification" }).click();
       await page.getByRole("button", { name: "Begin guided vehicle inspection" }).click();
 
       const gateEventRes = await page.request.get(`/api/gate/gate-events/${returnGateEventId}`);

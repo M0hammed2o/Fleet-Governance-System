@@ -1,0 +1,111 @@
+# Render handover: Fleet Governance client demo, 30 December 2026
+
+For whoever configures Render. The application work is done in the repository; this page covers only what the
+deployment needs. **Create a new service, a new database and a new bucket. Do not change the existing live Render
+service or its database.** The application refuses to seed a database that holds a real customer.
+
+## 1. Source
+
+| Item | Value |
+|---|---|
+| Repository | `https://github.com/M0hammed2o/Fleet-Governance-System.git` |
+| Branch | `demo/client-2026-12-30` |
+| Commit | The full SHA is given in the message that accompanies this file. Turn auto-deploy **off** and deploy that SHA. |
+| Runtime | Docker, Dockerfile path `./Dockerfile`, build context `.` (repository root) |
+| Build command | None (Docker). The Dockerfile runs `npm ci`, `prisma generate`, `next build`. Its build sets a 6 GB Node heap. |
+| Start command | None (leave the override empty). The image runs `node server.js` and listens on `$PORT`, default 3000. |
+| Pre-deploy command | `node node_modules/prisma/build/index.js migrate deploy` |
+| Health check path | `/api/health/live` |
+
+## 2. Resources to create
+
+1. **PostgreSQL 16**, database name exactly `fleet_demo_staging`. The word `staging` is mandatory: the app will not start,
+   and the seed will not run, without it. The demo uses about 110 MB. A superuser is not needed.
+2. **Cloudflare R2 bucket**, private, new and empty (for example `fleet-demo-evidence`), with an access key limited to
+   object read and write on that bucket. Local disk storage is refused for hosted environments.
+3. **Web service** from section 1. The running app used 310 MB in rehearsal under a 512 MB limit.
+
+## 3. Environment variables
+
+Required. Names only; generate secrets in Render or a password manager, never in the repository.
+
+| Variable | Value or rule |
+|---|---|
+| `APP_ENV` | `staging` (not `production`: production refuses the simulated identity check and the demo seed) |
+| `APP_BASE_URL` | The public `https://` address of the new service. It must match the address in the browser exactly, or sign-in and saves are rejected (403). |
+| `DATABASE_URL`, `DIRECT_DATABASE_URL` | Connection string of `fleet_demo_staging`. See TLS note below. |
+| `DATABASE_SSL_MODE` | `require` |
+| `SESSION_SECRET`, `MEDIA_URL_SIGNING_SECRET`, `BIOMETRIC_TEMPLATE_ENCRYPTION_KEY`, `JOB_SCHEDULER_TOKEN` | Four different random values, each at least 32 characters (`openssl rand -hex 32`) |
+| `STORAGE_PROVIDER` | `r2` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | From step 2.2 |
+| `DEMO_ENVIRONMENT_APPROVED` | `true` |
+| `HOSTED_DEMO_DATABASE` | `fleet_demo_staging` (must equal the database name; this is the seed's safety check) |
+| `FLEET_DEMO_ADMIN_PASSWORD` | Demo administrator password, 14+ characters |
+| `DEMO_SEED_PASSWORD` | Password for all other demo users, 12+ characters, different from the above |
+| `BIOMETRIC_SIMULATOR_APPROVED_TEST_ONLY`, `BIOMETRIC_SIMULATOR_ISOLATED` | `true`, `true` |
+
+Leave unset: `PAYMENT_PROVIDER`, `TELEMATICS_PROVIDER`, all `*_NOTIFICATION_PROVIDER` / email variables, `S3_*`,
+`DEMO_SELF_SERVICE_ENABLED` (keep public sign-up off). `RENDER_GIT_COMMIT` is supplied by Render.
+Add `AUTH_TRUSTED_ORIGINS` only if a second address, such as a custom domain, must also work.
+
+**Database TLS.** Plain `?sslmode=require` makes this driver verify the certificate chain. If the provider's certificate
+is not publicly trusted, the app starts but `/api/health/ready` returns 503. In that case end both URLs with
+`?uselibpqcompat=true&sslmode=require` (encrypted, chain not verified). Both forms were tested, with migrations.
+
+## 4. Deploy, then load the demo data
+
+1. Deploy the SHA. The pre-deploy command applies 52 migrations (latest `20261101120000_vehicle_body_type`).
+2. `GET /api/health/ready` must return 200 with `database: ok` and `configuration: ok`.
+   `GET /api/health/version` must return the deployed SHA.
+3. Load the data as a **one-off job with at least 2 GB of memory**:
+
+   | Command | Effect |
+   |---|---|
+   | `npm run client-demo:reset` | Deletes and rebuilds only the two fictional demo tenants, then checks them. About 4 minutes. |
+   | `npm run client-demo:verify` | Read-only check with record counts |
+   | `npm run client-demo:remove` | Deletes only the two demo tenants |
+
+   Add `-- genbridge` or `-- kopano` for one tenant. It peaked at 1.48 GB and **crashed at 512 MB**, so do not use the
+   shell of a small web instance. Success ends with `Integrity checks: all passed` for each tenant.
+4. **Run the reset again on the morning of the demo.** History is anchored to the time it runs, so expiry alerts and
+   "today" figures drift otherwise. It also clears anything entered during rehearsal.
+
+The database holds only the demo tenants. There is no platform administrator, by design.
+
+## 5. Smoke test
+
+Company `genbridge-logistics-demo` (45 vehicles, 12 months of history). The second, smaller one is `kopano-freight-demo`.
+User names are in `docs/DEMO_DATA.md`.
+
+1. Sign in as `admin@genbridge-demo.example.test`. The dashboard shows 45 vehicles across nine types.
+2. Vehicles: driver portraits load. If they are blank, the R2 settings are wrong.
+3. Cargo, then a "View photo" link: the image opens.
+4. As `dispatch1`, create and submit a trip. As `supervisor1`, approve it. As `gate.dbn`, check it out with a photo.
+
+## 6. What is real and what is simulated
+
+| Working and saved to the database | Simulated, and labelled so on screen | Not connected |
+|---|---|---|
+| Sign-in, roles, tenant separation | Driver identity check at the gate | Facial recognition provider |
+| Trips, approvals, gate entry and exit | Vehicle positions on the Fleet Map | GPS trackers, road routing |
+| Inspections, photo and video evidence | Fuel litres and rand estimates | Fuel cards |
+| Exceptions, investigations, supervisor decisions | All companies, people, documents and history | Email, WhatsApp, card payments |
+| Documents, expiry alerts, cargo and seal checks | Evidence images created by the seed | Document text reading (OCR) |
+| Audit trail, analytics, CSV and PDF exports | | Maintenance costs, weighbridge |
+
+## 7. Rollback
+
+- **Bad deploy:** in Render, roll back to the previous successful deploy of the *new* service. There are no new
+  migrations on this branch relative to the last frozen demo, so the database does not need to change.
+- **Bad data:** run `npm run client-demo:reset`.
+- **Abandon:** suspend the new service. The existing live service is unaffected because nothing is shared.
+- **Code checkpoint before this work:** `5aed900`. Avoid deploying it publicly: it has the vulnerable Next.js
+  version described below, and hosted driver portraits do not display.
+
+## 8. Known issues
+
+- This branch moves Next.js 16.3.4 to 16.4.6 because 16.3.4 has published critical advisories, including remote code
+  execution. **Any live service still on 16.3.4 or earlier 16.x needs the same upgrade.**
+- Remaining `npm audit` findings are in the mobile shell, the Prisma command line and build tools, not the web server.
+- Avoid the platform billing action buttons (`docs/REMAINING_WORK.md`, H1 and H2).
+- The map needs the viewer's browser to reach OpenStreetMap. "Offline basemap" is the fallback.

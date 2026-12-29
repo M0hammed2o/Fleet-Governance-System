@@ -66,7 +66,7 @@ if ($LASTEXITCODE) { Fail 'prisma migrate deploy failed.' }
 
 if ($ResetDemo) {
   Step 'Reloading the simulated demo tenant "GenBridge Logistics & Field Services — Demo" (12 months of history, ~4–5 minutes)'
-  npm run genbridge-demo:reset
+  npm run client-demo:reset -- genbridge
   if ($LASTEXITCODE -eq 2) { Fail 'Demo seed finished but its integrity checks reported problems (see output above).' }
   if ($LASTEXITCODE) { Fail 'Demo seed failed. If it says the role template is missing, run: npm run seed' }
 }

@@ -7,6 +7,10 @@ seeded audit entry carries `SIMULATED DEMO HISTORY` in its reason, every positio
 
 ## Commands
 
+**Use `npm run client-demo:reset` (30 December 2026 onwards).** It rebuilds both demo tenants, adds inspection photos,
+document files, investigation cases and risk indicators, and stores files through the configured storage provider. The
+separate commands below still rebuild one tenant without those extras. Hosted use: `docs/RENDER_HANDOVER_2026-12-30.md`.
+
 | Command | What it does |
 |---|---|
 | `npm run genbridge-demo:reset` | Deletes **only** this tenant (identity-checked) and rebuilds it deterministically, then runs the integrity checks. ~3–5 min on this laptop. |
@@ -16,7 +20,7 @@ seeded audit entry carries `SIMULATED DEMO HISTORY` in its reason, every positio
 Safety rails (in `src/lib/fleet-demo/genbridge-demo-dataset.ts` and `prisma/genbridge-demo-seed.ts`):
 refuses when `APP_ENV`/`NODE_ENV` is production; refuses any database that is not on localhost or not one of the
 two approved local database names; deletes by fixed tenant id + slug + name only; never truncates tables; role
-permissions are copied from the local role-template tenant without expansion. Runs are deterministic (fixed-seed
+permissions come from the canonical role definitions (`tenant-role-definitions.ts`). A hosted database is accepted only when it is named in `HOSTED_DEMO_DATABASE`, marked `staging`, and holds no real customer. Runs are deterministic (fixed-seed
 PRNG, stable ids) and anchored to the time you run it, so history ends "now". Re-run it on the morning of a demo.
 
 ## Sign-in (company `genbridge-logistics-demo`)

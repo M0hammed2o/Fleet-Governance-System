@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 FROM node:24-bookworm-slim AS base
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends ca-certificates openssl \
+    && apt-get install --yes --no-install-recommends ca-certificates fonts-dejavu-core openssl \
     && rm -rf /var/lib/apt/lists/*
 
 FROM base AS dependencies
@@ -65,6 +65,11 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
+# `npm run client-demo:reset` provisions the fictional demo tenants from inside this image, through
+# the same storage and service code the app uses. It refuses any database that is not explicitly
+# named and marked as a staging demo (src/lib/fleet-demo/demo-target.ts).
+COPY --from=builder --chown=nextjs:nodejs /app/src ./src
+COPY --from=builder --chown=nextjs:nodejs /app/package.json /app/tsconfig.json ./
 USER nextjs
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health/live').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]

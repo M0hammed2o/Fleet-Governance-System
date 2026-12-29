@@ -1,0 +1,65 @@
+import { config } from "dotenv";
+
+config({ path: ".env", quiet: true });
+
+/**
+ * Client demonstration data: both fictional tenants, end to end.
+ *   reset   delete and rebuild the demo tenants (only those), then verify
+ *   verify  re-read them from the database and check integrity
+ *   remove  delete the demo tenants
+ * Optional second argument: "genbridge" or "kopano" (default: both).
+ * Local databases only, unless HOSTED_DEMO_DATABASE approves a hosted one (src/lib/fleet-demo/demo-target.ts).
+ * Never prints passwords.
+ */
+async function main() {
+  const [mode = "", which = "all"] = process.argv.slice(2);
+  if (!["reset", "verify", "remove"].includes(mode) || !["all", "genbridge", "kopano"].includes(which)) throw new Error("Usage: client-demo.ts reset|verify|remove [genbridge|kopano]");
+  const { createGenBridgeDemoClient, seedGenBridgeDemo, verifyGenBridgeDemo, resetGenBridgeDemo, GB_DEMO, gbEmail } = await import("../src/lib/fleet-demo/genbridge-demo-dataset");
+  const { seedFleetDemoTenant, resetFleetDemoTenant, fleetDemoEmail, FLEET_DEMO_TENANT_ID, FLEET_DEMO_TENANT_SLUG } = await import("../src/lib/fleet-demo/fleet-demo-dataset");
+  const { assertDemoOnlyDatabase } = await import("../src/lib/fleet-demo/demo-target");
+  const say = (message: string) => process.stdout.write(`${message}\n`);
+
+  const prisma = createGenBridgeDemoClient(); // refuses an unapproved target
+  try {
+    await assertDemoOnlyDatabase(prisma);
+    const targets = [
+      { key: "genbridge", slug: GB_DEMO.slug, tenantId: GB_DEMO.tenantId, seed: () => seedGenBridgeDemo(prisma, new Date(), (m) => say(`  ${m}`)), remove: () => resetGenBridgeDemo(prisma), actors: { gate: gbEmail("gate.dbn"), supervisor: gbEmail("supervisor1"), fleet: gbEmail("fleet"), auditor: gbEmail("auditor") } },
+      { key: "kopano", slug: FLEET_DEMO_TENANT_SLUG, tenantId: FLEET_DEMO_TENANT_ID, seed: () => seedFleetDemoTenant(prisma), remove: () => resetFleetDemoTenant(prisma), actors: { gate: fleetDemoEmail("gate"), supervisor: fleetDemoEmail("manager"), fleet: fleetDemoEmail("fleet"), auditor: fleetDemoEmail("auditor") } },
+    ].filter((t) => which === "all" || t.key === which);
+
+    for (const target of targets) {
+      const started = Date.now();
+      say(`== ${target.slug}: ${mode}`);
+      if (mode === "remove") {
+        say((await target.remove()) ? "  removed" : "  was not present");
+        continue;
+      }
+      if (mode === "reset") {
+        const { enrichDemoTenant } = await import("../src/lib/fleet-demo/demo-enrichment");
+        await target.seed();
+        say(`  ${JSON.stringify(await enrichDemoTenant(prisma, target, new Date(), (m) => say(`  ${m}`)))}`);
+      }
+      const T = { tenantId: target.tenantId };
+      const counts = {
+        vehicles: await prisma.vehicle.count({ where: T }), bodyTypes: (await prisma.vehicle.groupBy({ by: ["bodyType"], where: T })).length, drivers: await prisma.driver.count({ where: T }), portraits: await prisma.driver.count({ where: { ...T, portraitMediaAssetId: { not: null } } }),
+        trips: await prisma.movementAuthorisation.count({ where: T }), gateEvents: await prisma.gateEvent.count({ where: T }), documents: await prisma.complianceDocument.count({ where: T }), documentFiles: await prisma.complianceDocument.count({ where: { ...T, attachmentMediaAssetId: { not: null } } }),
+        inspectionEvidence: await prisma.gateEventInspectionItem.count({ where: { ...T, evidenceMediaAssetId: { not: null } } }), exceptions: await prisma.exception.count({ where: T }), openExceptions: await prisma.exception.count({ where: { ...T, resolvedAt: null } }),
+        investigations: await prisma.investigationCase.count({ where: T }), indicators: await prisma.analyticsIndicator.count({ where: T }), auditEntries: await prisma.auditLog.count({ where: T }),
+      };
+      const problems = target.key === "genbridge" ? (await verifyGenBridgeDemo(prisma)).problems : [];
+      if (counts.bodyTypes !== 9) problems.push(`expected all nine vehicle categories, found ${counts.bodyTypes}`);
+      for (const key of ["portraits", "documentFiles", "inspectionEvidence", "investigations", "auditEntries"] as const) if (counts[key] === 0) problems.push(`no ${key}`);
+      say(`  ${JSON.stringify(counts)}`);
+      say(problems.length ? `  PROBLEMS: ${problems.join("; ")}` : `  Integrity checks: all passed (${Math.round((Date.now() - started) / 1000)} s)`);
+      if (problems.length) process.exitCode = 2;
+    }
+  } finally {
+    await prisma.$disconnect();
+    if (mode === "reset") await (await import("../src/lib/db/prisma")).prisma.$disconnect();
+  }
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : "Client demo operation failed."}\n`);
+  process.exitCode = 1;
+});

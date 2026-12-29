@@ -87,7 +87,7 @@ describe("password change is rate limited (R-24, ATTACK 11)", () => {
     expect(JSON.stringify(body)).not.toContain(CURRENT);
 
     // The credential really did not move, and the forced-change state still stands.
-    const after = await prisma.user.findUniqueOrThrow({ where: { id: session.userId } });
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: session.userId }, omit: { passwordHash: false } });
     expect(await verifyPassword(CURRENT, after.passwordHash!)).toBe(true);
     expect(await verifyPassword(REPLACEMENT, after.passwordHash!)).toBe(false);
     expect(after.mustChangePassword).toBe(true);
@@ -114,7 +114,7 @@ describe("password change is rate limited (R-24, ATTACK 11)", () => {
     const ok = await post({ currentPassword: CURRENT, newPassword: REPLACEMENT }, ip);
     expect(ok.status).toBe(200);
 
-    const after = await prisma.user.findUniqueOrThrow({ where: { id: session.userId } });
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: session.userId }, omit: { passwordHash: false } });
     expect(await verifyPassword(REPLACEMENT, after.passwordHash!)).toBe(true);
     expect(after.mustChangePassword).toBe(false);
 

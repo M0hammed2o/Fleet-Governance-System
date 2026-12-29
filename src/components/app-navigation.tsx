@@ -35,6 +35,7 @@ const PRIMARY_NAV: NavLink[] = [
   { label: "Vehicles", href: "/admin/vehicles", icon: "truck", permission: ["vehicle", "VIEW"] },
   { label: "Fleet Map", href: "/admin/fleet-map", icon: "pin", permission: ["telematics", "VIEW"] },
   { label: "Dispatch", href: "/dispatch", icon: "dispatch", permission: ["movement", "VIEW"] },
+  { label: "Cargo", href: "/cargo", icon: "cargo", permission: ["gateEvent", "VIEW"] },
   { label: "Gate Security", href: "/gate", icon: "gate", permission: ["gateEvent", "VIEW"] },
   { label: "Inspections", href: "/gate/events", icon: "inspect", permission: ["gateEvent", "VIEW"] },
   { label: "Audit Trail", href: "/audit", icon: "audit", permission: ["auditLog", "VIEW"] },

@@ -195,7 +195,7 @@ describe("password reset — the token itself", () => {
     ).rejects.toBeInstanceOf(PasswordResetTokenInvalidError);
 
     // And the original account's password is untouched.
-    const user = await prisma.user.findFirstOrThrow({ where: { id: setup.user.id } });
+    const user = await prisma.user.findFirstOrThrow({ where: { id: setup.user.id }, omit: { passwordHash: false } });
     expect(await verifyPassword(CURRENT_PASSWORD, user.passwordHash!)).toBe(true);
   });
 
@@ -239,7 +239,7 @@ describe("password reset — completing it", () => {
       newPassword: NEW_PASSWORD,
     });
 
-    const user = await prisma.user.findFirstOrThrow({ where: { id: setup.user.id } });
+    const user = await prisma.user.findFirstOrThrow({ where: { id: setup.user.id }, omit: { passwordHash: false } });
     expect(await verifyPassword(NEW_PASSWORD, user.passwordHash!)).toBe(true);
     expect(await verifyPassword(CURRENT_PASSWORD, user.passwordHash!)).toBe(false);
     expect(user.mustChangePassword).toBe(false);

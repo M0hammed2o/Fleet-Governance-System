@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, StatusBadge } from "@/components/ui";
+import { humanizeStatus } from "@/lib/format/status-labels";
 
 interface MovementResult {
   id: string;
@@ -154,7 +155,7 @@ export default function GateLookupPage() {
                     <span className="font-mono text-[13px] text-ink-3">{m.referenceCode}</span>
                   </div>
                   <div className="text-[13px] text-ink-2">
-                    {m.driver.name} — {m.movementType} — <span className="font-medium">{m.status}</span>
+                    {m.driver.name}, {humanizeStatus(m.movementType)}, <span className="font-medium">{humanizeStatus(m.status)}</span>
                   </div>
                 </button>
               </li>
@@ -174,7 +175,7 @@ export default function GateLookupPage() {
 
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-mono text-[24px] font-bold text-ink">{selected.vehicle.registrationNumber}</h2>
-              <StatusBadge status={selected.status === "APPROVED" || selected.status === "IN_PROGRESS" ? "approved" : "pending"} label={selected.status === "IN_PROGRESS" ? "ON TRIP — RETURN LEG" : selected.status} />
+              <StatusBadge status={selected.status === "APPROVED" || selected.status === "IN_PROGRESS" ? "approved" : "pending"} label={selected.status === "IN_PROGRESS" ? "On trip, return leg" : humanizeStatus(selected.status)} />
             </div>
 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[15px]">
@@ -187,7 +188,7 @@ export default function GateLookupPage() {
               <dt className="text-ink-3">Site</dt>
               <dd className="text-ink">{selected.site.name}</dd>
               <dt className="text-ink-3">Type</dt>
-              <dd className="text-ink">{selected.movementType}</dd>
+              <dd className="text-ink">{humanizeStatus(selected.movementType)}</dd>
               <dt className="text-ink-3">Destination</dt>
               <dd className="text-ink">{selected.destination ?? "—"}</dd>
               <dt className="text-ink-3">Delivery/collection ref</dt>

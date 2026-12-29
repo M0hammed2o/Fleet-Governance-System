@@ -21,7 +21,7 @@ interface RecordAuditInput {
  * prisma.auditLog directly — that keeps the "append-only, every field
  * populated" contract in one place. See ARCHITECTURE.md "Audit architecture".
  */
-export async function recordAudit(input: RecordAuditInput, client: Prisma.TransactionClient = prisma): Promise<void> {
+export async function recordAudit(input: RecordAuditInput, client: Prisma.TransactionClient = prisma as unknown as Prisma.TransactionClient): Promise<void> {
   await client.auditLog.create({
     data: {
       tenantId: input.tenantId,

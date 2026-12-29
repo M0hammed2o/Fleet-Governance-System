@@ -1,5 +1,13 @@
 # WORKLOG.md
 
+## 2026-12-29 — Client demo release (branch `demo/client-2026-12-30`)
+
+- Fixed: gate, trip and reconciliation APIs returned staff password hashes to any viewing role. The Prisma client now omits them by default; login opts in (`tests/credential-exposure.test.ts`).
+- Fixed for hosting: R2 images were blocked by the page security policy; fonts were fetched from Google during the build; demo seed could not run in the image or without a database superuser.
+- Next.js 16.3.4 → 16.4.6 (critical advisories), sharp and zod patched.
+- Added: Cargo register (`/cargo`), read-only inspection record on finished gate events, `client-demo:*` commands, hosted-database guard.
+- Rehearsed in Docker with TLS Postgres (non-superuser), S3-compatible storage standing in for R2, and `APP_ENV=staging`. Not run on Render or real R2. Results and settings: `docs/RENDER_HANDOVER_2026-12-30.md`.
+
 ## 2026-08-17 — Phase 18A client demonstration candidate
 
 - Extended the existing tenant/RBAC/media/audit architecture with atomic demo provisioning, resumable onboarding, declared fleet data, richer master records, effective-dated assignments and independent guard approval.

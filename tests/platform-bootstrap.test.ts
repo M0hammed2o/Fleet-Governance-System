@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { prisma } from "@/lib/db/prisma";
+import { prisma as appPrisma } from "@/lib/db/prisma";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { validateInvitationToken } from "@/lib/auth/invitation";
 import { listAllPermissions } from "@/lib/auth/permissions";
 import {
@@ -12,6 +13,9 @@ import {
   inspectPlatformBootstrapState,
   reissueBootstrapInvitation,
 } from "@/lib/bootstrap/platform-bootstrap";
+
+// The bootstrap runs from a standalone script with a plain client; only the static type differs.
+const prisma = appPrisma as unknown as PrismaClient;
 
 // The shared test database may already hold a seeded "platform" tenant, so every test bootstraps an
 // isolated tenant through the test-only slug seam. The operator script never exposes that seam.
@@ -50,7 +54,7 @@ describe("bootstrapFirstPlatformAdministrator (R-14)", () => {
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { slug } });
     expect(result.tenantId).toBe(tenant.id);
 
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: result.userId }, include: { role: true } });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: result.userId }, include: { role: true }, omit: { passwordHash: false } });
     expect(user.email).toBe("first.admin@example.test");
     expect(user.status).toBe("INVITED");
     expect(user.passwordHash).toBeNull();

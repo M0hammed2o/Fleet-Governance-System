@@ -17,7 +17,7 @@ Ordered by severity. "Demo impact" says whether it affects the Tuesday 3 Novembe
 |---|---|
 | M1 | Liveness defaults to `NOT_REQUIRED` when the client omits it; server never requires liveness PASSED before accepting MATCH (`validation/facial-verification.ts:38`). |
 | M2 | Inspection result upsert and its audit write are not in one transaction; re-recording overwrites the previous outcome (history only in audit log). |
-| M3 | No Cargo module: cargo is two free-text fields on the trip plus LOAD_VERIFICATION checks. A cargo/seal register (seal issue → verify at gate → reconcile) is not built. The v0.3 nav has no Cargo pill for that reason. |
+| M3 | Cargo register built 2026-12-29 (`/cargo`): lists trips with cargo, seal and the gate load checks. Still open: no seal-issue stock, no itemised manifest (see M10). |
 | M4 | No CSV export for trips, gate events or inspections (vehicle list CSV exists on the Vehicles screen; audit CSV and analytics CSV/PDF exist). |
 | M5 | Vehicle/driver *create* forms are minimal (registration + fleet no.; name + employee no.); full fields and body type are on the detail pages. |
 | M6 | Telemetry: no tracker, weighbridge or TPMS integration configured, so live speed/location, axle loads and tyre pressures are unavailable (the UI says so). Trip progress is schedule-based. The demo tenant's positions are simulated and labelled. |

@@ -1,11 +1,10 @@
-import crypto from "node:crypto";
-import fs from "node:fs/promises";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import sharp from "sharp";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Driver, type Vehicle } from "../../generated/prisma/client";
-import { assertPilotDatabaseSafety } from "../pilot/pilot-safety";
+import { assertDemoDatabaseTarget, createDemoRoles, deleteDemoAuditLogs } from "./demo-target";
+import { planDemoMediaRemoval, storeDemoMedia } from "./demo-media";
 
 /**
  * Client-demonstration tenant for the Fleet Governance UI.
@@ -17,15 +16,14 @@ import { assertPilotDatabaseSafety } from "../pilot/pilot-safety";
  * domain. Times are seeded relative to "now" so the dashboard looks current
  * on the day; re-run the reset on the morning of a demonstration.
  *
- * Safety: loopback database only (same guard as the pilot seed), and reset
- * deletes exactly this one tenant after verifying its fixed identity.
+ * Safety: a loopback database or an explicitly approved hosted demo database
+ * (demo-target.ts), and reset deletes exactly this one tenant after verifying its fixed identity.
  */
 export const FLEET_DEMO_TENANT_ID = "fleet-demo-kopano-v1";
 export const FLEET_DEMO_TENANT_SLUG = "kopano-freight-demo";
 export const FLEET_DEMO_TENANT_NAME = "Kopano Freight (Fictional Demo)";
 export const FLEET_DEMO_EMAIL_DOMAIN = "fleet-demo.example.test";
 
-const STORAGE_LOCAL_PATH = process.env.STORAGE_LOCAL_PATH || "./.data/media";
 const PORTRAIT_DIR = path.resolve(process.cwd(), "prisma/demo-assets/driver-portraits");
 const H = 3_600_000;
 const DAY = 24 * H;
@@ -58,7 +56,7 @@ const id = (kind: string, suffix: string | number) => `fdemo-${kind}-${suffix}`;
 
 export function createFleetDemoClient(databaseUrl = process.env.DATABASE_URL): PrismaClient {
   if (!databaseUrl) throw new Error("DATABASE_URL is required.");
-  assertPilotDatabaseSafety(databaseUrl);
+  assertDemoDatabaseTarget(databaseUrl);
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
 }
 
@@ -68,36 +66,19 @@ function assertDemoIdentity(tenant: { id: string; slug: string; name: string }) 
   }
 }
 
-function storagePath(storageKey: string) {
-  if (!storageKey.startsWith(`${FLEET_DEMO_TENANT_ID}/`)) throw new Error("Refusing a non-demo storage key.");
-  const root = path.resolve(process.cwd(), STORAGE_LOCAL_PATH);
-  const target = path.resolve(root, storageKey);
-  if (!target.startsWith(`${root}${path.sep}`)) throw new Error("Refusing a path outside local storage.");
-  return target;
-}
-
 export async function resetFleetDemoTenant(prisma: PrismaClient): Promise<boolean> {
   const existing = await prisma.tenant.findUnique({ where: { slug: FLEET_DEMO_TENANT_SLUG }, select: { id: true, slug: true, name: true } });
   if (!existing) return false;
   assertDemoIdentity(existing);
-  const media = await prisma.mediaAsset.findMany({ where: { tenantId: existing.id }, select: { storageKey: true } });
+  const removeMedia = await planDemoMediaRemoval(prisma, existing.id);
   await prisma.$transaction(
     async (tx) => {
-      // audit_logs is append-only via triggers; this one fictional tenant's rows
-      // are removed with triggers suspended for this transaction only (same
-      // approach as the pilot reset).
-      await tx.$executeRawUnsafe("SET LOCAL session_replication_role = replica");
-      await tx.auditLog.deleteMany({ where: { tenantId: FLEET_DEMO_TENANT_ID } });
-      await tx.$executeRawUnsafe("SET LOCAL session_replication_role = origin");
+      await deleteDemoAuditLogs(tx, FLEET_DEMO_TENANT_ID);
       await tx.tenant.delete({ where: { id: FLEET_DEMO_TENANT_ID } });
     },
     { timeout: 120_000 },
   );
-  for (const { storageKey } of media) {
-    const target = storagePath(storageKey);
-    await fs.unlink(target).catch(() => undefined);
-    await fs.unlink(`${target}.meta.json`).catch(() => undefined);
-  }
+  await removeMedia();
   return true;
 }
 
@@ -105,20 +86,10 @@ async function storePortrait(prisma: PrismaClient, driverId: string, portraitFil
   // Illustrated portraits from the approved v0.3 handover (generated
   // illustrations, not photographs of real people), rasterised to PNG so the
   // private media route never serves SVG.
-  const contents = await sharp(path.join(PORTRAIT_DIR, portraitFile)).resize(240, 240).png().toBuffer();
-  const storageKey = `${FLEET_DEMO_TENANT_ID}/driver-portrait-${driverId}.png`;
-  const target = storagePath(storageKey);
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(target, contents);
-  await fs.writeFile(`${target}.meta.json`, JSON.stringify({ contentType: "image/png" }));
-  return prisma.mediaAsset.create({
-    data: {
-      id: id("media", driverId), tenantId: FLEET_DEMO_TENANT_ID, ownerType: "DRIVER_PORTRAIT", ownerId: driverId, capturedByUserId: uploaderId,
-      capturedAt: new Date(), fileName: `driver-portrait-${driverId}.png`, contentType: "image/png", fileSizeBytes: contents.byteLength,
-      storageKey, checksumSha256: crypto.createHash("sha256").update(contents).digest("hex"), idempotencyKey: `fleet-demo:portrait:${driverId}`,
-      category: "DRIVER_PORTRAIT", uploadStatus: "READY",
-      captureMetadata: { fictionalDemo: true, illustration: true, containsRealPerson: false, source: "fleet-governance-handover-v0.3" },
-    },
+  const data = await sharp(path.join(PORTRAIT_DIR, portraitFile)).resize(240, 240).png().toBuffer();
+  return storeDemoMedia(prisma, {
+    id: id("media", driverId), tenantId: FLEET_DEMO_TENANT_ID, ownerType: "DRIVER_PORTRAIT", ownerId: driverId, category: "DRIVER_PORTRAIT", capturedByUserId: uploaderId, capturedAt: new Date(),
+    fileName: `driver-portrait-${driverId}.png`, contentType: "image/png", data, metadata: { illustration: true, source: "fleet-governance-handover-v0.3" },
   });
 }
 
@@ -168,14 +139,6 @@ export async function seedFleetDemoTenant(prisma: PrismaClient, now = new Date()
   if (!password || password.length < 12) throw new Error("Set DEMO_SEED_PASSWORD (12+ characters) in .env so the demo accounts can sign in.");
   await resetFleetDemoTenant(prisma);
 
-  const templateTenant = await prisma.tenant.findUnique({ where: { slug: "acme-logistics" }, select: { id: true } });
-  if (!templateTenant) throw new Error("Run `npm run seed` first; the local role template tenant is missing.");
-  const templateRoles = await prisma.role.findMany({
-    where: { tenantId: templateTenant.id, name: { in: ROLES.map(([r]) => r) } },
-    include: { rolePermissions: { select: { permissionId: true } } },
-  });
-  if (templateRoles.length !== ROLES.length) throw new Error("Local role template is incomplete; refusing to invent permissions.");
-
   await prisma.tenant.create({
     data: {
       id: FLEET_DEMO_TENANT_ID, slug: FLEET_DEMO_TENANT_SLUG, name: FLEET_DEMO_TENANT_NAME, timezone: "Africa/Johannesburg",
@@ -184,11 +147,7 @@ export async function seedFleetDemoTenant(prisma: PrismaClient, now = new Date()
       demoWorkspace: true, demoTermsAcceptedAt: now, demoDisclosureVersion: "fleet-demo-v0.3-fictional",
     },
   });
-  for (const template of templateRoles) {
-    const role = await prisma.role.create({ data: { id: id("role", template.name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")), tenantId: FLEET_DEMO_TENANT_ID, name: template.name, description: `${template.description ?? ""} (copied for the fictional demo tenant; no permission changes)`, isSystem: true } });
-    await prisma.rolePermission.createMany({ data: template.rolePermissions.map(({ permissionId }) => ({ roleId: role.id, permissionId })) });
-  }
-  const roleIds = new Map((await prisma.role.findMany({ where: { tenantId: FLEET_DEMO_TENANT_ID } })).map((r) => [r.name, r.id]));
+  const roleIds = await createDemoRoles(prisma, FLEET_DEMO_TENANT_ID, ROLES.map(([name]) => name), (slug) => id("role", slug));
   const passwordHash = await bcrypt.hash(password, 12);
   const users: Record<string, { id: string }> = {};
   for (const [roleName, local] of ROLES) {

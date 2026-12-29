@@ -36,7 +36,7 @@ export interface CreateSessionInput {
  * cookie. Only the SHA-256 hash of the token is persisted — see schema.prisma
  * Session.tokenHash.
  */
-export async function createSession(input: CreateSessionInput, tx: PrismaTx = prisma): Promise<string> {
+export async function createSession(input: CreateSessionInput, tx: PrismaTx = prisma as unknown as PrismaTx): Promise<string> {
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);

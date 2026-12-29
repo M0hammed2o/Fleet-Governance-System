@@ -32,17 +32,17 @@ const STATUS_LABEL: Record<GateEventStatus, string> = {
 };
 
 const STATUS_STYLE: Record<GateEventStatus, string> = {
-  EXPECTED: "text-slate-600",
-  INSPECTION_STARTED: "text-slate-600",
-  IDENTITY_PENDING: "text-amber-700",
-  IDENTITY_VERIFIED: "text-slate-600",
-  VEHICLE_CHECKS_IN_PROGRESS: "text-slate-600",
-  EXCEPTION_RAISED: "text-red-700",
-  SUPERVISOR_REVIEW: "text-amber-700",
-  CLEARED: "text-emerald-700",
-  DENIED: "text-red-700",
-  CANCELLED: "text-slate-500",
-  COMPLETED: "text-emerald-700",
+  EXPECTED: "text-ink-2",
+  INSPECTION_STARTED: "text-ink-2",
+  IDENTITY_PENDING: "text-warn-dark",
+  IDENTITY_VERIFIED: "text-ink-2",
+  VEHICLE_CHECKS_IN_PROGRESS: "text-ink-2",
+  EXCEPTION_RAISED: "text-crit-dark",
+  SUPERVISOR_REVIEW: "text-warn-dark",
+  CLEARED: "text-ok-dark",
+  DENIED: "text-crit-dark",
+  CANCELLED: "text-ink-3",
+  COMPLETED: "text-ok-dark",
 };
 
 const STATUS_FILTERS: Array<GateEventStatus | "ALL"> = [
@@ -96,37 +96,38 @@ export default function GateEventsPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <main className="min-h-screen bg-slate-50 p-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+    <main className="mx-auto w-full max-w-[1520px] px-6 pb-10 max-sm:px-3">
+      <div className="space-y-5">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900">Gate events</h1>
-          <p className="mt-1 text-sm text-slate-600">Every vehicle entry/exit processed at a gate, most recent first.</p>
+          <h1 className="text-[30px] font-bold tracking-tight text-ink">Gate events</h1>
+          <p className="text-[13px] text-ink-2">Every vehicle entry/exit processed at a gate, most recent first.</p>
         </div>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="rounded-panel border border-line bg-panel p-5 shadow-e1">
           <div className="mb-4 flex items-center justify-between">
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => {
                 setPage(1);
                 setStatusFilter(e.target.value as GateEventStatus | "ALL");
               }}
-              className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+              className="h-[40px] rounded-control border border-line-strong bg-panel px-3 text-[13px] text-ink"
             >
               {STATUS_FILTERS.map((s) => (
                 <option key={s} value={s}>{s === "ALL" ? "All statuses" : STATUS_LABEL[s]}</option>
               ))}
             </select>
-            <span className="text-sm text-slate-500">{total} total</span>
+            <span className="text-sm text-ink-3">{total} total</span>
           </div>
 
-          {error && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          {loading && <p className="text-sm text-slate-500">Loading…</p>}
+          {error && <p role="alert" className="mb-3 rounded-control bg-crit-tint px-3 py-2 text-sm text-crit-dark">{error}</p>}
+          {loading && <p className="text-sm text-ink-3">Loading…</p>}
           {!loading && (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                  <tr className="border-b border-line text-xs text-ink-3">
                     <th className="pb-2">Movement</th>
                     <th className="pb-2">Vehicle</th>
                     <th className="pb-2">Driver</th>
@@ -138,9 +139,9 @@ export default function GateEventsPage() {
                 </thead>
                 <tbody>
                   {events.map((event) => (
-                    <tr key={event.id} className="border-b border-slate-100">
+                    <tr key={event.id} className="border-b border-line-soft">
                       <td className="py-2">
-                        <Link href={`/gate/events/${event.id}`} className="font-mono text-xs text-slate-900 underline">
+                        <Link href={`/gate/events/${event.id}`} className="font-mono text-xs font-semibold text-accent hover:underline">
                           {event.movementAuthorisation?.referenceCode ?? "—"}
                         </Link>
                       </td>
@@ -151,12 +152,12 @@ export default function GateEventsPage() {
                       <td className="py-2">
                         <span className={STATUS_STYLE[event.status]}>{STATUS_LABEL[event.status] ?? event.status}</span>
                       </td>
-                      <td className="py-2 text-xs text-slate-500">{new Date(event.createdAt).toLocaleString()}</td>
+                      <td className="py-2 text-xs text-ink-3">{new Date(event.createdAt).toLocaleString()}</td>
                     </tr>
                   ))}
                   {events.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-4 text-center text-slate-400">
+                      <td colSpan={7} className="py-4 text-center text-ink-3">
                         No gate events yet — they appear here once a vehicle is checked in at a gate.
                       </td>
                     </tr>
@@ -171,17 +172,17 @@ export default function GateEventsPage() {
               <button
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-md border border-slate-200 px-2 py-1 disabled:opacity-40"
+                className="h-[36px] rounded-control border border-line-strong px-3 font-semibold disabled:opacity-40"
               >
                 Previous
               </button>
-              <span className="text-slate-500">
+              <span className="text-ink-3">
                 Page {page} of {totalPages}
               </span>
               <button
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-md border border-slate-200 px-2 py-1 disabled:opacity-40"
+                className="h-[36px] rounded-control border border-line-strong px-3 font-semibold disabled:opacity-40"
               >
                 Next
               </button>
