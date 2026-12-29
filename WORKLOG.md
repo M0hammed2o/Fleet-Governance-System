@@ -7,6 +7,7 @@
 - Next.js 16.3.4 → 16.4.6 (critical advisories), sharp and zod patched.
 - Added: Cargo register (`/cargo`), read-only inspection record on finished gate events, `client-demo:*` commands, hosted-database guard.
 - Independent review found that staging started with an invalid configuration, denied trips showed a departure time in Cargo, and PDF previews were blocked. All fixed, plus a guarded `client-demo:migrate`.
+- Playwright run for the first time since the redesign. Fixed: gate search box 22 px tall on phones, vehicle page numbers overflowing on phones, temporary-password users not sent to the change page. Outdated selectors corrected.
 - Rehearsed in Docker with TLS Postgres (non-superuser), S3-compatible storage standing in for R2, and `APP_ENV=staging`. Not run on Render or real R2. Results and settings: `docs/RENDER_HANDOVER_2026-12-30.md`.
 
 ## 2026-08-17 — Phase 18A client demonstration candidate

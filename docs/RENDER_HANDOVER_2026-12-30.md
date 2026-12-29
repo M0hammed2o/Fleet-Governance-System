@@ -104,7 +104,18 @@ User names are in `docs/DEMO_DATA.md`.
 - **Code checkpoint before this work:** `5aed900`. Avoid deploying it publicly: it has the vulnerable Next.js
   version described below, and hosted driver portraits do not display.
 
-## 8. Known issues
+## 8. Test evidence (29 December 2026, developer laptop)
+
+| Check | Result |
+|---|---|
+| Hosted rehearsal: production image, `APP_ENV=staging`, TLS PostgreSQL 16 with a non-superuser owner, S3-compatible storage in place of R2 | Migrations from empty, provisioning, sign-in, full trip and gate workflow, photo upload and viewing, and data after a restart all passed |
+| Wrong database name | Migration refused with nothing created; the app answers 500 and never becomes healthy |
+| Every menu link as 9 roles; 13 main screens at 390, 820 and 1440 px | No broken page, no sideways scrolling; the few refusals were correct permission denials |
+| Playwright browser suite | All 37 tests outside the mobile-shell file passed, over several runs: 8 first failed, exposing 3 small defects (fixed) and outdated selectors (corrected) |
+| Unit and integration suite, type check, lint | See the message that accompanies this file for the run on the final commit |
+| **Not tested** | Render itself, a real R2 bucket, the mobile app and its 6 browser tests, physical phones, load |
+
+## 9. Known issues
 
 - **Sign in before the meeting.** Eight wrong passwords lock an account for 15 minutes, and the demo user names are in
   this public repository, so a stranger could lock one. Existing sessions keep working for up to 12 hours. If Render's

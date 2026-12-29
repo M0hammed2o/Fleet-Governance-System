@@ -29,11 +29,13 @@ export function AppHeader({
   more,
   user,
   tenantName,
+  mustChangePassword,
 }: {
   primary: HeaderLink[];
   more: HeaderGroup[];
   user: { name: string; role: string; initials: string };
   tenantName: string;
+  mustChangePassword: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -63,6 +65,12 @@ export function AppHeader({
       document.removeEventListener("keydown", onKey);
     };
   }, []);
+
+  // Every API already refuses a temporary credential; this sends its holder to the one page that works.
+  const forcePasswordChange = mustChangePassword && pathname !== "/change-password";
+  useEffect(() => {
+    if (forcePasswordChange) router.replace("/change-password");
+  }, [forcePasswordChange, router]);
 
   const moreActive = more.some((g) => g.items.some((i) => isActive(pathname, i.href)));
 

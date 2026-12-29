@@ -36,7 +36,7 @@ export async function loginAndRotateTemporaryPassword(
   await page.waitForURL("**/change-password", { timeout: 45_000 });
 
   await page.getByLabel("Current password").fill(temporaryPassword);
-  await page.getByLabel("New password", { exact: true }).fill(newPassword);
+  await page.getByLabel("New password *", { exact: true }).fill(newPassword);
   await page.getByLabel("Confirm new password").fill(newPassword);
   await page.getByRole("button", { name: /change password/i }).click();
   await page.waitForURL(/\/(dashboard|onboarding)/, { timeout: 45_000 });

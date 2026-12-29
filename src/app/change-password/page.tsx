@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AuthShell } from "@/components/auth-shell";
 import { Alert, Button, Field, Input } from "@/components/ui";
 
@@ -11,7 +10,6 @@ import { Alert, Button, Field, Input } from "@/components/ui";
  * after signing in with a provisioning or administrator-reset password.
  */
 export default function ChangePasswordPage() {
-  const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -37,8 +35,8 @@ export default function ChangePasswordPage() {
         setError(data.error ?? "Could not change the password.");
         return;
       }
-      router.push("/dashboard");
-      router.refresh();
+      // A full load, so no cached page or header still believes the change is outstanding.
+      window.location.assign("/dashboard");
     } catch {
       setError("Could not reach the server. Please try again.");
     } finally {

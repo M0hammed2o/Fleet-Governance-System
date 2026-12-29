@@ -131,7 +131,7 @@ test.describe.serial("customer onboarding journey — a fresh tenant's full V1 l
     await adminPage.goto("/admin/users");
     await expect(adminPage).toHaveURL(/\/change-password/);
     await adminPage.getByLabel("Current password").fill(temporaryPassword);
-    await adminPage.getByLabel("New password", { exact: true }).fill(adminPassword);
+    await adminPage.getByLabel("New password *", { exact: true }).fill(adminPassword);
     await adminPage.getByLabel("Confirm new password").fill(adminPassword);
     await adminPage.getByRole("button", { name: /change password/i }).click();
     await adminPage.waitForURL(/\/(onboarding|dashboard)/, { timeout: 45_000 });
@@ -636,7 +636,7 @@ test.describe.serial("customer onboarding journey — a fresh tenant's full V1 l
       await expect(page.getByRole("heading", { name: "Pilot Governance Summary" })).toBeVisible({ timeout: 30_000 });
       const movementsArticle = page.locator("article", { has: page.getByText("Movements", { exact: true }) });
       await expect(movementsArticle).toBeVisible();
-      const movementsCountText = await movementsArticle.locator("p.text-2xl").innerText();
+      const movementsCountText = await movementsArticle.locator("p").nth(1).innerText();
       expect(Number(movementsCountText)).toBeGreaterThan(0);
       const openExceptionsArticle = page.locator("article", { has: page.getByText("Open exceptions", { exact: true }) });
       await expect(openExceptionsArticle).toBeVisible();

@@ -48,7 +48,7 @@ test("Phase 18A seeded dashboard, onboarding and drill-down remain demonstration
   await expect(page.getByRole("heading", { name: "Driver not found" })).toBeVisible();
 
   await page.goto("/admin/vehicles/pilot-vehicle-1"); await expect(page.getByRole("heading", { name: "SYN001GP", exact: true })).toBeVisible();
-  await expect(page.getByText("8 tonnes", { exact: true })).toBeVisible(); await expect(page.getByText("DEMONSTRATION TRACKING — SYNTHETIC OR MANUALLY ENTERED; NOT A LIVE PROVIDER FEED")).toBeVisible();
+  await expect(page.getByText("8 tonnes", { exact: true })).toBeVisible(); await page.getByRole("tab", { name: "Tracker" }).click(); await expect(page.getByText("DEMONSTRATION TRACKING — SYNTHETIC OR MANUALLY ENTERED; NOT A LIVE PROVIDER FEED")).toBeVisible();
 
   await page.goto("/admin/users"); await expect(page.getByRole("heading", { name: "Staff and security guards" })).toBeVisible();
   await expect(page.getByText("Synthetic Pending Security Guard", { exact: true })).toBeVisible(); await expect(page.getByText("Approval pending", { exact: true })).toBeVisible();

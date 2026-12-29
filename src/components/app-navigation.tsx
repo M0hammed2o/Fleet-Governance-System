@@ -146,5 +146,5 @@ export async function AppNavigation() {
   const name = user?.name ?? "User";
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("");
 
-  return <AppHeader primary={primary} more={more} user={{ name, role: session.roleName, initials }} tenantName={tenant?.name ?? ""} />;
+  return <AppHeader primary={primary} more={more} user={{ name, role: session.roleName, initials }} tenantName={tenant?.name ?? ""} mustChangePassword={session.mustChangePassword === true} />;
 }

@@ -168,7 +168,7 @@ test("manual investigation runs from intake through evidence, approval, report, 
   await auditorPage.goto("/external-auditor");
   await expect(auditorPage.getByText(title)).toBeVisible();
   await expect(auditorPage.getByText(unrelatedTitle)).toHaveCount(0);
-  await auditorPage.getByRole("link").filter({ hasText: /^INV-/ }).click();
+  await auditorPage.locator(`a[href*="${caseId}"]`).filter({ hasText: /^INV-/ }).click();
   await expect(auditorPage.getByText("Timestamped scene photograph")).toBeVisible();
   await expect(auditorPage.getByText(restrictedNote)).toHaveCount(0);
   await expect(auditorPage.getByText(/\.pdf/)).toBeVisible();
@@ -180,7 +180,10 @@ test("manual investigation runs from intake through evidence, approval, report, 
   await managerPage.getByRole("button", { name: "Revoke" }).first().click();
   await expect(managerPage.getByText("Access revoked immediately.")).toBeVisible();
   await auditorPage.goto("/external-auditor");
-  await expect(auditorPage.getByText("No cases are currently accessible to you.")).toBeVisible();
+  // Other runs may have left this shared auditor other grants; the revoked case itself must be gone.
+  await expect(auditorPage.getByRole("heading").first()).toBeVisible();
+  await auditorPage.waitForLoadState("networkidle");
+  await expect(auditorPage.getByText(title)).toHaveCount(0);
   expect((await auditorPage.request.get(`/api/external-auditor/cases/${caseId}`)).status()).toBe(403);
   expect(grantId).toBeTruthy();
 

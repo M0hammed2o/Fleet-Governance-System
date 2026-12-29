@@ -394,7 +394,7 @@ button.fg-kpi[aria-pressed="true"] { border-color: var(--fg-orange); box-shadow:
 .fg-vstats svg { color: var(--fg-ink-3); flex-shrink: 0; }
 
 .fg-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
-.fg-pages { display: flex; gap: 6px; }
+.fg-pages { display: flex; flex-wrap: wrap; gap: 6px; }
 .fg-pages button { min-width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--fg-line); background: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; color: var(--fg-ink-2); }
 .fg-pages button[aria-current="page"] { background: var(--fg-ink); color: #fff; border-color: var(--fg-ink); }
 .fg-pages button:disabled { opacity: .4; cursor: default; }

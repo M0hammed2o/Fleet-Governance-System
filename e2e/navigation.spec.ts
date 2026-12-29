@@ -52,7 +52,7 @@ test.describe("Role-aware primary navigation", () => {
     const menu = await openMore(page);
     await expect(menu.getByRole("menuitem", { name: "Billing" })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Company setup" })).toHaveCount(0);
-    await expect(menu.getByRole("menuitem", { name: "Staff" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Staff", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Governance summary" })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Executive analytics" })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Investigations" })).toHaveCount(0);
@@ -100,7 +100,7 @@ test.describe("Role-aware primary navigation", () => {
     // No complianceDocument permission at all: the whole Documents group must not render.
     await expect(groupHeading(menu, "Documents")).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Investigations" })).toHaveCount(0);
-    await expect(menu.getByRole("menuitem", { name: "Staff" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Staff", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Billing" })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Company setup" })).toHaveCount(0);
     await context.close();
@@ -115,7 +115,7 @@ test.describe("Role-aware primary navigation", () => {
     for (const group of ["Fleet", "Tracker", "Documents", "Reports"]) await expect(groupHeading(menu, group)).toBeVisible();
     // No investigationCase permission, no user:VIEW, no tenantBilling:VIEW.
     await expect(menu.getByRole("menuitem", { name: "Investigations" })).toHaveCount(0);
-    await expect(menu.getByRole("menuitem", { name: "Staff" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Staff", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Billing" })).toHaveCount(0);
     await context.close();
   });
@@ -146,7 +146,7 @@ test.describe("Role-aware primary navigation", () => {
     await expect(groupHeading(menu, "Platform admin")).toHaveCount(0);
     // Billing visible (tenantBilling:VIEW); Staff / Operating rules not (no user:VIEW / analyticsRule:VIEW).
     await expect(menu.getByRole("menuitem", { name: "Billing" })).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: "Staff" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Staff", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("menuitem", { name: "Operating rules" })).toHaveCount(0);
     await context.close();
   });

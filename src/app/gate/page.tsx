@@ -128,7 +128,7 @@ export default function GateLookupPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Registration, fleet #, driver, reference…"
             autoFocus
-            className="h-[44px] flex-1 rounded-control border border-line-strong px-4 text-[16px] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+            className="h-[44px] w-full shrink-0 rounded-control border border-line-strong px-4 sm:w-auto sm:flex-1 text-[16px] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
           <Button type="submit" size="lg" disabled={loading} loading={loading} loadingText="Searching…">
             Search
