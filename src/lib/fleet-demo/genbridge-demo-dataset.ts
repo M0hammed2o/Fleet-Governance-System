@@ -435,7 +435,8 @@ async function insertChunks(prisma: PrismaClient, model: string, rows: Row[], si
 
 export interface SeedSummary { vehicles: number; drivers: number; users: number; trips: number; gateEvents: number; inspections: number; exceptions: number; telematics: number; audits: number; from: string; to: string }
 
-export async function seedGenBridgeDemo(prisma: PrismaClient, now = new Date(), log: (m: string) => void = () => undefined): Promise<SeedSummary> {
+/** With replaceExisting false nothing is deleted: a tenant that already exists makes the first insert fail (fixed unique id). */
+export async function seedGenBridgeDemo(prisma: PrismaClient, now = new Date(), log: (m: string) => void = () => undefined, replaceExisting = true): Promise<SeedSummary> {
   const adminPassword = process.env.FLEET_DEMO_ADMIN_PASSWORD;
   const staffPassword = process.env.DEMO_SEED_PASSWORD;
   if (!adminPassword || adminPassword.length < 14) throw new Error("Set FLEET_DEMO_ADMIN_PASSWORD (14+ characters) in .env for the demo administrator.");
@@ -444,8 +445,7 @@ export async function seedGenBridgeDemo(prisma: PrismaClient, now = new Date(), 
   const rnd = mulberry32(20261103);
   const NOW = now.getTime();
   const START = NOW - 365 * DAY;
-  log("Removing the previous demo tenant (only this tenant)…");
-  await resetGenBridgeDemo(prisma);
+  if (replaceExisting && (await resetGenBridgeDemo(prisma))) log("Removed the previous demo tenant (only this tenant).");
 
   const roleNames = [...new Set([...STAFF.map((s) => s[1] as string), "Driver (Mobile)"])];
 

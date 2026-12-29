@@ -17,6 +17,7 @@
     "pilot:verify": "tsx prisma/pilot-seed.ts verify",
     "demo:reset": "tsx prisma/pilot-seed.ts seed",
     "client-demo:migrate": "node --conditions=react-server --import tsx prisma/client-demo.ts migrate",
+    "client-demo:provision": "node --conditions=react-server --import tsx prisma/client-demo.ts provision",
     "client-demo:reset": "node --conditions=react-server --import tsx prisma/client-demo.ts reset",
     "client-demo:verify": "node --conditions=react-server --import tsx prisma/client-demo.ts verify",
     "client-demo:remove": "node --conditions=react-server --import tsx prisma/client-demo.ts remove",

@@ -4,6 +4,27 @@ For whoever configures Render. The application work is done in the repository; t
 deployment needs. **Create a new service, a new database and a new bucket. Do not change the existing live Render
 service or its database.** The application refuses to seed a database that holds a real customer.
 
+## 0. Quick path: the Blueprint
+
+`render.yaml` in the repository root defines the web service `genbridge-fleet-client-demo` and the PostgreSQL 16 instance
+`genbridge-fleet-client-demo-db`, both in Frankfurt, with every variable in section 3. Sections 1 to 3 explain what it sets.
+
+1. In Cloudflare, create the private R2 bucket `fleet-demo-evidence` and an access key limited to object read and write on it.
+2. In Render: New, Blueprint, this repository, branch `demo/client-2026-12-30`, file `render.yaml`. Check that the plan
+   **creates two new resources and changes none**. If it offers to adopt an existing resource, stop.
+3. Enter the five values it asks for: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+   `FLEET_DEMO_ADMIN_PASSWORD` (14+ characters) and `DEMO_SEED_PASSWORD` (12+, different). Render asks only once; change
+   them later on the service's Environment page.
+4. Approve, then set the Blueprint's **Auto Sync to No** (Blueprint, Settings). It is on by default and separate from the
+   service's auto-deploy, which `render.yaml` already turns off.
+5. When the service is live, load the demo data once (section 4, step 3).
+
+**Check the database name** on the new database's Info page. If Render made it anything other than exactly
+`fleet_demo_staging`, the pre-deploy step refuses to run; stop and report it rather than changing the safety variables.
+
+If Render adds a suffix to the service name, that name was taken. `APP_BASE_URL` still follows the real address.
+Moving to a custom domain needs `APP_BASE_URL` changed by hand, and a later Blueprint sync would change it back.
+
 ## 1. Source
 
 | Item | Value |
@@ -35,7 +56,8 @@ Required. Names only; generate secrets in Render or a password manager, never in
 | `APP_BASE_URL` | The public `https://` address of the new service. It must match the address in the browser exactly, or sign-in and saves are rejected (403). |
 | `DATABASE_URL`, `DIRECT_DATABASE_URL` | Connection string of `fleet_demo_staging`. See TLS note below. |
 | `DATABASE_SSL_MODE` | `require` |
-| `SESSION_SECRET`, `MEDIA_URL_SIGNING_SECRET`, `BIOMETRIC_TEMPLATE_ENCRYPTION_KEY`, `JOB_SCHEDULER_TOKEN` | Four different random values, each at least 32 characters (`openssl rand -hex 32`) |
+| `PGSSLMODE` | `no-verify`, for Render's internal database address: encrypted, self-signed certificate accepted. See TLS note. |
+| `SESSION_SECRET`, `MEDIA_URL_SIGNING_SECRET`, `BIOMETRIC_TEMPLATE_ENCRYPTION_KEY`, `JOB_SCHEDULER_TOKEN` | Four different random values, each `openssl rand -base64 32`. The Blueprint generates them. The biometric key must be base64 of exactly 32 bytes; an earlier version of this page wrongly suggested hex. |
 | `STORAGE_PROVIDER` | `r2` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | From step 2.2 |
 | `DEMO_ENVIRONMENT_APPROVED` | `true` |
@@ -48,8 +70,12 @@ Leave unset: `PAYMENT_PROVIDER`, `TELEMATICS_PROVIDER`, all `*_NOTIFICATION_PROV
 `DEMO_SELF_SERVICE_ENABLED` (keep public sign-up off). `RENDER_GIT_COMMIT` is supplied by Render.
 Add `AUTH_TRUSTED_ORIGINS` only if a second address, such as a custom domain, must also work.
 
-**Database TLS.** Plain `?sslmode=require` makes this driver verify the certificate chain. If the provider's certificate
-is not publicly trusted, the app starts but `/api/health/ready` returns 503. In that case end both URLs with
+**Database TLS.** Render's internal connection string has no `sslmode`, and `DATABASE_SSL_MODE` is only a configuration
+check, so without `PGSSLMODE` the app would connect unencrypted. `PGSSLMODE=no-verify` makes the driver insist on
+encryption while accepting Render's self-signed certificate. An `sslmode` inside the URL overrides it.
+The migration step uses its own engine, which connects encrypted when the server offers it but does not insist.
+For any other host, plain `?sslmode=require` makes this driver verify the certificate chain. If the provider's
+certificate is not publicly trusted, the app starts but `/api/health/ready` returns 503. In that case end both URLs with
 `?uselibpqcompat=true&sslmode=require` (encrypted, chain not verified). Both forms were tested, with migrations.
 
 ## 4. Deploy, then load the demo data
@@ -61,13 +87,28 @@ is not publicly trusted, the app starts but `/api/health/ready` returns 503. In 
 
    | Command | Effect |
    |---|---|
+   | `npm run client-demo:provision` | **First load.** Creates each demo tenant that is missing. If one is already there it changes nothing and only checks it. |
    | `npm run client-demo:reset` | Deletes and rebuilds only the two fictional demo tenants, then checks them. About 4 minutes. |
    | `npm run client-demo:verify` | Read-only check with record counts |
    | `npm run client-demo:remove` | Deletes only the two demo tenants |
 
+   Nothing runs these automatically: deploys and restarts only apply migrations. Start the job from the Render CLI or API:
+
+   ```
+   render jobs create <service id, srv-...> --plan-id plan-srv-008 --start-command "npm run client-demo:provision"
+   ```
+
+   `plan-srv-008` is 1 CPU and 2 GB. Progress and logs are on the service's One-Off Jobs page; wait for `succeeded`.
+   Wait for one job to finish before starting another, and do not deploy while one runs. The CLI needs
+   only `render login` in a browser, not an API key. Do not use the service's Shell tab: it shares memory with the app.
+
+   **If the first load fails** (for example, wrong R2 keys, which the health check does not test), correct the cause,
+   redeploy so the job sees the new values, then run `npm run client-demo:reset` as the job. `provision` never repairs
+   a half-loaded tenant.
+
    Add `-- genbridge` or `-- kopano` for one tenant. It peaked at 1.48 GB and **crashed at 512 MB**, so do not use the
    shell of a small web instance. Success ends with `Integrity checks: all passed` for each tenant.
-4. **Run the reset again on the morning of the demo.** History is anchored to the time it runs, so expiry alerts and
+4. **Run `client-demo:reset` as a job on the morning of the demo.** History is anchored to the time it runs, so expiry alerts and
    "today" figures drift otherwise. It also clears anything entered during rehearsal.
    The reset deletes first and then rebuilds: users are signed out and the demo is unusable for about 5 minutes. If it
    stops part-way, run it again. Leave time for two runs, then sign in.
@@ -113,6 +154,8 @@ User names are in `docs/DEMO_DATA.md`.
 | Every menu link as 9 roles; 13 main screens at 390, 820 and 1440 px | No broken page, no sideways scrolling; the few refusals were correct permission denials |
 | Playwright browser suite | All 37 tests outside the mobile-shell file passed, over several runs: 8 first failed, exposing 3 small defects (fixed) and outdated selectors (corrected) |
 | Unit and integration suite, type check, lint | See the message that accompanies this file for the run on the final commit |
+| `render.yaml` | Valid against Render's published schema. `render blueprints validate render.yaml` needs a Render login and **has not been run: run it first** |
+| Rehearsal with exactly the variables in `render.yaml`: database accepting only encrypted connections, self-signed certificate, plain URL | Migrations, health check and first load at 2 GB passed (about 5 minutes). A second `provision`, a repeat migration and an app restart wrote nothing to the database |
 | **Not tested** | Render itself, a real R2 bucket, the mobile app and its 6 browser tests, physical phones, load |
 
 ## 9. Known issues

@@ -135,10 +135,11 @@ const DRIVERS = [
   ["Craig Jacobs", "D17", "C1"], ["Priya Moodley", "D18", "B"],
 ] as const;
 
-export async function seedFleetDemoTenant(prisma: PrismaClient, now = new Date()): Promise<{ users: string[] }> {
+/** With replaceExisting false nothing is deleted: a tenant that already exists makes the first insert fail (fixed unique id). */
+export async function seedFleetDemoTenant(prisma: PrismaClient, now = new Date(), replaceExisting = true): Promise<{ users: string[] }> {
   const password = process.env.DEMO_SEED_PASSWORD;
   if (!password || password.length < 12) throw new Error("Set DEMO_SEED_PASSWORD (12+ characters) in .env so the demo accounts can sign in.");
-  await resetFleetDemoTenant(prisma);
+  if (replaceExisting) await resetFleetDemoTenant(prisma);
 
   await prisma.tenant.create({
     data: {

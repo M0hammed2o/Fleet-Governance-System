@@ -1,5 +1,11 @@
 # WORKLOG.md
 
+## 2026-12-29 — Render Blueprint for the client demo
+
+- `render.yaml`: new Frankfurt web service and PostgreSQL 16, auto-deploy off, no secrets. `tests/render-blueprint.test.ts` runs its variables through the app's own startup checks.
+- `client-demo:provision` loads missing demo tenants and never touches an existing one; `reset` stays the only rebuild. Neither runs on deploy.
+- Corrected the handover: Render's internal database URL connects unencrypted unless `PGSSLMODE` is set, and the biometric key must be base64 of 32 bytes, not hex.
+
 ## 2026-12-29 — Client demo release (branch `demo/client-2026-12-30`)
 
 - Fixed: gate, trip and reconciliation APIs returned staff password hashes to any viewing role. The Prisma client now omits them by default; login opts in (`tests/credential-exposure.test.ts`).

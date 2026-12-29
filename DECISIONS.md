@@ -4,6 +4,7 @@
 
 - D-086: `passwordHash` and `mfaSecret` are omitted by the shared Prisma client; code that verifies a credential must opt in by name. Per-route field lists were rejected because one missed include exposes them again.
 - D-087: a hosted demo runs as `APP_ENV=staging` with its own staging-named database and bucket. The seed refuses production, unnamed databases, and any database with a non-demo tenant.
+- D-089: hosted demo data loads only through a one-off job started by a person (`client-demo:provision` first, `client-demo:reset` to rebuild). Pre-deploy migrates only, so no deploy or restart can change demo data.
 - D-088: the Cargo register reads trips and gate checks. No separate cargo table, so the two cannot disagree; an itemised manifest would need its own model.
 
 ## Phase 17A decisions

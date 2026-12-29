@@ -58,6 +58,11 @@ export async function assertDemoOnlyDatabase(prisma: PrismaClient, env: DemoTarg
   if (foreign > 0) throw new Error(`Refusing hosted demo operation: the database holds ${foreign} non-demo tenant(s).`);
 }
 
+/** Building a tenant deletes any existing copy first, so only an explicit reset may do that to one that is present. */
+export function shouldBuildDemoTenant(mode: string, present: boolean): boolean {
+  return mode === "reset" || (mode === "provision" && !present);
+}
+
 /** Creates the tenant's roles from the canonical definitions, so a demo user can do exactly what the real role can. */
 export async function createDemoRoles(prisma: PrismaClient, tenantId: string, roleNames: readonly string[], roleId: (slug: string) => string): Promise<Map<string, string>> {
   await prisma.permission.createMany({ data: listAllPermissions().map(({ resource, action }) => ({ resource, action })), skipDuplicates: true });
