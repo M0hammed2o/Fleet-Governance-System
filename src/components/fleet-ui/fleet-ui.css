@@ -623,7 +623,7 @@ button.fg-kpi[aria-pressed="true"] { border-color: var(--fg-orange); box-shadow:
 .fg-map { height: min(68vh, 680px); min-height: 420px; width: 100%; background: #E9EBEE; }
 @media (max-width: 760px) { .fg-map { height: 56vh; min-height: 340px; } }
 .fg-map-tiles { filter: grayscale(.85) contrast(.95) brightness(1.04); }
-.fg-map-filters { margin: 0 0 12px; flex-wrap: wrap; }
+.fg-map-filters { margin: 0 0 12px; flex-wrap: wrap; border-radius: 22px; }
 .fg-sim-banner { display: flex; gap: 10px; align-items: flex-start; background: repeating-linear-gradient(135deg, #FFF3EC 0 12px, #FFE9DC 12px 24px); border: 1px solid var(--fg-orange-100); color: var(--fg-orange-700); border-radius: var(--r-md); padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
 .fg-sim-banner.info { background: var(--fg-surface-2); border-color: var(--fg-line); color: var(--fg-ink-2); }
 .fg-mk-wrap { background: none; border: 0; }

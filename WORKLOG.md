@@ -3,9 +3,11 @@
 ## 2026-12-30 - Login page hides the sign-up link when sign-up is off
 
 - On the hosted demo the login page offered "Create a demo workspace", which leads to a "Registration is disabled" page. The page now reads the switch on each request and shows the link only when sign-up is enabled. The form moved unchanged to `src/components/login-form.tsx`.
+- Found while testing the hosted demo: searching the audit trail for a trip number returned nothing, because entries store record ids. It now also finds the trip's entries and those of its gate events, within the same company only (`tests/audit-trail-search.test.ts`).
+- Fleet Map on phones: the filter pill's round corners cut off its first and last labels; radius reduced.
 - Checked: type check, lint, and the served page with the switch off (no link) and on (link).
 
-# 2026-12-29 — Reuse the suspended Render service
+## 2026-12-29 — Reuse the suspended Render service
 
 - `render-reuse.yaml` adopts `genbridge-fleet-governance` and references the existing staging database; it defines no database. R2 and `APP_BASE_URL` are left out so their current values stay. Supersedes `render.yaml` for this demo. Steps: handover section 0B.
 

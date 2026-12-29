@@ -67,7 +67,7 @@ export default async function AuditTrailPage({ searchParams }: { searchParams: P
       <Card className="mb-4">
         <form className="flex flex-wrap items-end gap-3" action="/audit">
           <label className="flex flex-col text-[11.5px] font-semibold text-ink-2">Search
-            <input name="q" defaultValue={get("q") ?? ""} placeholder="Action, user, record id…" className={`${FIELD} mt-1 w-[240px]`} />
+            <input name="q" defaultValue={get("q") ?? ""} placeholder="Trip number, action, user…" className={`${FIELD} mt-1 w-[240px]`} />
           </label>
           <label className="flex flex-col text-[11.5px] font-semibold text-ink-2">Record type
             <select name="entityType" defaultValue={get("entityType") ?? ""} className={`${FIELD} mt-1`}>
