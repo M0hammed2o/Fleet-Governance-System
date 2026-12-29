@@ -37,6 +37,20 @@ export function assertDemoDatabaseTarget(databaseUrl: string, env: DemoTargetEnv
   if (!/(^|[_-])staging([_-]|$)/i.test(name)) throw new Error("Refusing hosted demo operation: the database name must be marked staging.");
 }
 
+/**
+ * Guard for the hosted pre-deploy step, which runs before the application's own startup check. Both URLs must
+ * name the approved demo database, and a database that already has tables must hold no real customer.
+ */
+export async function assertHostedMigrationTarget(prisma: PrismaClient, env: DemoTargetEnvironment & { DATABASE_URL?: string; DIRECT_DATABASE_URL?: string } = process.env): Promise<void> {
+  if (!isHostedDemoRequested(env)) throw new Error("Refusing to migrate: HOSTED_DEMO_DATABASE is not set.");
+  for (const url of [env.DATABASE_URL, env.DIRECT_DATABASE_URL]) {
+    if (!url) throw new Error("Refusing to migrate: DATABASE_URL and DIRECT_DATABASE_URL are both required.");
+    assertDemoDatabaseTarget(url, env);
+  }
+  const [{ present }] = await prisma.$queryRaw<[{ present: boolean }]>`SELECT to_regclass('public.tenants') IS NOT NULL AS present`;
+  if (present) await assertDemoOnlyDatabase(prisma, env);
+}
+
 /** Second line of defence for hosted runs: the target may hold only demo workspaces and the platform tenant. */
 export async function assertDemoOnlyDatabase(prisma: PrismaClient, env: DemoTargetEnvironment = process.env): Promise<void> {
   if (!isHostedDemoRequested(env)) return;

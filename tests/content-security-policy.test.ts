@@ -13,7 +13,7 @@ describe("content security policy", () => {
   it("lets pages display private media from the configured R2 bucket, and nothing broader", async () => {
     const provider = new R2CompatibleStorageProvider({ accountId: "acct", accessKeyId: "k", secretAccessKey: "s", bucketName: "evidence" });
     const host = new URL(await provider.getSignedReadUrl("tenant/a.jpg", 60)).hostname;
-    for (const name of ["img-src", "media-src"]) {
+    for (const name of ["img-src", "media-src", "frame-src"]) {
       const sources = await directive(name);
       expect(sources).toContain("https://*.r2.cloudflarestorage.com");
       expect(sources).not.toContain("https:");

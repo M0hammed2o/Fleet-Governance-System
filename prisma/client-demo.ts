@@ -4,6 +4,7 @@ config({ path: ".env", quiet: true });
 
 /**
  * Client demonstration data: both fictional tenants, end to end.
+ *   migrate apply database migrations, only to the approved hosted demo database (the pre-deploy step)
  *   reset   delete and rebuild the demo tenants (only those), then verify
  *   verify  re-read them from the database and check integrity
  *   remove  delete the demo tenants
@@ -13,14 +14,21 @@ config({ path: ".env", quiet: true });
  */
 async function main() {
   const [mode = "", which = "all"] = process.argv.slice(2);
-  if (!["reset", "verify", "remove"].includes(mode) || !["all", "genbridge", "kopano"].includes(which)) throw new Error("Usage: client-demo.ts reset|verify|remove [genbridge|kopano]");
+  if (!["migrate", "reset", "verify", "remove"].includes(mode) || !["all", "genbridge", "kopano"].includes(which)) throw new Error("Usage: client-demo.ts migrate|reset|verify|remove [genbridge|kopano]");
   const { createGenBridgeDemoClient, seedGenBridgeDemo, verifyGenBridgeDemo, resetGenBridgeDemo, GB_DEMO, gbEmail } = await import("../src/lib/fleet-demo/genbridge-demo-dataset");
   const { seedFleetDemoTenant, resetFleetDemoTenant, fleetDemoEmail, FLEET_DEMO_TENANT_ID, FLEET_DEMO_TENANT_SLUG } = await import("../src/lib/fleet-demo/fleet-demo-dataset");
-  const { assertDemoOnlyDatabase } = await import("../src/lib/fleet-demo/demo-target");
+  const { assertDemoOnlyDatabase, assertHostedMigrationTarget } = await import("../src/lib/fleet-demo/demo-target");
   const say = (message: string) => process.stdout.write(`${message}\n`);
 
   const prisma = createGenBridgeDemoClient(); // refuses an unapproved target
   try {
+    if (mode === "migrate") {
+      await assertHostedMigrationTarget(prisma);
+      const { spawnSync } = await import("node:child_process");
+      const result = spawnSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], { stdio: "inherit" });
+      process.exitCode = result.status ?? 1;
+      return;
+    }
     await assertDemoOnlyDatabase(prisma);
     const targets = [
       { key: "genbridge", slug: GB_DEMO.slug, tenantId: GB_DEMO.tenantId, seed: () => seedGenBridgeDemo(prisma, new Date(), (m) => say(`  ${m}`)), remove: () => resetGenBridgeDemo(prisma), actors: { gate: gbEmail("gate.dbn"), supervisor: gbEmail("supervisor1"), fleet: gbEmail("fleet"), auditor: gbEmail("auditor") } },

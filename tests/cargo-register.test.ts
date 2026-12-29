@@ -40,6 +40,19 @@ describe("cargo register", () => {
     expect(counts).toMatchObject({ in_transit: 1, problem: 1, delivered: 0 });
   });
 
+  it("never shows a denied attempt as a departure, and uses the cleared leg once there is one", async () => {
+    const { tenant, movement } = await tenantWithTrip("Cargo denied", "Copper cable", "FAIL");
+    const denied = await prisma.gateEvent.findFirstOrThrow({ where: { movementAuthorisationId: movement.id } });
+    await prisma.gateEvent.update({ where: { id: denied.id }, data: { decision: "DENIED", completedAt: new Date("2026-12-01T08:00:00Z") } });
+    const read = async () => (await getCargoRegister(tenant.id, { view: "all", page: 1 })).rows[0]!;
+    expect(await read()).toMatchObject({ departedAt: null, returnedAt: null, departure: { check: "MISMATCH", gateEventId: denied.id } });
+
+    const at = new Date("2026-12-01T10:00:00Z");
+    const { siteId, gateId, vehicleId, driverId, securityOfficerUserId } = denied;
+    const cleared = await prisma.gateEvent.create({ data: { tenantId: tenant.id, siteId, gateId, vehicleId, driverId, securityOfficerUserId, movementAuthorisationId: movement.id, direction: "EXIT", status: "COMPLETED", decision: "CLEARED", completedAt: at } });
+    expect(await read()).toMatchObject({ departedAt: at, returnedAt: null, departure: { gateEventId: cleared.id } });
+  });
+
   it("leaves out trips without cargo", async () => {
     const { tenant } = await tenantWithTrip("No cargo", null);
     expect((await getCargoRegister(tenant.id, { view: "all", page: 1 })).total).toBe(0);

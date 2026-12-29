@@ -53,6 +53,8 @@ const nextConfig: NextConfig = {
       "media-src 'self' blob: https://*.r2.cloudflarestorage.com",
       "font-src 'self' data:",
       "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com",
+      // PDF previews in the document centre.
+      "frame-src 'self' https://*.r2.cloudflarestorage.com",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",

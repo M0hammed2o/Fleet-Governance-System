@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import sharp from "sharp";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, Prisma } from "../../generated/prisma/client";
-import { assertDemoDatabaseTarget, createDemoRoles, deleteDemoAuditLogs } from "./demo-target";
+import { assertDemoDatabaseTarget, assertDemoOnlyDatabase, createDemoRoles, deleteDemoAuditLogs } from "./demo-target";
 import { planDemoMediaRemoval, storeDemoMedia } from "./demo-media";
 import { CORRIDORS, PLACES, corridorPath, haversineKm, headingDeg, pointAlong, type LatLng, type PlaceKey } from "./demo-geo";
 
@@ -412,6 +412,7 @@ function writeTrip(ctx: Ctx, t: TripInput): { odoEnd: number; fuelEnd: number } 
 
 /* ---------------- main ---------------- */
 export async function resetGenBridgeDemo(prisma: PrismaClient): Promise<boolean> {
+  await assertDemoOnlyDatabase(prisma); // here, so every seed and remove command is covered
   const existing = await prisma.tenant.findUnique({ where: { slug: GB_DEMO.slug }, select: { id: true, slug: true, name: true } });
   if (!existing) return false;
   if (existing.id !== GB_DEMO.tenantId || existing.name !== GB_DEMO.name) throw new Error("Refusing reset: tenant does not match the fixed demo identity.");

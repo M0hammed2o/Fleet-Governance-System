@@ -1,6 +1,7 @@
 import "server-only";
 import {
   RuntimeConfigurationError,
+  deploymentEnvironmentFor,
   validateRuntimeConfiguration,
   type RuntimeConfiguration,
   type RuntimeConfigurationValidation,
@@ -16,9 +17,11 @@ export function getRuntimeConfiguration(): RuntimeConfiguration {
   return result.config;
 }
 
-export function assertProductionRuntimeConfiguration(): void {
+/** Hosted environments refuse to start on an invalid configuration (wrong database, missing secrets, local storage). */
+export function assertHostedRuntimeConfiguration(): void {
   const result = inspectRuntimeConfiguration();
-  if (result.config?.APP_ENV === "production" && !result.valid) {
+  const hosted = ["staging", "production"].includes(deploymentEnvironmentFor(process.env));
+  if (hosted && !result.valid) {
     throw new RuntimeConfigurationError(result.issues);
   }
 }

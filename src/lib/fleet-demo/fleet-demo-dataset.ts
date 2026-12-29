@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import sharp from "sharp";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Driver, type Vehicle } from "../../generated/prisma/client";
-import { assertDemoDatabaseTarget, createDemoRoles, deleteDemoAuditLogs } from "./demo-target";
+import { assertDemoDatabaseTarget, assertDemoOnlyDatabase, createDemoRoles, deleteDemoAuditLogs } from "./demo-target";
 import { planDemoMediaRemoval, storeDemoMedia } from "./demo-media";
 
 /**
@@ -67,6 +67,7 @@ function assertDemoIdentity(tenant: { id: string; slug: string; name: string }) 
 }
 
 export async function resetFleetDemoTenant(prisma: PrismaClient): Promise<boolean> {
+  await assertDemoOnlyDatabase(prisma); // here, so every seed and remove command is covered
   const existing = await prisma.tenant.findUnique({ where: { slug: FLEET_DEMO_TENANT_SLUG }, select: { id: true, slug: true, name: true } });
   if (!existing) return false;
   assertDemoIdentity(existing);

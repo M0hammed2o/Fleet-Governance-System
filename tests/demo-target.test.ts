@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { prisma } from "@/lib/db/prisma";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { assertDemoDatabaseTarget, assertDemoOnlyDatabase } from "@/lib/fleet-demo/demo-target";
+import { assertDemoDatabaseTarget, assertDemoOnlyDatabase, assertHostedMigrationTarget } from "@/lib/fleet-demo/demo-target";
 import { createTenant } from "./helpers/fixtures";
 
 const HOSTED = { APP_ENV: "staging", NODE_ENV: "production", DEMO_ENVIRONMENT_APPROVED: "true", HOSTED_DEMO_DATABASE: "fleet_demo_staging" };
@@ -18,6 +18,15 @@ describe("demo seed target guard", () => {
 
   it("refuses every remote database when hosted mode was not requested", () => {
     expect(() => assertDemoDatabaseTarget(url("fleet_demo_staging"), { APP_ENV: "staging", DEMO_ENVIRONMENT_APPROVED: "true" })).toThrow();
+  });
+
+  it("refuses to migrate when either URL names another database, or a real customer is present", async () => {
+    const db = prisma as unknown as PrismaClient;
+    const good = url("fleet_demo_staging");
+    await expect(assertHostedMigrationTarget(db, { ...HOSTED, HOSTED_DEMO_DATABASE: undefined, DATABASE_URL: good, DIRECT_DATABASE_URL: good })).rejects.toThrow(/HOSTED_DEMO_DATABASE/);
+    await expect(assertHostedMigrationTarget(db, { ...HOSTED, DATABASE_URL: good, DIRECT_DATABASE_URL: url("live_customers") })).rejects.toThrow(/does not match/);
+    await createTenant("Real customer for migration guard");
+    await expect(assertHostedMigrationTarget(db, { ...HOSTED, DATABASE_URL: good, DIRECT_DATABASE_URL: good })).rejects.toThrow(/non-demo tenant/);
   });
 
   it("refuses a hosted database that already holds a real customer", async () => {

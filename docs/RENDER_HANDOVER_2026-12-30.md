@@ -14,13 +14,13 @@ service or its database.** The application refuses to seed a database that holds
 | Runtime | Docker, Dockerfile path `./Dockerfile`, build context `.` (repository root) |
 | Build command | None (Docker). The Dockerfile runs `npm ci`, `prisma generate`, `next build`. Its build sets a 6 GB Node heap. |
 | Start command | None (leave the override empty). The image runs `node server.js` and listens on `$PORT`, default 3000. |
-| Pre-deploy command | `node node_modules/prisma/build/index.js migrate deploy` |
-| Health check path | `/api/health/live` |
+| Pre-deploy command | `npm run client-demo:migrate` (applies migrations only after confirming the target is the approved demo database; do not use the raw Prisma command) |
+| Health check path | `/api/health/ready` (checks database and configuration; `/api/health/live` only shows the process is up) |
 
 ## 2. Resources to create
 
-1. **PostgreSQL 16**, database name exactly `fleet_demo_staging`. The word `staging` is mandatory: the app will not start,
-   and the seed will not run, without it. The demo uses about 110 MB. A superuser is not needed.
+1. **PostgreSQL 16**, database name exactly `fleet_demo_staging`. The word `staging` is mandatory: migrations, the app
+   and the seed all refuse any other name. The demo uses about 110 MB. A superuser is not needed.
 2. **Cloudflare R2 bucket**, private, new and empty (for example `fleet-demo-evidence`), with an access key limited to
    object read and write on that bucket. Local disk storage is refused for hosted environments.
 3. **Web service** from section 1. The running app used 310 MB in rehearsal under a 512 MB limit.
@@ -69,6 +69,8 @@ is not publicly trusted, the app starts but `/api/health/ready` returns 503. In 
    shell of a small web instance. Success ends with `Integrity checks: all passed` for each tenant.
 4. **Run the reset again on the morning of the demo.** History is anchored to the time it runs, so expiry alerts and
    "today" figures drift otherwise. It also clears anything entered during rehearsal.
+   The reset deletes first and then rebuilds: users are signed out and the demo is unusable for about 5 minutes. If it
+   stops part-way, run it again. Leave time for two runs, then sign in.
 
 The database holds only the demo tenants. There is no platform administrator, by design.
 
@@ -90,8 +92,8 @@ User names are in `docs/DEMO_DATA.md`.
 | Trips, approvals, gate entry and exit | Vehicle positions on the Fleet Map | GPS trackers, road routing |
 | Inspections, photo and video evidence | Fuel litres and rand estimates | Fuel cards |
 | Exceptions, investigations, supervisor decisions | All companies, people, documents and history | Email, WhatsApp, card payments |
-| Documents, expiry alerts, cargo and seal checks | Evidence images created by the seed | Document text reading (OCR) |
-| Audit trail, analytics, CSV and PDF exports | | Maintenance costs, weighbridge |
+| Documents, expiry alerts, cargo and seal checks | Evidence images created by the seed; document text reading (OCR) | Weighbridge |
+| Audit trail, analytics, CSV and PDF exports | | Maintenance costs |
 
 ## 7. Rollback
 
@@ -104,6 +106,10 @@ User names are in `docs/DEMO_DATA.md`.
 
 ## 8. Known issues
 
+- **Sign in before the meeting.** Eight wrong passwords lock an account for 15 minutes, and the demo user names are in
+  this public repository, so a stranger could lock one. Existing sessions keep working for up to 12 hours. If Render's
+  plan allows it, restrict the service to known IP addresses.
+- Trip and gate responses include staff email addresses and status (fictional here), without credentials.
 - This branch moves Next.js 16.3.4 to 16.4.6 because 16.3.4 has published critical advisories, including remote code
   execution. **Any live service still on 16.3.4 or earlier 16.x needs the same upgrade.**
 - Remaining `npm audit` findings are in the mobile shell, the Prisma command line and build tools, not the web server.

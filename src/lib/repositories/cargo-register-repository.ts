@@ -57,16 +57,20 @@ export async function getCargoRegister(tenantId: string, options: { view: CargoV
         gateEvents: {
           where: { status: { not: "CANCELLED" } },
           orderBy: { createdAt: "asc" },
-          select: { id: true, direction: true, completedAt: true, inspectionResults: { where: { inspectionItem: { section: "LOAD_VERIFICATION" } }, select: { outcome: true, evidenceMediaAssetId: true } } },
+          select: { id: true, direction: true, status: true, decision: true, completedAt: true, inspectionResults: { where: { inspectionItem: { section: "LOAD_VERIFICATION" } }, select: { outcome: true, evidenceMediaAssetId: true } } },
         },
       },
     }),
   ]);
 
   const rows: CargoRow[] = movements.map((m) => {
-    // The first leg is the departure and the opposite direction is the return (gate lifecycle rule).
-    const first = m.gateEvents[0];
-    const second = m.gateEvents.find((g) => first && g.direction !== first.direction);
+    // Same rule as the gate lifecycle: the first completed, cleared leg is the departure and the opposite
+    // direction is the return. A denied or unfinished attempt still shows its check, but never a time.
+    const cleared = m.gateEvents.filter((g) => g.status === "COMPLETED" && g.decision === "CLEARED");
+    const first = cleared[0] ?? m.gateEvents.at(-1);
+    const returnLegs = cleared[0] ? m.gateEvents.filter((g) => g.direction !== cleared[0]!.direction) : [];
+    const second = returnLegs.find((g) => cleared.includes(g)) ?? returnLegs.at(-1);
+    const clearedAt = (event: typeof first | undefined) => (event && cleared.includes(event) ? event.completedAt : null);
     const leg = (event: typeof first | undefined) => {
       const results = event?.inspectionResults ?? [];
       const failed = results.find((r) => r.outcome === "FAIL");
@@ -76,7 +80,7 @@ export async function getCargoRegister(tenantId: string, options: { view: CargoV
     return {
       id: m.id, reference: m.referenceCode, status: m.status, cargo: m.approvedCargoSummary!, seal: m.sealOrContainerReference, deliveryNote: m.deliveryOrCollectionReference, purchaseOrder: m.purchaseOrderReference,
       sender: m.senderName, recipient: m.recipientName, destination: m.destination, vehicle: m.vehicle.fleetNumber ?? m.vehicle.registrationNumber, registration: m.vehicle.registrationNumber, driver: m.driver.name,
-      departedAt: first?.completedAt ?? null, returnedAt: second?.completedAt ?? null, departure: leg(first), arrival: leg(second),
+      departedAt: clearedAt(first), returnedAt: clearedAt(second), departure: leg(first), arrival: leg(second),
     };
   });
   return { rows, total, page: options.page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), counts: { all, in_transit, awaiting, delivered, problem } satisfies Record<CargoView, number> };

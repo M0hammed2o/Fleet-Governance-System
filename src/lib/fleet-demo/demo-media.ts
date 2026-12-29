@@ -23,7 +23,7 @@ export async function storeDemoMedia(prisma: PrismaClient, input: DemoMediaInput
 }
 
 /** Lists the tenant's stored objects before a reset; call the returned function after the rows are gone. */
-export async function planDemoMediaRemoval(prisma: PrismaClient, tenantId: string): Promise<() => Promise<number>> {
+export async function planDemoMediaRemoval(prisma: PrismaClient, tenantId: string): Promise<() => Promise<void>> {
   const assets = await prisma.mediaAsset.findMany({ where: { tenantId }, select: { storageKey: true, thumbnailStorageKey: true, originalStorageKey: true, storageProvider: true } });
   return async () => {
     let failed = 0;
@@ -33,10 +33,10 @@ export async function planDemoMediaRemoval(prisma: PrismaClient, tenantId: strin
           assertStorageKeyInTenant(tenantId, key);
           await storage.forRecorded(asset.storageProvider).delete(key);
         } catch {
-          failed += 1; // an orphaned demo object is harmless; the count is reported
+          failed += 1; // an orphaned demo object is harmless
         }
       }
     }
-    return failed;
+    if (failed > 0) process.stderr.write(`  ${failed} old demo file(s) could not be deleted from storage.\n`);
   };
 }
