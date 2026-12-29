@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+#
+# Render Blueprint: run the client demonstration on the EXISTING service genbridge-fleet-governance
+# (srv-da3g6h8jo6nc73eguqog). Creates nothing. Instructions: docs/RENDER_HANDOVER_2026-12-30.md, section 0B.
+#
+# - Create it with "adopt existing resources". The default makes a second service with a suffixed name instead.
+# - Approving it DEPLOYS and points the service at the staging database. Save the service's current variables first:
+#   the old DATABASE_URL and DIRECT_DATABASE_URL are overwritten and Render does not keep them.
+# - Loading demo data is a manual one-off job with 2 GB (plan-srv-008). It crashes at this service's 512 MB.
+# - Render keeps variables that are not listed here. Left out on purpose, so their current values stay:
+#     R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, APP_BASE_URL, AUTH_TRUSTED_ORIGINS
+# - Custom domains are not listed either; the plan must show no domain change.
+
+previews:
+  generation: "off"
+
+services:
+  - type: web
+    name: genbridge-fleet-governance
+    runtime: docker
+    # Cannot be changed on an existing service. It must already be in the database's region, or the database's
+    # private address is unreachable. If the plan reports a region conflict, stop.
+    region: frankfurt
+    plan: starter
+    branch: demo/client-2026-12-30
+    autoDeployTrigger: "off"
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    preDeployCommand: npm run client-demo:migrate
+    healthCheckPath: /api/health/ready
+    envVars:
+      # "staging" is required: production refuses the simulated identity check and the demo data.
+      - key: APP_ENV
+        value: staging
+
+      # The existing database, by reference only. It has no `databases` entry, so this file cannot create or change it.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: genbridge-fleet-client-demo-db-z75o
+          property: connectionString
+      - key: DIRECT_DATABASE_URL
+        fromDatabase:
+          name: genbridge-fleet-client-demo-db-z75o
+          property: connectionString
+      - key: DATABASE_SSL_MODE
+        value: require
+      # Render's private address has no sslmode and a self-signed certificate. This makes the driver insist on
+      # encryption without checking the certificate chain.
+      - key: PGSSLMODE
+        value: no-verify
+
+      # Generated only where the service has no value yet.
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MEDIA_URL_SIGNING_SECRET
+        generateValue: true
+      - key: BIOMETRIC_TEMPLATE_ENCRYPTION_KEY
+        generateValue: true
+      - key: JOB_SCHEDULER_TOKEN
+        generateValue: true
+
+      - key: STORAGE_PROVIDER
+        value: r2
+
+      # Demonstration safeguards and logins
+      - key: DEMO_ENVIRONMENT_APPROVED
+        value: "true"
+      - key: HOSTED_DEMO_DATABASE
+        value: fleet_demo_staging
+      - key: DEMO_SELF_SERVICE_ENABLED
+        value: "false"
+      - key: BIOMETRIC_SIMULATOR_APPROVED_TEST_ONLY
+        value: "true"
+      - key: BIOMETRIC_SIMULATOR_ISOLATED
+        value: "true"
+      - key: PILOT_MODE
+        value: "false"
+      # Render may not ask for these on an existing service. Check both on its Environment page before loading data.
+      # 14 characters or more
+      - key: FLEET_DEMO_ADMIN_PASSWORD
+        sync: false
+      # 12 characters or more, different from the administrator's
+      - key: DEMO_SEED_PASSWORD
+        sync: false
+
+      # Switched off explicitly, so nothing left over from the service's earlier use can pay, message or track.
+      - key: PAYMENT_PROVIDER
+        value: noop
+      - key: BILLING_EMAIL_PROVIDER
+        value: noop
+      - key: INVESTIGATION_NOTIFICATION_PROVIDER
+        value: noop
+      - key: AUDITOR_INVITATION_PROVIDER
+        value: noop
+      - key: RETENTION_NOTIFICATION_PROVIDER
+        value: noop
+      - key: DOCUMENT_EXPIRY_NOTIFICATION_PROVIDER
+        value: noop
+      - key: WHATSAPP_NOTIFICATION_PROVIDER
+        value: noop
+      - key: PASSWORD_RESET_DELIVERY
+        value: noop
+      - key: TELEMATICS_PROVIDER
+        value: disabled
+      - key: EMAIL_REQUIRED
+        value: "false"
+      - key: PAYMENTS_REQUIRED
+        value: "false"
+      - key: TRACKER_REQUIRED
+        value: "false"

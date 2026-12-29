@@ -1,5 +1,9 @@
 # WORKLOG.md
 
+## 2026-12-29 — Reuse the suspended Render service
+
+- `render-reuse.yaml` adopts `genbridge-fleet-governance` and references the existing staging database; it defines no database. R2 and `APP_BASE_URL` are left out so their current values stay. Supersedes `render.yaml` for this demo. Steps: handover section 0B.
+
 ## 2026-12-29 — Render Blueprint for the client demo
 
 - `render.yaml`: new Frankfurt web service and PostgreSQL 16, auto-deploy off, no secrets. `tests/render-blueprint.test.ts` runs its variables through the app's own startup checks.

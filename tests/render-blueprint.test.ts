@@ -22,8 +22,8 @@ const [service] = blueprint.services;
 const [database] = blueprint.databases;
 
 /** The environment Render would build, with stand-ins for what it generates or asks for. */
-function resolvedEnvironment(): Record<string, string> {
-  return Object.fromEntries(service.envVars.map((v, i) => {
+function resolvedEnvironment(envVars = service.envVars): Record<string, string> {
+  return Object.fromEntries(envVars.map((v, i) => {
     if (v.fromDatabase) return [v.key, `postgresql://owner:x@dpg-abc-a:5432/${database.databaseName}`];
     if (v.fromService) return [v.key, "https://genbridge-fleet-client-demo.onrender.com"];
     if (v.generateValue) return [v.key, Buffer.alloc(32, i + 1).toString("base64")];
@@ -58,6 +58,44 @@ describe("render.yaml", () => {
     const secret = service.envVars.filter((v) => /SECRET|PASSWORD|TOKEN|ENCRYPTION_KEY|ACCESS_KEY|ACCOUNT_ID|DATABASE_URL/.test(v.key));
     expect(secret).toHaveLength(11);
     for (const v of secret) expect(v.value, v.key).toBeUndefined();
+  });
+});
+
+describe("render-reuse.yaml", () => {
+  const reuse = yaml.load(readFileSync("render-reuse.yaml", "utf8")) as Blueprint & Record<string, unknown>;
+  const [existing] = reuse.services;
+  const listed = new Set(existing.envVars.map((v) => v.key));
+
+  it("adopts only the existing service and defines no other resource", () => {
+    expect(Object.keys(reuse).sort()).toEqual(["previews", "services"]);
+    expect(reuse.services).toHaveLength(1);
+    expect(existing).toMatchObject({ type: "web", name: "genbridge-fleet-governance", plan: "starter", branch: "demo/client-2026-12-30", autoDeployTrigger: "off", preDeployCommand: "npm run client-demo:migrate", healthCheckPath: "/api/health/ready" });
+    expect(existing.initialDeployHook).toBeUndefined();
+    expect(existing.envVars.filter((v) => v.fromDatabase).map((v) => [v.key, v.fromDatabase!.name])).toEqual([
+      ["DATABASE_URL", "genbridge-fleet-client-demo-db-z75o"], ["DIRECT_DATABASE_URL", "genbridge-fleet-client-demo-db-z75o"],
+    ]);
+  });
+
+  it("leaves the service's storage credentials, address and domains alone", () => {
+    for (const key of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME", "APP_BASE_URL", "AUTH_TRUSTED_ORIGINS"]) expect(listed.has(key), key).toBe(false);
+    expect(existing).not.toHaveProperty("domains");
+  });
+
+  it("starts safely on top of leftover production settings", () => {
+    const leftover = {
+      APP_ENV: "production", APP_BASE_URL: "https://genbridge-fleet-governance.onrender.com", DATABASE_URL: "postgresql://live:x@live.example.net/postgres", DIRECT_DATABASE_URL: "postgresql://live:x@live.example.net/postgres",
+      R2_ACCOUNT_ID: "a", R2_ACCESS_KEY_ID: "b", R2_SECRET_ACCESS_KEY: "c", R2_BUCKET_NAME: "d",
+      PAYMENT_PROVIDER: "payfast", BILLING_EMAIL_PROVIDER: "transactional", INVESTIGATION_NOTIFICATION_PROVIDER: "transactional", AUDITOR_INVITATION_PROVIDER: "transactional", RETENTION_NOTIFICATION_PROVIDER: "transactional",
+      PASSWORD_RESET_DELIVERY: "transactional", TELEMATICS_PROVIDER: "cartrack", EMAIL_REQUIRED: "true", PAYMENTS_REQUIRED: "true", TRACKER_REQUIRED: "true", DEMO_SELF_SERVICE_ENABLED: "true",
+    };
+    const env = { ...leftover, ...resolvedEnvironment(existing.envVars), NODE_ENV: "production" };
+    expect(validateRuntimeConfiguration(env).issues).toEqual([]);
+    expect(() => assertDemoDatabaseTarget(env.DATABASE_URL, env)).not.toThrow();
+    expect(env).toMatchObject({ PGSSLMODE: "no-verify", PAYMENT_PROVIDER: "noop", PASSWORD_RESET_DELIVERY: "noop", TELEMATICS_PROVIDER: "disabled", DEMO_SELF_SERVICE_ENABLED: "false" });
+  });
+
+  it("holds no secret values", () => {
+    for (const v of existing.envVars.filter((e) => /SECRET|_PASSWORD$|TOKEN|ENCRYPTION_KEY|DATABASE_URL/.test(e.key))) expect(v.value, v.key).toBeUndefined();
   });
 });
 

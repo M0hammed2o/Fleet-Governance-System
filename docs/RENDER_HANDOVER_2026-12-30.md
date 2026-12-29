@@ -4,7 +4,47 @@ For whoever configures Render. The application work is done in the repository; t
 deployment needs. **Create a new service, a new database and a new bucket. Do not change the existing live Render
 service or its database.** The application refuses to seed a database that holds a real customer.
 
-## 0. Quick path: the Blueprint
+## 0B. Current plan: reuse the existing service (`render-reuse.yaml`)
+
+This replaces section 0. It turns the suspended service `genbridge-fleet-governance` (`srv-da3g6h8jo6nc73eguqog`) into
+the demo and points it at the existing database instance `genbridge-fleet-client-demo-db-z75o`. It creates nothing.
+**Do not use or sync `render.yaml` as well:** it defines a second web service. If its Blueprint exists, keep its Auto Sync off.
+
+Before approving, on the existing service:
+
+1. **Save every current environment variable** in a password manager, above all `DATABASE_URL` and `DIRECT_DATABASE_URL`.
+   They are overwritten and cannot be recovered from Render. Note the branch, pre-deploy command, health check path,
+   any Docker command, disk and custom domains too; leaving a setting out of a Blueprint can reset it to a default.
+2. Confirm the **region is Frankfurt**, the same as the database. If not, stop: the private address will not connect.
+3. Confirm `APP_BASE_URL` is the exact `https://` address people will open, and the four `R2_*` variables are present.
+4. Know which bucket `R2_BUCKET_NAME` names. If it holds real customer files, demo files will sit beside them. They are
+   kept apart by tenant folder, and a reset deletes only files listed in the staging database, but a separate bucket is safer.
+
+Then:
+
+```
+render blueprints validate render-reuse.yaml
+render blueprints create --repo https://github.com/M0hammed2o/Fleet-Governance-System.git --branch demo/client-2026-12-30 \
+  --path render-reuse.yaml --existing-resources adopt --auto-sync=false
+```
+
+5. The plan must show **one updated service and nothing created**. A new or suffixed service means "adopt" was not applied: stop.
+   Also stop on a plan-tier, region or domain change.
+6. If asked for the two demo passwords, fill in both: a blank answer is saved as blank. If not asked, set
+   `FLEET_DEMO_ADMIN_PASSWORD` (14+) and `DEMO_SEED_PASSWORD` (12+, different) on the service's Environment page.
+7. Approving starts a deploy even though auto-deploy is off. Render's documentation does not say whether it also resumes
+   a suspended service; resume it by hand if needed. Do not let the old version serve in between.
+8. Check `/api/health/ready` (200) and `/api/health/version` (this branch's SHA), then load the data once. The plan ID is
+   essential here: without it the job gets this service's 512 MB and crashes.
+
+   ```
+   render jobs create srv-da3g6h8jo6nc73eguqog --plan-id plan-srv-008 --start-command "npm run client-demo:provision"
+   ```
+
+**Undo:** suspend the service, then restore the saved variables, branch and pre-deploy command. The old database is never
+touched. Do not use Render's Rollback to a version from before this change: it has the vulnerable Next.js described in section 9.
+
+## 0. Earlier option: a new service (`render.yaml`)
 
 `render.yaml` in the repository root defines the web service `genbridge-fleet-client-demo` and the PostgreSQL 16 instance
 `genbridge-fleet-client-demo-db`, both in Frankfurt, with every variable in section 3. Sections 1 to 3 explain what it sets.
